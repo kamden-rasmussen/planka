@@ -2,6 +2,7 @@ name: Publish patched image
 
 on:
   push:
+    branches: [main]
     tags: ['patched-*']
   workflow_dispatch:
 
@@ -33,6 +34,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/planka
           tags: |
+            type=ref,event=branch
             type=ref,event=tag
             type=sha
           labels: |

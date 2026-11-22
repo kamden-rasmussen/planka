@@ -88,9 +88,19 @@ const serveStatic = async (prefix, getPathSegment, req, res) => {
   return serveStatic(prefix, getPathSegment, req, res);
 }; */
 
-const protectedStaticDirServer = (prefix, getPathSegment) => (req, res, next) => {
+const protectedStaticDirServer = (prefix, getPathSegment) => async (req, res, next) => {
   if (!req.url.startsWith(prefix)) {
     return next();
+  }
+
+  const apiKey = req.headers['x-api-key'];
+
+  // An API key has no session, so it can't present the cookie; it is accepted
+  // here the same way `/api/*` accepts it (hash lookup of an active user).
+  if (!req.cookies.accessToken && apiKey) {
+    const user = await User.qm.getOneActiveByApiKeyHash(sails.helpers.utils.hash(apiKey));
+
+    return user ? serveStatic(prefix, getPathSegment, req, res) : res.sendStatus(401);
   }
 
   try {

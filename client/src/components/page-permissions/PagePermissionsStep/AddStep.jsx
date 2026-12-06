@@ -5,28 +5,21 @@
 
 import React, { useCallback, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Input, Popup } from '../../../lib/custom-ui';
 
 import selectors from '../../../selectors';
-import entryActions from '../../../entry-actions';
-import { useField, useNestedRef, useSteps } from '../../../hooks';
+import { useField, useNestedRef } from '../../../hooks';
 import User from '../../board-memberships/BoardMemberships/AddStep/User';
-import SelectPermissionsStep from './SelectPermissionsStep';
 
 import styles from './AddStep.module.scss';
 
-const StepTypes = {
-  SELECT_PERMISSIONS: 'SELECT_PERMISSIONS',
-};
-
-const AddStep = React.memo(({ pageId, currentUserIds, onBack, onClose }) => {
+// Picks a user (used to grant access and to transfer the ownership).
+const AddStep = React.memo(({ title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
   const users = useSelector(selectors.selectActiveUsers);
 
-  const dispatch = useDispatch();
   const [t] = useTranslation();
-  const [step, openStep, handleBack] = useSteps();
   const [search, handleSearchChange] = useField('');
   const cleanSearch = useMemo(() => search.trim().toLowerCase(), [search]);
 
@@ -34,33 +27,20 @@ const AddStep = React.memo(({ pageId, currentUserIds, onBack, onClose }) => {
     () =>
       users.filter(
         (user) =>
-          user.name.toLowerCase().includes(cleanSearch) ||
-          (user.username && user.username.includes(cleanSearch)),
+          !excludedUserIds.includes(user.id) &&
+          (user.name.toLowerCase().includes(cleanSearch) ||
+            (user.username && user.username.includes(cleanSearch))),
       ),
-    [users, cleanSearch],
+    [users, excludedUserIds, cleanSearch],
   );
 
   const [searchFieldRef, handleSearchFieldRef] = useNestedRef('inputRef');
 
-  const handleRoleSelect = useCallback(
-    (data) => {
-      dispatch(
-        entryActions.createPageMembership(pageId, {
-          ...data,
-          userId: step.params.userId,
-        }),
-      );
-    },
-    [pageId, dispatch, step],
-  );
-
   const handleUserSelect = useCallback(
     (userId) => {
-      openStep(StepTypes.SELECT_PERMISSIONS, {
-        userId,
-      });
+      onSelect(userId);
     },
-    [openStep],
+    [onSelect],
   );
 
   useEffect(() => {
@@ -71,21 +51,10 @@ const AddStep = React.memo(({ pageId, currentUserIds, onBack, onClose }) => {
     }
   }, [searchFieldRef]);
 
-  if (step && step.type === StepTypes.SELECT_PERMISSIONS) {
-    return (
-      <SelectPermissionsStep
-        buttonContent="action.addMember"
-        onSelect={handleRoleSelect}
-        onBack={handleBack}
-        onClose={onClose}
-      />
-    );
-  }
-
   return (
     <>
       <Popup.Header onBack={onBack}>
-        {t('common.addMember', {
+        {t(title, {
           context: 'title',
         })}
       </Popup.Header>
@@ -105,7 +74,7 @@ const AddStep = React.memo(({ pageId, currentUserIds, onBack, onClose }) => {
               <User
                 key={user.id}
                 id={user.id}
-                isActive={currentUserIds.includes(user.id)}
+                isActive={activeUserIds.includes(user.id)}
                 onSelect={handleUserSelect}
               />
             ))}
@@ -117,10 +86,17 @@ const AddStep = React.memo(({ pageId, currentUserIds, onBack, onClose }) => {
 });
 
 AddStep.propTypes = {
-  pageId: PropTypes.string.isRequired,
-  currentUserIds: PropTypes.arrayOf(PropTypes.string).isRequired,
+  title: PropTypes.string,
+  excludedUserIds: PropTypes.arrayOf(PropTypes.string),
+  activeUserIds: PropTypes.arrayOf(PropTypes.string),
+  onSelect: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,
-  onClose: PropTypes.func.isRequired,
+};
+
+AddStep.defaultProps = {
+  title: 'common.addMember',
+  excludedUserIds: [],
+  activeUserIds: [],
 };
 
 export default AddStep;

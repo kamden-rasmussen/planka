@@ -31,7 +31,7 @@ import activities from './activities';
 import notifications from './notifications';
 import notificationServices from './notification-services';
 import pages from './pages';
-import pageMemberships from './page-memberships';
+import pagePermissions from './page-permissions';
 
 export default {
   ...socket,
@@ -62,5 +62,5 @@ export default {
   ...notifications,
   ...notificationServices,
   ...pages,
-  ...pageMemberships,
+  ...pagePermissions,
 };

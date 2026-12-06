@@ -19,7 +19,7 @@ export function* fetchPages() {
   yield put(actions.fetchPages());
 
   let pages;
-  let pageMemberships;
+  let pagePermissions;
   let projects;
   let projectManagers;
   let users;
@@ -27,35 +27,34 @@ export function* fetchPages() {
   try {
     ({
       items: pages,
-      included: { pageMemberships, projects, projectManagers, users },
+      included: { pagePermissions, projects, projectManagers, users },
     } = yield call(request, api.getPages));
   } catch (error) {
     yield put(actions.fetchPages.failure(error));
     return;
   }
 
-  yield put(actions.fetchPages.success(pages, pageMemberships, projects, projectManagers, users));
+  yield put(actions.fetchPages.success(pages, pagePermissions, projects, projectManagers, users));
 }
 
-// A socket GET of a page also joins its room (page:<rootId>) on the server.
 export function* fetchPage(id) {
   yield put(actions.fetchPage(id));
 
   let page;
-  let pageMemberships;
+  let pagePermissions;
   let users;
 
   try {
     ({
       item: page,
-      included: { pageMemberships, users },
+      included: { pagePermissions, users },
     } = yield call(request, api.getPage, id));
   } catch (error) {
     yield put(actions.fetchPage.failure(id, error, error.code === ErrorCodes.NOT_FOUND));
     return;
   }
 
-  yield put(actions.fetchPage.success(page, pageMemberships, users));
+  yield put(actions.fetchPage.success(page, pagePermissions, users));
 }
 
 export function* fetchPagesForCurrentLocation(isReconnect = false) {
@@ -107,6 +106,8 @@ export function* createPage(projectId, data) {
     delete nextData.parentId;
   }
 
+  const currentUserId = yield select(selectors.selectCurrentUserId);
+
   yield put(
     actions.createPage({
       content: null,
@@ -114,25 +115,19 @@ export function* createPage(projectId, data) {
       projectId,
       parentId,
       id: localId,
+      ownerUserId: currentUserId,
     }),
   );
 
   let page;
-  let pageMemberships;
-
   try {
-    ({ item: page, included: { pageMemberships } = {} } = yield call(
-      request,
-      api.createPage,
-      projectId,
-      nextData,
-    ));
+    ({ item: page } = yield call(request, api.createPage, projectId, nextData));
   } catch (error) {
     yield put(actions.createPage.failure(localId, error));
     return;
   }
 
-  yield put(actions.createPage.success(localId, page, pageMemberships));
+  yield put(actions.createPage.success(localId, page));
   yield call(goToPage, page.id);
 }
 
@@ -177,21 +172,18 @@ export function* duplicatePage(id) {
 
   let page;
   let pages;
-  let pageMemberships;
 
   try {
-    ({ item: page, included: { pages, pageMemberships } = {} } = yield call(
-      request,
-      api.duplicatePage,
-      id,
-      {},
-    ));
+    ({
+      item: page,
+      included: { pages },
+    } = yield call(request, api.duplicatePage, id, {}));
   } catch (error) {
     yield put(actions.duplicatePage.failure(id, error));
     return;
   }
 
-  yield put(actions.duplicatePage.success(page, pages, pageMemberships));
+  yield put(actions.duplicatePage.success(page, pages));
 }
 
 function* leavePageIfInside(id) {

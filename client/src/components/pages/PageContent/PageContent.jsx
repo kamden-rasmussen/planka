@@ -21,11 +21,10 @@ import {
   setAllCutsOpen,
   writeCutState,
 } from '../../../utils/page-cut-state';
-import { PageMembershipRoles } from '../../../constants/Enums';
 import Markdown from '../../common/Markdown';
 import EditMarkdown from '../../common/EditMarkdown';
 import NameField from '../../cards/CardModal/NameField';
-import PageMembershipsStep from '../../page-memberships/PageMembershipsStep';
+import PagePermissionsStep from '../../page-permissions/PagePermissionsStep';
 
 import '@diplodoc/cut-extension/runtime/styles.css'; // eslint-disable-line import/no-unresolved
 import styles from './PageContent.module.scss';
@@ -33,19 +32,17 @@ import styles from './PageContent.module.scss';
 const PageContent = React.memo(({ id }) => {
   const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
   const selectUserById = useMemo(() => selectors.makeSelectUserById(), []);
-  const selectRole = useMemo(() => selectors.makeSelectCurrentUserRoleForPage(), []);
-  const selectIsManager = useMemo(() => selectors.makeSelectIsCurrentUserManagerForPage(), []);
+  const selectPermissions = useMemo(() => selectors.makeSelectCurrentUserPermissionsForPage(), []);
 
   const page = useSelector((state) => selectPageById(state, id));
-  const role = useSelector((state) => selectRole(state, id));
-  const isManager = useSelector((state) => selectIsManager(state, id));
+  const permissions = useSelector((state) => selectPermissions(state, id));
   const currentUserId = useSelector(selectors.selectCurrentUserId);
 
   const updatedByUser = useSelector(
     (state) => page && page.updatedById && selectUserById(state, page.updatedById),
   );
 
-  const canEdit = role === PageMembershipRoles.EDITOR;
+  const { canWrite: canEdit, canManage } = permissions;
 
   const dispatch = useDispatch();
   const [t] = useTranslation();
@@ -156,7 +153,7 @@ const PageContent = React.memo(({ id }) => {
     setDraft(null);
   }, [id]);
 
-  const MembersPopup = usePopup(PageMembershipsStep, {
+  const PermissionsPopup = usePopup(PagePermissionsStep, {
     position: 'bottom right',
   });
 
@@ -205,13 +202,13 @@ const PageContent = React.memo(({ id }) => {
               {t('action.edit')}
             </Button>
           )}
-          {isManager && (
-            <MembersPopup pageId={id}>
+          {canManage && (
+            <PermissionsPopup pageId={id}>
               <Button size="small" className={styles.toolbarButton}>
                 <Icon name="users" />
-                {t('common.members')}
+                {t('action.share')}
               </Button>
-            </MembersPopup>
+            </PermissionsPopup>
           )}
         </div>
       </div>

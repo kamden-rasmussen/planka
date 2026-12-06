@@ -20,6 +20,7 @@ import {
   isValidPageParent,
   resolvePageDrop,
 } from '../../../utils/page-tree';
+import { EMPTY_PAGE_PERMISSIONS } from '../../../utils/page-permissions';
 import DroppableTypes from '../../../constants/DroppableTypes';
 import Item from './Item';
 
@@ -51,17 +52,30 @@ const writeExpandedIds = (projectId, expandedIds) => {
 const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
   const selectPagesForTree = useMemo(() => selectors.makeSelectPagesForTreeByProjectId(), []);
 
-  const selectEditablePageIds = useMemo(() => selectors.makeSelectEditablePageIdsByProjectId(), []);
+  const selectPermissionsByPageId = useMemo(
+    () => selectors.makeSelectCurrentUserPermissionsByPageIdForProject(),
+    [],
+  );
+
+  const selectGrantedPageIds = useMemo(
+    () => selectors.makeSelectCurrentUserGrantedPageIdsByProjectId(),
+    [],
+  );
 
   const pages = useSelector((state) => selectPagesForTree(state, projectId), shallowEqual);
 
-  const editablePageIds = useSelector(
-    (state) => selectEditablePageIds(state, projectId),
+  const grantedPageIds = useSelector(
+    (state) => selectGrantedPageIds(state, projectId),
     shallowEqual,
   );
 
-  const isManager = useSelector((state) =>
-    selectors.selectIsCurrentUserManagerForProjectPages(state, projectId),
+  const permissionsByPageId = useSelector(
+    (state) => selectPermissionsByPageId(state, projectId),
+    shallowEqual,
+  );
+
+  const canCreateRoot = useSelector((state) =>
+    selectors.selectCanCurrentUserCreateRootPage(state, projectId),
   );
 
   const dispatch = useDispatch();
@@ -70,7 +84,13 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
   const [draggingId, setDraggingId] = useState(null);
 
   const tree = useMemo(() => buildPageTree(pages), [pages]);
-  const editablePageIdsSet = useMemo(() => new Set(editablePageIds), [editablePageIds]);
+
+  const grantedPageIdsSet = useMemo(() => new Set(grantedPageIds), [grantedPageIds]);
+
+  const getPermissions = useCallback(
+    (id) => permissionsByPageId[id] || EMPTY_PAGE_PERMISSIONS,
+    [permissionsByPageId],
+  );
 
   const items = useMemo(
     () => flattenPageTree(tree, expandedIds, draggingId),
@@ -149,16 +169,27 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
         return false;
       }
 
-      // Making a root or nesting a root needs a project manager (or an admin).
-      const isRoot = !page.parentId || !tree.pageById[page.parentId];
+      const permissions = getPermissions(id);
 
-      if ((parentId === null || isRoot) && !isManager) {
+      if (!permissions.canWrite) {
         return false;
       }
 
-      return parentId === null || editablePageIdsSet.has(parentId);
+      if (parentId === null) {
+        // Making a page root needs managing it and creating root pages.
+        return (!page.parentId || permissions.canManage) && canCreateRoot;
+      }
+
+      if (!getPermissions(parentId).canWrite) {
+        return false;
+      }
+
+      // Moving a page to another tree changes its inherited permissions: needs managing it.
+      const getRootId = (pageId) => getAncestorIds(tree, pageId)[0] || pageId;
+
+      return getRootId(id) === getRootId(parentId) || permissions.canManage;
     },
-    [tree, isManager, editablePageIdsSet],
+    [tree, canCreateRoot, getPermissions],
   );
 
   const handleDragEnd = useCallback(
@@ -217,11 +248,12 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
                 isExpanded={item.isExpanded}
                 isActive={item.id === currentPageId}
                 isPersisted={tree.pageById[item.id].isPersisted}
-                canEdit={editablePageIdsSet.has(item.id)}
-                canDrag={
-                  editablePageIdsSet.has(item.id) &&
-                  (isManager || (!!item.parentId && editablePageIdsSet.has(item.parentId)))
+                canEdit={
+                  getPermissions(item.id).canWrite ||
+                  getPermissions(item.id).canDelete ||
+                  grantedPageIdsSet.has(item.id)
                 }
+                canDrag={getPermissions(item.id).canWrite}
                 onToggle={handleToggle}
                 onChildCreate={handleChildCreate}
                 onNavigate={onNavigate}

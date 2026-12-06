@@ -3,6 +3,14 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import PageMembershipsStep from './PageMembershipsStep';
+:global(#app) {
+  .description {
+    color: #798d99;
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
 
-export default PageMembershipsStep;
+  .rights {
+    margin-bottom: 8px;
+  }
+}

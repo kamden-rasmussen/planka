@@ -22,7 +22,7 @@ import {
   Notification,
   NotificationService,
   Page,
-  PageMembership,
+  PagePermission,
   Project,
   ProjectManager,
   Task,
@@ -58,7 +58,7 @@ orm.register(
   Notification,
   NotificationService,
   Page,
-  PageMembership,
+  PagePermission,
 );
 
 export default orm;

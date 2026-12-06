@@ -36,6 +36,14 @@ export function* goToCard(cardId) {
   yield call(goTo, Paths.CARDS.replace(':id', cardId));
 }
 
+export function* goToPages() {
+  yield call(goTo, Paths.PAGES);
+}
+
+export function* goToPage(pageId) {
+  yield call(goTo, Paths.PAGE.replace(':id', pageId));
+}
+
 export function* handleLocationChange() {
   const accessToken = yield call(getAccessToken);
 
@@ -261,5 +269,7 @@ export default {
   goToProject,
   goToBoard,
   goToCard,
+  goToPages,
+  goToPage,
   handleLocationChange,
 };

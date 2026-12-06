@@ -11,6 +11,8 @@ const OIDC_CALLBACK = `${Config.BASE_PATH}/oidc-callback`;
 const PROJECTS = `${Config.BASE_PATH}/projects/:id`;
 const BOARDS = `${Config.BASE_PATH}/boards/:id`;
 const CARDS = `${Config.BASE_PATH}/cards/:id`;
+const PAGES = `${Config.BASE_PATH}/pages`;
+const PAGE = `${Config.BASE_PATH}/pages/:id`;
 
 export default {
   ROOT,
@@ -19,4 +21,6 @@ export default {
   PROJECTS,
   BOARDS,
   CARDS,
+  PAGES,
+  PAGE,
 };

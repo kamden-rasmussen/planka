@@ -1,0 +1,263 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+import { attr, fk } from 'redux-orm';
+
+import BaseModel from './BaseModel';
+import { isLocalId } from '../utils/local-id';
+import ActionTypes from '../constants/ActionTypes';
+import { PageMembershipRoles, UserRoles } from '../constants/Enums';
+
+export default class extends BaseModel {
+  static modelName = 'Page';
+
+  static fields = {
+    id: attr(),
+    position: attr(),
+    name: attr(),
+    content: attr(),
+    createdById: attr(),
+    updatedById: attr(),
+    createdAt: attr({
+      getDefault: () => new Date(),
+    }),
+    updatedAt: attr(),
+    isFetching: attr({
+      getDefault: () => null,
+    }),
+    projectId: fk({
+      to: 'Project',
+      as: 'project',
+      relatedName: 'pages',
+    }),
+    parentId: fk({
+      to: 'Page',
+      as: 'parent',
+      relatedName: 'children',
+    }),
+  };
+
+  static reducer({ type, payload }, Page) {
+    switch (type) {
+      case ActionTypes.PAGES_FETCH__SUCCESS: {
+        const pageIds = new Set(payload.pages.map((page) => page.id));
+
+        // Drop persisted pages that are no longer accessible (e.g. after a reconnect).
+        Page.all()
+          .toModelArray()
+          .forEach((pageModel) => {
+            if (!pageIds.has(pageModel.id) && !isLocalId(pageModel.id)) {
+              pageModel.delete();
+            }
+          });
+
+        payload.pages.forEach((page) => {
+          Page.upsert(page);
+        });
+
+        break;
+      }
+      case ActionTypes.PAGE_FETCH: {
+        const pageModel = Page.withId(payload.id);
+
+        if (pageModel) {
+          pageModel.update({
+            isFetching: true,
+          });
+        }
+
+        break;
+      }
+      case ActionTypes.PAGE_FETCH__SUCCESS:
+        Page.upsert({
+          ...payload.page,
+          isFetching: false,
+        });
+
+        break;
+      case ActionTypes.PAGE_FETCH__FAILURE: {
+        const pageModel = Page.withId(payload.id);
+
+        if (pageModel) {
+          if (payload.isNotFound) {
+            pageModel.deleteWithRelated();
+          } else {
+            pageModel.update({
+              isFetching: false,
+            });
+          }
+        }
+
+        break;
+      }
+      case ActionTypes.PAGE_CREATE:
+      case ActionTypes.PAGE_CREATE_HANDLE:
+      case ActionTypes.PAGE_UPDATE__SUCCESS:
+      case ActionTypes.PAGE_UPDATE_HANDLE:
+        Page.upsert(payload.page);
+
+        break;
+      case ActionTypes.PAGE_CREATE__SUCCESS:
+        Page.withId(payload.localId).delete();
+        Page.upsert(payload.page);
+
+        break;
+      case ActionTypes.PAGE_CREATE__FAILURE:
+        Page.withId(payload.localId).delete();
+
+        break;
+      case ActionTypes.PAGE_UPDATE: {
+        const pageModel = Page.withId(payload.id);
+
+        if (pageModel) {
+          pageModel.update(payload.data);
+        }
+
+        break;
+      }
+      case ActionTypes.PAGE_UPDATE__FAILURE: {
+        const pageModel = Page.withId(payload.id);
+
+        if (pageModel && payload.prevData) {
+          pageModel.update(payload.prevData);
+        }
+
+        break;
+      }
+      case ActionTypes.PAGE_DUPLICATE__SUCCESS:
+        Page.upsert(payload.page);
+
+        if (payload.pages) {
+          payload.pages.forEach((page) => {
+            Page.upsert(page);
+          });
+        }
+
+        break;
+      case ActionTypes.PAGE_DELETE: {
+        const pageModel = Page.withId(payload.id);
+
+        if (pageModel) {
+          pageModel.deleteWithRelated();
+        }
+
+        break;
+      }
+      case ActionTypes.PAGE_DELETE__SUCCESS:
+      case ActionTypes.PAGE_DELETE_HANDLE: {
+        const pageModel = Page.withId(payload.page.id);
+
+        if (pageModel) {
+          pageModel.deleteWithRelated();
+        }
+
+        break;
+      }
+      case ActionTypes.PROJECT_DELETE:
+      case ActionTypes.PROJECT_DELETE__SUCCESS:
+      case ActionTypes.PROJECT_DELETE_HANDLE: {
+        const projectId = type === ActionTypes.PROJECT_DELETE ? payload.id : payload.project.id;
+
+        Page.filter({
+          projectId,
+        })
+          .toModelArray()
+          .forEach((pageModel) => {
+            pageModel.delete();
+          });
+
+        break;
+      }
+      default:
+    }
+  }
+
+  getChildrenQuerySet() {
+    return this.children.orderBy(['position', 'id.length', 'id']);
+  }
+
+  getRootModel() {
+    let pageModel = this;
+    const visitedIds = new Set();
+
+    while (pageModel.parentId && !visitedIds.has(pageModel.id)) {
+      visitedIds.add(pageModel.id);
+
+      const parentModel = pageModel.parent;
+
+      if (!parentModel) {
+        break;
+      }
+
+      pageModel = parentModel;
+    }
+
+    return pageModel;
+  }
+
+  getMembershipsQuerySet() {
+    return this.getRootModel().memberships.orderBy(['id.length', 'id']);
+  }
+
+  getMembershipModelForUser(userId) {
+    return this.getRootModel()
+      .memberships.filter({
+        userId,
+      })
+      .first();
+  }
+
+  isManagerForUser(userModel) {
+    if (userModel.role === UserRoles.ADMIN) {
+      return true;
+    }
+
+    const projectModel = this.project;
+
+    return !!projectModel && projectModel.hasManagerWithUserId(userModel.id);
+  }
+
+  getRoleForUser(userModel) {
+    if (this.isManagerForUser(userModel)) {
+      return PageMembershipRoles.EDITOR;
+    }
+
+    const pageMembershipModel = this.getMembershipModelForUser(userModel.id);
+    return pageMembershipModel ? pageMembershipModel.role : null;
+  }
+
+  isEditableForUser(userModel) {
+    return this.getRoleForUser(userModel) === PageMembershipRoles.EDITOR;
+  }
+
+  isDescendantOf(pageId) {
+    let pageModel = this.parent;
+    const visitedIds = new Set();
+
+    while (pageModel && !visitedIds.has(pageModel.id)) {
+      if (pageModel.id === pageId) {
+        return true;
+      }
+
+      visitedIds.add(pageModel.id);
+      pageModel = pageModel.parent;
+    }
+
+    return false;
+  }
+
+  deleteRelated() {
+    this.children.toModelArray().forEach((pageModel) => {
+      pageModel.deleteWithRelated();
+    });
+
+    this.memberships.delete();
+  }
+
+  deleteWithRelated() {
+    this.deleteRelated();
+    this.delete();
+  }
+}

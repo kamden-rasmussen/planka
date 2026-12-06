@@ -32,6 +32,8 @@ import comments from './comments';
 import activities from './activities';
 import notifications from './notifications';
 import notificationServices from './notification-services';
+import pages from './pages';
+import pageMemberships from './page-memberships';
 
 export { http, socket };
 
@@ -63,4 +65,6 @@ export default {
   ...activities,
   ...notifications,
   ...notificationServices,
+  ...pages,
+  ...pageMemberships,
 };

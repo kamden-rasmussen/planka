@@ -26,6 +26,8 @@ const initialState = {
   projectsSearch: '',
   projectsOrder: ProjectOrders.BY_DEFAULT,
   isHiddenProjectsVisible: false, // TODO: refactor?
+  isPagesFetching: false,
+  isPagesFetched: false,
 };
 
 // eslint-disable-next-line default-param-last
@@ -97,6 +99,18 @@ export default (state = initialState, { type, payload }) => {
 
       return nextState;
     }
+    case ActionTypes.PAGES_FETCH:
+      return {
+        ...state,
+        isPagesFetching: true,
+      };
+    case ActionTypes.PAGES_FETCH__SUCCESS:
+    case ActionTypes.PAGES_FETCH__FAILURE:
+      return {
+        ...state,
+        isPagesFetching: false,
+        isPagesFetched: true,
+      };
     case ActionTypes.FAVORITES_TOGGLE:
       return {
         ...state,

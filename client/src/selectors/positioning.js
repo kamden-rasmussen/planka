@@ -199,6 +199,24 @@ export const selectNextCustomFieldPositionInGroup = createSelector(
   },
 );
 
+export const selectNextPagePosition = createSelector(
+  orm,
+  (_, projectId) => projectId,
+  (_, __, parentId) => parentId,
+  (_, __, ___, index) => index,
+  (_, __, ___, ____, excludedId) => excludedId,
+  ({ Page }, projectId, parentId, index, excludedId) => {
+    const siblings = Page.filter({
+      projectId,
+      parentId: parentId || null,
+    })
+      .orderBy(['position', 'id.length', 'id'])
+      .toRefArray();
+
+    return nextPosition(siblings, index, excludedId);
+  },
+);
+
 export default {
   selectNextBoardPosition,
   selectNextLabelPosition,
@@ -210,4 +228,5 @@ export default {
   selectNextCustomFieldGroupPositionInCard,
   selectNextCustomFieldPositionInBaseGroup,
   selectNextCustomFieldPositionInGroup,
+  selectNextPagePosition,
 };

@@ -21,6 +21,8 @@ import {
   List,
   Notification,
   NotificationService,
+  Page,
+  PageMembership,
   Project,
   ProjectManager,
   Task,
@@ -55,6 +57,8 @@ orm.register(
   Activity,
   Notification,
   NotificationService,
+  Page,
+  PageMembership,
 );
 
 export default orm;

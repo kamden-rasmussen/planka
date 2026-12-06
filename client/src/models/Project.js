@@ -42,6 +42,7 @@ export default class extends BaseModel {
   static reducer({ type, payload }, Project) {
     switch (type) {
       case ActionTypes.LOCATION_CHANGE_HANDLE:
+      case ActionTypes.PAGES_FETCH__SUCCESS:
         if (payload.projects) {
           payload.projects.forEach((project) => {
             Project.upsert(project);

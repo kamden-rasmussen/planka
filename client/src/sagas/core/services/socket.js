@@ -5,6 +5,7 @@
 
 import { call, put, select } from 'redux-saga/effects';
 
+import { fetchPagesForCurrentLocation } from './pages';
 import request from '../request';
 import requests from '../requests';
 import selectors from '../../../selectors';
@@ -114,6 +115,9 @@ export function* handleSocketReconnect() {
   if (!isAvailableForCurrentUser) {
     yield put(actions.closeModal());
   }
+
+  // Socket rooms are lost on reconnect, so refetch pages (and rejoin the current page room).
+  yield call(fetchPagesForCurrentLocation, true);
 }
 
 export default {

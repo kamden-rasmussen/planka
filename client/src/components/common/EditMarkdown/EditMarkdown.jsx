@@ -19,7 +19,7 @@ import styles from './EditMarkdown.module.scss';
 
 const MAX_LENGTH = 1048576;
 
-const EditMarkdown = React.memo(({ defaultValue, draftValue, ignoredRef, onUpdate, onClose }) => {
+const EditMarkdown = React.memo(({ defaultValue, draftValue, onUpdate, onClose }) => {
   const defaultMode = useSelector((state) => selectors.selectCurrentUser(state).defaultEditorMode);
 
   const dispatch = useDispatch();
@@ -73,9 +73,8 @@ const EditMarkdown = React.memo(({ defaultValue, draftValue, ignoredRef, onUpdat
     fieldRef.current.focus();
   }, [fieldRef]);
 
-  // Clicks inside ignoredRef (e.g. a notice rendered next to the editor) must not count as clicking away
   const clickAwayProps = useClickAwayListener(
-    [fieldRef, submitButtonRef, cancelButtonRef, ...(ignoredRef ? [ignoredRef] : [])],
+    [fieldRef, submitButtonRef, cancelButtonRef],
     submit,
     handleClickAwayCancel,
   );
@@ -124,7 +123,6 @@ const EditMarkdown = React.memo(({ defaultValue, draftValue, ignoredRef, onUpdat
 EditMarkdown.propTypes = {
   defaultValue: PropTypes.string,
   draftValue: PropTypes.string,
-  ignoredRef: PropTypes.shape({ current: PropTypes.any }), // eslint-disable-line react/forbid-prop-types
   // placeholder: PropTypes.string.isRequired, // TODO: remove?
   onUpdate: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -133,7 +131,6 @@ EditMarkdown.propTypes = {
 EditMarkdown.defaultProps = {
   defaultValue: undefined,
   draftValue: undefined,
-  ignoredRef: undefined,
 };
 
 export default EditMarkdown;

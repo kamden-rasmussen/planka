@@ -33,6 +33,11 @@ module.exports = {
     const { descendants } = await sails.helpers.pages.deleteRelated(inputs.record);
     const page = await Page.qm.deleteOne(inputs.record.id);
 
+    await sails.helpers.pageCollab.dropDocs([
+      inputs.record.id,
+      ...sails.helpers.utils.mapRecords(descendants),
+    ]);
+
     if (page) {
       // Deepest pages first, so that a client never holds an orphan
       const deletedPages = [...sails.helpers.pages.sortTopDown(descendants).reverse(), page];

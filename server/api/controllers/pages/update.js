@@ -48,6 +48,10 @@
  *                 nullable: true
  *                 description: ID of the new parent page (null to make it a root page)
  *                 example: "1357158568008091265"
+ *               fromCollab:
+ *                 type: boolean
+ *                 description: Set by co-editing clients sending the markdown snapshot of the page's live document. Without it, a content change replaces the live document (connected clients rebuild it from the new content).
+ *                 example: false
  *     responses:
  *       200:
  *         description: Page updated successfully
@@ -113,6 +117,9 @@ module.exports = {
     parentId: {
       ...idInput,
       allowNull: true,
+    },
+    fromCollab: {
+      type: 'boolean',
     },
   },
 
@@ -209,6 +216,11 @@ module.exports = {
 
     if (!page) {
       throw Errors.PAGE_NOT_FOUND;
+    }
+
+    if (!_.isUndefined(values.content) && !inputs.fromCollab) {
+      // Content replaced outside of co-editing: the live document is rebuilt from it
+      await sails.helpers.pageCollab.resetDoc(page.id);
     }
 
     return {

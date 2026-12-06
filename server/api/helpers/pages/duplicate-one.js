@@ -78,6 +78,8 @@ module.exports = {
       },
     );
 
+    await sails.helpers.pageCollab.copyState(record.id, page.id);
+
     const descendants = await Page.qm.getDescendantsByIds(record.id);
     const newIdById = {
       [record.id]: page.id,
@@ -100,6 +102,9 @@ module.exports = {
 
       newIdById[descendant.id] = descendantCopy.id;
       pages.push(descendantCopy);
+
+      // eslint-disable-next-line no-await-in-loop
+      await sails.helpers.pageCollab.copyState(descendant.id, descendantCopy.id);
     }
 
     const rootPage = parentId ? inputs.rootPage : page;

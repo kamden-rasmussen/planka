@@ -176,6 +176,11 @@ module.exports.routes = {
   'DELETE /api/pages/:id': 'pages/delete',
   'POST /api/pages/:id/duplicate': 'pages/duplicate',
 
+  'POST /api/pages/:id/collab/join': 'page-collab/join',
+  'POST /api/pages/:id/collab/update': 'page-collab/update',
+  'POST /api/pages/:id/collab/awareness': 'page-collab/awareness',
+  'POST /api/pages/:id/collab/leave': 'page-collab/leave',
+
   'POST /api/pages/:pageId/memberships': 'page-memberships/create',
   'PATCH /api/page-memberships/:id': 'page-memberships/update',
   'DELETE /api/page-memberships/:id': 'page-memberships/delete',

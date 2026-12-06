@@ -68,6 +68,14 @@ export default [
   'notificationServiceUpdate',
   'notificationServiceDelete',
 
+  'pageCreate',
+  'pageUpdate',
+  'pageDelete',
+
+  'pagePermissionCreate',
+  'pagePermissionUpdate',
+  'pagePermissionDelete',
+
   'projectCreate',
   'projectUpdate',
   'projectDelete',

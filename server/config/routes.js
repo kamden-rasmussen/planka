@@ -181,9 +181,9 @@ module.exports.routes = {
   'POST /api/pages/:id/collab/awareness': 'page-collab/awareness',
   'POST /api/pages/:id/collab/leave': 'page-collab/leave',
 
-  'POST /api/pages/:pageId/memberships': 'page-memberships/create',
-  'PATCH /api/page-memberships/:id': 'page-memberships/update',
-  'DELETE /api/page-memberships/:id': 'page-memberships/delete',
+  'POST /api/pages/:pageId/permissions': 'page-permissions/create',
+  'PATCH /api/page-permissions/:id': 'page-permissions/update',
+  'DELETE /api/page-permissions/:id': 'page-permissions/delete',
 
   'POST /api/boards/:boardId/labels': 'labels/create',
   'PATCH /api/labels/:id': 'labels/update',

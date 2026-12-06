@@ -13,29 +13,7 @@ const defaultFind = (criteria, { sort = 'id' } = {}) => Page.find(criteria).sort
 
 const create = (arrayOfValues) => Page.createEach(arrayOfValues).fetch();
 
-const createOne = (values, { user } = {}) => {
-  if (!user) {
-    return Page.create({ ...values })
-      .fetch()
-      .then((page) => ({ page, pageMembership: null }));
-  }
-
-  return sails.getDatastore().transaction(async (db) => {
-    const page = await Page.create({ ...values })
-      .fetch()
-      .usingConnection(db);
-
-    const pageMembership = await PageMembership.create({
-      pageId: page.id,
-      userId: user.id,
-      role: PageMembership.Roles.EDITOR,
-    })
-      .fetch()
-      .usingConnection(db);
-
-    return { page, pageMembership };
-  });
-};
+const createOne = (values) => Page.create({ ...values }).fetch();
 
 const getByIds = (ids, { sort = ['position', 'id'] } = {}) => defaultFind(ids, { sort });
 
@@ -53,6 +31,14 @@ const getByProjectIds = (projectIds, { sort = ['position', 'id'] } = {}) =>
   defaultFind(
     {
       projectId: projectIds,
+    },
+    { sort },
+  );
+
+const getByOwnerUserId = (ownerUserId, { sort = ['position', 'id'] } = {}) =>
+  defaultFind(
+    {
+      ownerUserId,
     },
     { sort },
   );
@@ -97,6 +83,23 @@ const getDescendantsByIds = async (ids) => {
   return queryResult.rows.map((row) => transformRowToModel(row));
 };
 
+// The ancestors of a page, closest first
+const getAncestorsById = async (id) => {
+  const queryResult = await sails.sendNativeQuery(
+    `WITH RECURSIVE ancestor AS (
+      SELECT parent.*, 1 AS depth FROM page JOIN page AS parent ON parent.id = page.parent_id
+      WHERE page.id = $1
+      UNION ALL
+      SELECT page.*, ancestor.depth + 1 FROM page JOIN ancestor ON page.id = ancestor.parent_id
+      WHERE ancestor.depth < 1000
+    )
+    SELECT * FROM ancestor ORDER BY depth`,
+    [id],
+  );
+
+  return queryResult.rows.map((row) => transformRowToModel(_.omit(row, 'depth')));
+};
+
 const getOneById = (id, { projectId } = {}) => {
   const criteria = {
     id,
@@ -125,8 +128,10 @@ module.exports = {
   getAll,
   getByProjectId,
   getByProjectIds,
+  getByOwnerUserId,
   getByProjectIdAndParentId,
   getDescendantsByIds,
+  getAncestorsById,
   getOneById,
   update,
   updateOne,

@@ -10,6 +10,7 @@ import { selectPath } from './router';
 import { selectCurrentUserId } from './users';
 import { isLocalId } from '../utils/local-id';
 import { comparePages } from '../utils/page-tree';
+import { EMPTY_PAGE_PERMISSIONS } from '../utils/page-permissions';
 import { UserRoles } from '../constants/Enums';
 
 export const selectIsPagesFetching = ({ core: { isPagesFetching } }) => isPagesFetching;
@@ -77,8 +78,17 @@ export const makeSelectPagesForTreeByProjectId = () =>
 
 export const selectPagesForTreeByProjectId = makeSelectPagesForTreeByProjectId();
 
+// Root pages can be created by admins, project managers and members of a board of the project.
+const canUserCreateRootPage = (userModel, projectModel) => {
+  if (userModel.role === UserRoles.ADMIN || projectModel.hasManagerWithUserId(userModel.id)) {
+    return true;
+  }
+
+  return projectModel.hasMembershipWithUserIdInAnyBoard(userModel.id);
+};
+
 /*
- * Projects shown on the pages home: every project with an accessible page,
+ * Projects shown on the pages home: every project with a readable page,
  * plus every project where the current user may create a root page.
  */
 export const selectPagesHomeGroupsForCurrentUser = createSelector(
@@ -91,7 +101,6 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
       return [];
     }
 
-    const isAdmin = userModel.role === UserRoles.ADMIN;
     const pagesByProjectId = {};
 
     Page.all()
@@ -107,7 +116,7 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
     const projectIds = new Set(Object.keys(pagesByProjectId));
 
     userModel.getProjectsModelArray().forEach((projectModel) => {
-      if (isAdmin || projectModel.hasManagerWithUserId(currentUserId)) {
+      if (canUserCreateRootPage(userModel, projectModel)) {
         projectIds.add(projectModel.id);
       }
     });
@@ -121,7 +130,7 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
         return {
           projectId,
           projectName: projectModel ? projectModel.name : null,
-          canAdd: !!projectModel && (isAdmin || projectModel.hasManagerWithUserId(currentUserId)),
+          canAdd: !!projectModel && canUserCreateRootPage(userModel, projectModel),
           rootPageIds: pages
             .filter((page) => !page.parentId || !pageIds.has(page.parentId))
             .sort(comparePages)
@@ -133,7 +142,8 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
   },
 );
 
-export const makeSelectCurrentUserRoleForPage = () =>
+// { canRead, canWrite, canDelete, canManage, isOwner } of the current user on the page
+export const makeSelectCurrentUserPermissionsForPage = () =>
   createSelector(
     orm,
     (_, id) => id,
@@ -143,15 +153,16 @@ export const makeSelectCurrentUserRoleForPage = () =>
       const userModel = User.withId(currentUserId);
 
       if (!pageModel || !userModel) {
-        return null;
+        return EMPTY_PAGE_PERMISSIONS;
       }
 
-      return pageModel.getRoleForUser(userModel);
+      return pageModel.getPermissionsForUser(userModel);
     },
   );
 
-export const selectCurrentUserRoleForPage = makeSelectCurrentUserRoleForPage();
+export const selectCurrentUserPermissionsForPage = makeSelectCurrentUserPermissionsForPage();
 
+// Whether the current user is an instance admin or a manager of the page's project
 export const makeSelectIsCurrentUserManagerForPage = () =>
   createSelector(
     orm,
@@ -171,28 +182,24 @@ export const makeSelectIsCurrentUserManagerForPage = () =>
 
 export const selectIsCurrentUserManagerForPage = makeSelectIsCurrentUserManagerForPage();
 
-export const selectIsCurrentUserManagerForProjectPages = createSelector(
+export const selectCanCurrentUserCreateRootPage = createSelector(
   orm,
   (_, projectId) => projectId,
   (state) => selectCurrentUserId(state),
   ({ User, Project }, projectId, currentUserId) => {
     const userModel = User.withId(currentUserId);
+    const projectModel = Project.withId(projectId);
 
-    if (!userModel) {
+    if (!userModel || !projectModel) {
       return false;
     }
 
-    if (userModel.role === UserRoles.ADMIN) {
-      return true;
-    }
-
-    const projectModel = Project.withId(projectId);
-    return !!projectModel && projectModel.hasManagerWithUserId(currentUserId);
+    return canUserCreateRootPage(userModel, projectModel);
   },
 );
 
-// Ids of the project's pages the current user may edit (editor role on the root, or manager).
-export const makeSelectEditablePageIdsByProjectId = () =>
+// By page id, the permissions of the current user on the pages of the project.
+export const makeSelectCurrentUserPermissionsByPageIdForProject = () =>
   createSelector(
     orm,
     (_, projectId) => projectId,
@@ -201,21 +208,47 @@ export const makeSelectEditablePageIdsByProjectId = () =>
       const userModel = User.withId(currentUserId);
 
       if (!userModel) {
-        return [];
+        return {};
       }
 
-      return Page.filter({
-        projectId,
-      })
-        .toModelArray()
-        .filter((pageModel) => pageModel.isEditableForUser(userModel))
-        .map((pageModel) => pageModel.id);
+      return Object.fromEntries(
+        Page.filter({
+          projectId,
+        })
+          .toModelArray()
+          .map((pageModel) => [pageModel.id, pageModel.getPermissionsForUser(userModel)]),
+      );
     },
   );
 
-export const selectEditablePageIdsByProjectId = makeSelectEditablePageIdsByProjectId();
+export const selectCurrentUserPermissionsByPageIdForProject =
+  makeSelectCurrentUserPermissionsByPageIdForProject();
 
-export const makeSelectMembershipsForPage = () =>
+// Ids of the project's pages the current user has a grant on (so can leave)
+export const makeSelectCurrentUserGrantedPageIdsByProjectId = () =>
+  createSelector(
+    orm,
+    (_, projectId) => projectId,
+    (state) => selectCurrentUserId(state),
+    ({ User }, projectId, currentUserId) => {
+      const userModel = User.withId(currentUserId);
+
+      if (!userModel) {
+        return [];
+      }
+
+      return userModel.pagePermissions
+        .toModelArray()
+        .filter(
+          (pagePermissionModel) =>
+            !!pagePermissionModel.page && pagePermissionModel.page.projectId === projectId,
+        )
+        .map((pagePermissionModel) => pagePermissionModel.pageId);
+    },
+  );
+
+// The grants on the page itself, and the ones inherited from its (readable) ancestors
+export const makeSelectPermissionsForPage = () =>
   createSelector(
     orm,
     (_, id) => id,
@@ -226,19 +259,26 @@ export const makeSelectMembershipsForPage = () =>
         return [];
       }
 
-      return pageModel
-        .getMembershipsQuerySet()
-        .toModelArray()
-        .filter((pageMembershipModel) => !!pageMembershipModel.user)
-        .map((pageMembershipModel) => ({
-          ...pageMembershipModel.ref,
-          isPersisted: !isLocalId(pageMembershipModel.id),
-          user: pageMembershipModel.user.ref,
-        }));
+      return pageModel.getPathModelArray().flatMap((pathPageModel) =>
+        pathPageModel
+          .getPermissionsQuerySet()
+          .toModelArray()
+          .filter((pagePermissionModel) => !!pagePermissionModel.user)
+          .map((pagePermissionModel) => ({
+            ...pagePermissionModel.ref,
+            isPersisted: !isLocalId(pagePermissionModel.id),
+            isInherited: pathPageModel.id !== id,
+            user: pagePermissionModel.user.ref,
+            page: {
+              id: pathPageModel.id,
+              name: pathPageModel.name,
+            },
+          })),
+      );
     },
   );
 
-export const selectMembershipsForPage = makeSelectMembershipsForPage();
+export const selectPermissionsForPage = makeSelectPermissionsForPage();
 
 export const selectRootPageIdForPage = createSelector(
   orm,
@@ -282,15 +322,16 @@ export default {
   makeSelectPagesForTreeByProjectId,
   selectPagesForTreeByProjectId,
   selectPagesHomeGroupsForCurrentUser,
-  makeSelectCurrentUserRoleForPage,
-  selectCurrentUserRoleForPage,
+  makeSelectCurrentUserPermissionsForPage,
+  selectCurrentUserPermissionsForPage,
   makeSelectIsCurrentUserManagerForPage,
   selectIsCurrentUserManagerForPage,
-  selectIsCurrentUserManagerForProjectPages,
-  makeSelectEditablePageIdsByProjectId,
-  selectEditablePageIdsByProjectId,
-  makeSelectMembershipsForPage,
-  selectMembershipsForPage,
+  selectCanCurrentUserCreateRootPage,
+  makeSelectCurrentUserPermissionsByPageIdForProject,
+  selectCurrentUserPermissionsByPageIdForProject,
+  makeSelectCurrentUserGrantedPageIdsByProjectId,
+  makeSelectPermissionsForPage,
+  selectPermissionsForPage,
   selectRootPageIdForPage,
   selectIsCurrentPageWithinPage,
 };

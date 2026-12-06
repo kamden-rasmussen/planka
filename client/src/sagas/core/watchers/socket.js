@@ -305,16 +305,16 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handlePageDelete(item));
     };
 
-    const handlePageMembershipCreate = ({ item, included: { users } = {} }) => {
-      emit(entryActions.handlePageMembershipCreate(item, users));
+    const handlePagePermissionCreate = ({ item, included: { users } = {} }) => {
+      emit(entryActions.handlePagePermissionCreate(item, users));
     };
 
-    const handlePageMembershipUpdate = ({ item }) => {
-      emit(entryActions.handlePageMembershipUpdate(item));
+    const handlePagePermissionUpdate = ({ item }) => {
+      emit(entryActions.handlePagePermissionUpdate(item));
     };
 
-    const handlePageMembershipDelete = ({ item }) => {
-      emit(entryActions.handlePageMembershipDelete(item));
+    const handlePagePermissionDelete = ({ item }) => {
+      emit(entryActions.handlePagePermissionDelete(item));
     };
 
     socket.on('disconnect', handleDisconnect);
@@ -417,9 +417,9 @@ const createSocketEventsChannel = () =>
     socket.on('pageUpdate', handlePageUpdate);
     socket.on('pageDelete', handlePageDelete);
 
-    socket.on('pageMembershipCreate', handlePageMembershipCreate);
-    socket.on('pageMembershipUpdate', handlePageMembershipUpdate);
-    socket.on('pageMembershipDelete', handlePageMembershipDelete);
+    socket.on('pagePermissionCreate', handlePagePermissionCreate);
+    socket.on('pagePermissionUpdate', handlePagePermissionUpdate);
+    socket.on('pagePermissionDelete', handlePagePermissionDelete);
 
     return () => {
       socket.off('disconnect', handleDisconnect);
@@ -522,9 +522,9 @@ const createSocketEventsChannel = () =>
       socket.off('pageUpdate', handlePageUpdate);
       socket.off('pageDelete', handlePageDelete);
 
-      socket.off('pageMembershipCreate', handlePageMembershipCreate);
-      socket.off('pageMembershipUpdate', handlePageMembershipUpdate);
-      socket.off('pageMembershipDelete', handlePageMembershipDelete);
+      socket.off('pagePermissionCreate', handlePagePermissionCreate);
+      socket.off('pagePermissionUpdate', handlePagePermissionUpdate);
+      socket.off('pagePermissionDelete', handlePagePermissionDelete);
     };
   });
 

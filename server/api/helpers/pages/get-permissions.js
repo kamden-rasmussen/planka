@@ -3,8 +3,11 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// TEMPORARY SHIM (pages v2 contract §0): maps the v1 root-membership access to the v2
-// permissions shape. The real implementation (owner, grants, inheritance) replaces this file.
+// Resolves to { canRead, canWrite, canDelete, canManage, isOwner } of the user on the page: the
+// union of the owner rights and grants on the page and all of its ancestors. Instance admins and
+// managers of the page's project have every right. See utils/page-permissions.js.
+
+const { computePermissions } = require('../../../utils/page-permissions');
 
 module.exports = {
   inputs: {
@@ -16,22 +19,34 @@ module.exports = {
       type: 'ref',
       required: true,
     },
+    // The ancestors of the page, closest first (fetched when omitted)
+    ancestors: {
+      type: 'ref',
+    },
   },
 
   async fn(inputs) {
     const { page, user } = inputs;
 
-    const access = await sails.helpers.pages.getAccess(page, user);
-    const canManage = await sails.helpers.pages.isManager(user, page.projectId);
+    const isOverride = await sails.helpers.pages.isManager(user, page.projectId);
+    const ancestors = inputs.ancestors || (await Page.qm.getAncestorsById(page.id));
+    const path = [page, ...ancestors];
 
-    const isEditor = access === Page.Accesses.EDITOR;
+    let grantByPageId = {};
+    if (!isOverride) {
+      const grants = await PagePermission.qm.getByPageIdsAndUserId(
+        sails.helpers.utils.mapRecords(path),
+        user.id,
+      );
 
-    return {
-      canRead: !!access,
-      canWrite: isEditor,
-      canDelete: isEditor,
-      canManage,
-      isOwner: false,
-    };
+      grantByPageId = _.keyBy(grants, 'pageId');
+    }
+
+    return computePermissions({
+      path,
+      grantByPageId,
+      isOverride,
+      userId: user.id,
+    });
   },
 };

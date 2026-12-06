@@ -11,16 +11,15 @@
  *   to the other sockets of that room.
  * - The document is written back to `page.yjs_state` at most SAVE_DELAY after a change, and when
  *   the last socket leaves or disconnects.
- * - Permissions of each member are re-checked when it sends an update (at most every
- *   PERMISSIONS_TTL), and periodically for all members (SWEEP_INTERVAL): members that lost read
- *   access are removed from the room, members that lost write access get 403 on updates.
+ * - Permissions are re-checked on every document and awareness update (no read: 404, no write:
+ *   403). Members that lose read access are removed from the room by removeReaders (called by
+ *   the access-change fan-out), and by a periodic re-check of all members (SWEEP_INTERVAL).
  */
 
 const Y = require('yjs');
 const awarenessProtocol = require('y-protocols/awareness');
 
 const SAVE_DELAY = 2000;
-const PERMISSIONS_TTL = 3000;
 const SWEEP_INTERVAL = 10000;
 
 const Events = {
@@ -122,7 +121,7 @@ const createRoom = (pageId, state) => {
     pageId,
     doc,
     awareness,
-    members: new Map(), // socketId -> { userId, canRead, canWrite, checkedAt, clientIds }
+    members: new Map(), // socketId -> { userId, canRead, canWrite, clientIds }
     initSocketId: null,
     isDirty: false,
     isClosed: false,
@@ -286,17 +285,12 @@ const checkPermissions = async (pageId, userId) => {
   };
 };
 
-const refreshMember = async (room, socketId, member, { force = false } = {}) => {
-  if (!force && Date.now() - member.checkedAt < PERMISSIONS_TTL) {
-    return member;
-  }
-
+const refreshMember = async (room, socketId, member) => {
   const { canRead, canWrite } = await checkPermissions(room.pageId, member.userId);
 
   Object.assign(member, {
     canRead,
     canWrite,
-    checkedAt: Date.now(),
   });
 
   if (!canRead) {
@@ -313,9 +307,7 @@ const sweep = async () => {
     for (const [socketId, member] of [...room.members.entries()]) {
       try {
         // eslint-disable-next-line no-await-in-loop
-        await refreshMember(room, socketId, member, {
-          force: true,
-        });
+        await refreshMember(room, socketId, member);
       } catch (error) {
         sails.log.error(error);
       }
@@ -357,7 +349,6 @@ const join = async ({ pageId, req, userId, canWrite, stateVector }) => {
     userId,
     canWrite,
     canRead: true,
-    checkedAt: Date.now(),
     clientIds: prevMember ? prevMember.clientIds : new Set(),
   });
 
@@ -416,7 +407,7 @@ const update = async ({ pageId, req, update: base64Update }) => {
   await refreshMember(room, socketId, member);
 
   if (!member.canRead) {
-    throw 'notJoined';
+    throw 'notFound';
   }
 
   if (!member.canWrite) {
@@ -453,7 +444,17 @@ const update = async ({ pageId, req, update: base64Update }) => {
 const updateAwareness = async ({ pageId, req, update: base64Update }) => {
   const { member, room, socketId } = getMember(pageId, req);
 
-  if (!member || !member.canRead) {
+  if (!member) {
+    throw 'notJoined';
+  }
+
+  await refreshMember(room, socketId, member);
+
+  if (!member.canRead) {
+    throw 'notFound';
+  }
+
+  if (room.isClosed) {
     throw 'notJoined';
   }
 
@@ -472,6 +473,30 @@ const updateAwareness = async ({ pageId, req, update: base64Update }) => {
     },
     req,
   );
+};
+
+// Users lost read access to pages: their sockets leave the pages' rooms.
+// lostPageIdsByUserId: { [userId]: pageId[] }
+const removeReaders = async (lostPageIdsByUserId) => {
+  // eslint-disable-next-line no-restricted-syntax
+  for (const [userId, pageIds] of Object.entries(lostPageIdsByUserId)) {
+    // eslint-disable-next-line no-restricted-syntax
+    for (const pageId of pageIds) {
+      const room = rooms.get(pageId);
+
+      if (room) {
+        const socketIds = [...room.members.entries()]
+          .filter(([, member]) => member.userId === userId)
+          .map(([socketId]) => socketId);
+
+        // eslint-disable-next-line no-restricted-syntax
+        for (const socketId of socketIds) {
+          // eslint-disable-next-line no-await-in-loop
+          await removeMember(room, socketId);
+        }
+      }
+    }
+  }
 };
 
 const leave = async ({ pageId, req }) => {
@@ -558,6 +583,7 @@ module.exports = {
   update,
   updateAwareness,
   leave,
+  removeReaders,
   drop,
   reset,
   getState,

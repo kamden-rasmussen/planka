@@ -8,7 +8,7 @@
  * /pages/{id}/collab/awareness:
  *   post:
  *     summary: Push an awareness update of a page (socket only)
- *     description: Relays an awareness update (cursor, selection, user) as `pageAwareness` to the other sockets of the page. Not persisted. Requires having joined.
+ *     description: Relays an awareness update (cursor, selection, user) as `pageAwareness` to the other sockets of the page. Not persisted. Requires having joined, and read access (re-checked on every call).
  *     tags:
  *       - Pages
  *     operationId: updatePageCollabAwareness
@@ -39,6 +39,8 @@
  *         $ref: '#/components/responses/ValidationError'
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         $ref: '#/components/responses/NotFound'
  *       409:
  *         $ref: '#/components/responses/Conflict'
  */
@@ -52,6 +54,9 @@ const Errors = {
   },
   NOT_JOINED: {
     notJoined: 'Not joined',
+  },
+  PAGE_NOT_FOUND: {
+    pageNotFound: 'Page not found',
   },
   INVALID_UPDATE: {
     invalidUpdate: 'Invalid update',
@@ -78,6 +83,9 @@ module.exports = {
     notJoined: {
       responseType: 'conflict',
     },
+    pageNotFound: {
+      responseType: 'notFound',
+    },
     invalidUpdate: {
       responseType: 'unprocessableEntity',
     },
@@ -98,6 +106,8 @@ module.exports = {
         switch (error) {
           case 'notJoined':
             throw Errors.NOT_JOINED;
+          case 'notFound':
+            throw Errors.PAGE_NOT_FOUND; // Forbidden
           case 'invalidUpdate':
             throw Errors.INVALID_UPDATE;
           default:

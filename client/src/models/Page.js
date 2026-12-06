@@ -8,7 +8,8 @@ import { attr, fk } from 'redux-orm';
 import BaseModel from './BaseModel';
 import { isLocalId } from '../utils/local-id';
 import ActionTypes from '../constants/ActionTypes';
-import { PageMembershipRoles, UserRoles } from '../constants/Enums';
+import { UserRoles } from '../constants/Enums';
+import { computePagePermissions } from '../utils/page-permissions';
 
 export default class extends BaseModel {
   static modelName = 'Page';
@@ -18,6 +19,7 @@ export default class extends BaseModel {
     position: attr(),
     name: attr(),
     content: attr(),
+    ownerUserId: attr(),
     createdById: attr(),
     updatedById: attr(),
     createdAt: attr({
@@ -100,12 +102,7 @@ export default class extends BaseModel {
       case ActionTypes.PAGE_UPDATE__SUCCESS:
       case ActionTypes.PAGE_UPDATE_HANDLE: {
         // Repositioning broadcasts partial items ({ id, position }), upsert merges them.
-        const pageModel = Page.upsert(payload.page);
-
-        // Memberships only live on root pages: nesting a root drops them on the server.
-        if (pageModel.parentId) {
-          pageModel.memberships.delete();
-        }
+        Page.upsert(payload.page);
 
         break;
       }
@@ -175,7 +172,7 @@ export default class extends BaseModel {
         })
           .toModelArray()
           .forEach((pageModel) => {
-            pageModel.memberships.delete();
+            pageModel.permissions.delete();
             pageModel.delete();
           });
 
@@ -208,16 +205,33 @@ export default class extends BaseModel {
     return pageModel;
   }
 
-  getMembershipsQuerySet() {
-    return this.getRootModel().memberships.orderBy(['id.length', 'id']);
+  getPermissionsQuerySet() {
+    return this.permissions.orderBy(['id.length', 'id']);
   }
 
-  getMembershipModelForUser(userId) {
-    return this.getRootModel()
-      .memberships.filter({
+  getPermissionModelForUser(userId) {
+    return this.permissions
+      .filter({
         userId,
       })
       .first();
+  }
+
+  // The page followed by its known ancestors, closest first
+  getPathModelArray() {
+    const pageModels = [];
+    const visitedIds = new Set();
+
+    let pageModel = this;
+
+    while (pageModel && !visitedIds.has(pageModel.id)) {
+      visitedIds.add(pageModel.id);
+      pageModels.push(pageModel);
+
+      pageModel = pageModel.parentId ? pageModel.parent : null;
+    }
+
+    return pageModels;
   }
 
   isManagerForUser(userModel) {
@@ -230,17 +244,25 @@ export default class extends BaseModel {
     return !!projectModel && projectModel.hasManagerWithUserId(userModel.id);
   }
 
-  getRoleForUser(userModel) {
-    if (this.isManagerForUser(userModel)) {
-      return PageMembershipRoles.EDITOR;
-    }
+  // { canRead, canWrite, canDelete, canManage, isOwner } (see utils/page-permissions.js)
+  getPermissionsForUser(userModel) {
+    const pathModels = this.getPathModelArray();
+    const grantByPageId = {};
 
-    const pageMembershipModel = this.getMembershipModelForUser(userModel.id);
-    return pageMembershipModel ? pageMembershipModel.role : null;
-  }
+    pathModels.forEach((pageModel) => {
+      const pagePermissionModel = pageModel.getPermissionModelForUser(userModel.id);
 
-  isEditableForUser(userModel) {
-    return this.getRoleForUser(userModel) === PageMembershipRoles.EDITOR;
+      if (pagePermissionModel) {
+        grantByPageId[pageModel.id] = pagePermissionModel.ref;
+      }
+    });
+
+    return computePagePermissions({
+      grantByPageId,
+      path: pathModels.map((pageModel) => pageModel.ref),
+      userId: userModel.id,
+      isOverride: this.isManagerForUser(userModel),
+    });
   }
 
   isDescendantOf(pageId) {
@@ -264,7 +286,7 @@ export default class extends BaseModel {
       pageModel.deleteWithRelated();
     });
 
-    this.memberships.delete();
+    this.permissions.delete();
   }
 
   deleteWithRelated() {

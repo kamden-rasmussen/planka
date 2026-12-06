@@ -23,6 +23,7 @@
  *         - position
  *         - name
  *         - content
+ *         - ownerUserId
  *         - createdById
  *         - updatedById
  *         - createdAt
@@ -54,6 +55,11 @@
  *           nullable: true
  *           description: Markdown content of the page
  *           example: "# Agenda"
+ *         ownerUserId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the user who owns the page (and so has every right on the page and its sub-pages)
+ *           example: "1357158568008091267"
  *         createdById:
  *           type: string
  *           nullable: true
@@ -78,14 +84,7 @@
  *           example: 2024-01-01T00:00:00.000Z
  */
 
-const Accesses = {
-  EDITOR: 'editor',
-  VIEWER: 'viewer',
-};
-
 module.exports = {
-  Accesses,
-
   attributes: {
     //  ╔═╗╦═╗╦╔╦╗╦╔╦╗╦╦  ╦╔═╗╔═╗
     //  ╠═╝╠╦╝║║║║║ ║ ║╚╗╔╝║╣ ╚═╗
@@ -120,6 +119,10 @@ module.exports = {
     parentId: {
       model: 'Page',
       columnName: 'parent_id',
+    },
+    ownerUserId: {
+      model: 'User',
+      columnName: 'owner_user_id',
     },
     createdById: {
       model: 'User',

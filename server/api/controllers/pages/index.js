@@ -8,7 +8,7 @@
  * /pages:
  *   get:
  *     summary: Get all accessible pages
- *     description: Retrieves every page the current user can access, across all projects. Admins and project managers can access all pages of their projects, other users the page trees they are members of.
+ *     description: Retrieves every page the current user can read, across all projects. Admins can read every page, project managers every page of their projects, other users the pages they own or are granted (with their sub-pages).
  *     tags:
  *       - Pages
  *     operationId: getPages
@@ -30,19 +30,19 @@
  *                 included:
  *                   type: object
  *                   required:
- *                     - pageMemberships
+ *                     - pagePermissions
  *                     - projects
  *                     - projectManagers
  *                     - users
  *                   properties:
- *                     pageMemberships:
+ *                     pagePermissions:
  *                       type: array
- *                       description: Memberships of the accessible root pages
+ *                       description: Permissions granted on the readable pages
  *                       items:
- *                         $ref: '#/components/schemas/PageMembership'
+ *                         $ref: '#/components/schemas/PagePermission'
  *                     projects:
  *                       type: array
- *                       description: Projects of the accessible pages, plus the projects where the current user can create root pages
+ *                       description: Projects of the readable pages, plus the projects where the current user can create root pages (managed projects and projects with a board the user is a member of)
  *                       items:
  *                         $ref: '#/components/schemas/Project'
  *                     projectManagers:
@@ -52,12 +52,14 @@
  *                         $ref: '#/components/schemas/ProjectManager'
  *                     users:
  *                       type: array
- *                       description: Users referenced by the page memberships, page creators/updaters and project managers
+ *                       description: Users referenced by the page permissions, page owners/creators/updaters and project managers
  *                       items:
  *                         $ref: '#/components/schemas/User'
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
  */
+
+const { getGrantRights } = require('../../../utils/page-permissions');
 
 module.exports = {
   async fn() {
@@ -72,31 +74,38 @@ module.exports = {
     } else {
       const managerPages = await Page.qm.getByProjectIds(managerProjectIds);
 
-      const memberships = await PageMembership.qm.getByUserId(currentUser.id);
-      const memberRootPages = (
-        await Page.qm.getByIds(sails.helpers.utils.mapRecords(memberships, 'pageId'))
-      ).filter((page) => !managerProjectIds.includes(page.projectId));
-
-      const memberDescendants = await Page.qm.getDescendantsByIds(
-        sails.helpers.utils.mapRecords(memberRootPages),
+      // Pages owned or granted (with read access) in other projects, and their descendants
+      const ownedPages = await Page.qm.getByOwnerUserId(currentUser.id);
+      const grants = (await PagePermission.qm.getByUserId(currentUser.id)).filter(
+        (grant) => getGrantRights(grant).canRead,
       );
 
-      pages = _.sortBy(
-        _.uniqBy([...managerPages, ...memberRootPages, ...memberDescendants], 'id'),
-        ['position', 'id'],
+      const grantedPages = await Page.qm.getByIds(sails.helpers.utils.mapRecords(grants, 'pageId'));
+
+      const topPages = [...ownedPages, ...grantedPages].filter(
+        (page) => !managerProjectIds.includes(page.projectId),
       );
+
+      const descendants = await Page.qm.getDescendantsByIds(
+        _.uniq(sails.helpers.utils.mapRecords(topPages)),
+      );
+
+      pages = _.sortBy(_.uniqBy([...managerPages, ...topPages, ...descendants], 'id'), [
+        'position',
+        'id',
+      ]);
     }
 
-    const rootPageIds = sails.helpers.utils.mapRecords(
-      pages.filter((page) => !page.parentId),
-      'id',
+    const pagePermissions = await PagePermission.qm.getByPageIds(
+      sails.helpers.utils.mapRecords(pages),
     );
 
-    const pageMemberships = await PageMembership.qm.getByPageIds(rootPageIds);
+    const boardMemberships = await BoardMembership.qm.getByUserId(currentUser.id);
 
     let projectIds = _.union(
       sails.helpers.utils.mapRecords(pages, 'projectId', true),
       managerProjectIds,
+      sails.helpers.utils.mapRecords(boardMemberships, 'projectId', true),
     );
 
     if (isAdmin) {
@@ -108,8 +117,9 @@ module.exports = {
     const projectManagers = await ProjectManager.qm.getByProjectIds(projectIds);
 
     const userIds = _.union(
-      sails.helpers.utils.mapRecords(pageMemberships, 'userId'),
+      sails.helpers.utils.mapRecords(pagePermissions, 'userId'),
       sails.helpers.utils.mapRecords(projectManagers, 'userId'),
+      sails.helpers.utils.mapRecords(pages, 'ownerUserId', true, true),
       sails.helpers.utils.mapRecords(pages, 'createdById', true, true),
       sails.helpers.utils.mapRecords(pages, 'updatedById', true, true),
     );
@@ -119,7 +129,7 @@ module.exports = {
     return {
       items: pages,
       included: {
-        pageMemberships,
+        pagePermissions,
         projects,
         projectManagers,
         users: sails.helpers.users.presentMany(users, currentUser),

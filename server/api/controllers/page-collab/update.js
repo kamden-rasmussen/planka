@@ -8,7 +8,7 @@
  * /pages/{id}/collab/update:
  *   post:
  *     summary: Push a Yjs document update of a page (socket only)
- *     description: Applies a Yjs update to the page's document and relays it as `pageDocUpdate` to the other sockets of the page. Requires having joined, and write access.
+ *     description: Applies a Yjs update to the page's document and relays it as `pageDocUpdate` to the other sockets of the page. Requires having joined, and write access (re-checked on every call).
  *     tags:
  *       - Pages
  *     operationId: updatePageCollab
@@ -41,6 +41,8 @@
  *         $ref: '#/components/responses/Unauthorized'
  *       403:
  *         $ref: '#/components/responses/Forbidden'
+ *       404:
+ *         $ref: '#/components/responses/NotFound'
  *       409:
  *         $ref: '#/components/responses/Conflict'
  */
@@ -57,6 +59,9 @@ const Errors = {
   },
   NOT_JOINED: {
     notJoined: 'Not joined',
+  },
+  PAGE_NOT_FOUND: {
+    pageNotFound: 'Page not found',
   },
   INVALID_UPDATE: {
     invalidUpdate: 'Invalid update',
@@ -86,6 +91,9 @@ module.exports = {
     notJoined: {
       responseType: 'conflict',
     },
+    pageNotFound: {
+      responseType: 'notFound',
+    },
     invalidUpdate: {
       responseType: 'unprocessableEntity',
     },
@@ -106,6 +114,8 @@ module.exports = {
         switch (error) {
           case 'notJoined':
             throw Errors.NOT_JOINED;
+          case 'notFound':
+            throw Errors.PAGE_NOT_FOUND; // Forbidden
           case 'notEnoughRights':
             throw Errors.NOT_ENOUGH_RIGHTS;
           case 'invalidUpdate':

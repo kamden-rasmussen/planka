@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+// The creator becomes the owner of the page.
+
 module.exports = {
   inputs: {
     values: {
@@ -12,9 +14,6 @@ module.exports = {
     project: {
       type: 'ref',
       required: true,
-    },
-    rootPage: {
-      type: 'ref',
     },
     actorUser: {
       type: 'ref',
@@ -33,49 +32,33 @@ module.exports = {
       projectId: inputs.project.id,
       parentId: parent ? parent.id : null,
       position: values.position,
-      rootPage: inputs.rootPage,
     });
 
-    // The creator of a root page becomes its editor member
-    const { page, pageMembership } = await Page.qm.createOne(
-      {
-        ...restValues,
-        position,
-        projectId: inputs.project.id,
-        parentId: parent ? parent.id : null,
-        createdById: inputs.actorUser.id,
-        updatedById: inputs.actorUser.id,
-      },
-      {
-        user: parent ? undefined : inputs.actorUser,
-      },
+    const page = await Page.qm.createOne({
+      ...restValues,
+      position,
+      projectId: inputs.project.id,
+      parentId: parent ? parent.id : null,
+      ownerUserId: inputs.actorUser.id,
+      createdById: inputs.actorUser.id,
+      updatedById: inputs.actorUser.id,
+    });
+
+    const { readerUserIdsByPageId } = await sails.helpers.pages.getAccessSnapshot(
+      inputs.project.id,
     );
 
-    const rootPage = parent ? inputs.rootPage : page;
-    const userIds = await sails.helpers.pages.getAccessorUserIds(rootPage);
-
-    const messages = [
-      {
-        event: 'pageCreate',
-        data: {
-          item: page,
+    await sails.helpers.pages.broadcastToReaders.with({
+      readerUserIdsByPageId,
+      messages: [
+        {
+          pageId: page.id,
+          event: 'pageCreate',
+          data: {
+            item: page,
+          },
         },
-      },
-    ];
-
-    if (pageMembership) {
-      messages.push({
-        event: 'pageMembershipCreate',
-        data: {
-          item: pageMembership,
-        },
-      });
-    }
-
-    await sails.helpers.pages.broadcast.with({
-      userIds,
-      messages,
-      rootPageIds: [rootPage.id],
+      ],
       request: inputs.request,
     });
 
@@ -93,9 +76,6 @@ module.exports = {
       user: inputs.actorUser,
     });
 
-    return {
-      page,
-      pageMembership,
-    };
+    return page;
   },
 };

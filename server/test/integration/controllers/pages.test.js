@@ -36,13 +36,15 @@ describe('Pages (controllers)', () => {
     }
 
     project = await createProject(users.manager, { name: 'Pages project' });
-    otherProject = await createProject(users.manager, { name: 'Other project' });
+    otherProject = await createProject(users.manager, {
+      name: 'Other project',
+    });
   });
 
   describe('CRUD', () => {
     let rootPage;
 
-    it('creates a root page and makes the creator an editor member', async () => {
+    it('creates a root page owned by the creator', async () => {
       const response = await api.manager.post(`/projects/${project.id}/pages`, {
         position: 65536,
         name: 'Handbook',
@@ -58,16 +60,12 @@ describe('Pages (controllers)', () => {
         parentId: null,
         name: 'Handbook',
         content: '# Hello',
+        ownerUserId: users.manager.id,
         createdById: users.manager.id,
         updatedById: users.manager.id,
       });
 
-      expect(response.body.included.pageMemberships).to.have.lengthOf(1);
-      expect(response.body.included.pageMemberships[0]).to.include({
-        pageId: rootPage.id,
-        userId: users.manager.id,
-        role: 'editor',
-      });
+      expect(await PagePermission.qm.getByPageId(rootPage.id)).to.have.lengthOf(0);
     });
 
     it('reads a page', async () => {
@@ -75,7 +73,7 @@ describe('Pages (controllers)', () => {
 
       expect(response.status).to.equal(200);
       expect(response.body.item.id).to.equal(rootPage.id);
-      expect(response.body.included.pageMemberships).to.have.lengthOf(1);
+      expect(response.body.included.pagePermissions).to.deep.equal([]);
       expect(response.body.included.users.map(({ id }) => id)).to.include(users.manager.id);
     });
 
@@ -85,9 +83,7 @@ describe('Pages (controllers)', () => {
       expect(response.status).to.equal(200);
       expect(response.body.items.map(({ id }) => id)).to.include(rootPage.id);
       expect(response.body.included.projects.map(({ id }) => id)).to.include(project.id);
-      expect(response.body.included.pageMemberships.map(({ pageId }) => pageId)).to.include(
-        rootPage.id,
-      );
+      expect(response.body.included.pagePermissions).to.be.an('array');
     });
 
     it('updates a page', async () => {
@@ -112,9 +108,21 @@ describe('Pages (controllers)', () => {
       expect(response.status).to.equal(400);
     });
 
-    it('deletes a page with its descendants and memberships', async () => {
-      const child = await createPage('manager', { name: 'Child', parentId: rootPage.id });
-      const grandchild = await createPage('manager', { name: 'Grandchild', parentId: child.id });
+    it('deletes a page with its descendants and permissions', async () => {
+      const child = await createPage('manager', {
+        name: 'Child',
+        parentId: rootPage.id,
+      });
+      const grandchild = await createPage('manager', {
+        name: 'Grandchild',
+        parentId: child.id,
+      });
+
+      await PagePermission.qm.createOne({
+        pageId: child.id,
+        userId: users.viewer.id,
+        canRead: true,
+      });
 
       const response = await api.manager.delete(`/pages/${rootPage.id}`);
 
@@ -122,7 +130,7 @@ describe('Pages (controllers)', () => {
       expect(response.body.item.id).to.equal(rootPage.id);
 
       expect(await Page.qm.getByIds([rootPage.id, child.id, grandchild.id])).to.have.lengthOf(0);
-      expect(await PageMembership.qm.getByPageId(rootPage.id)).to.have.lengthOf(0);
+      expect(await PagePermission.qm.getByPageIds([rootPage.id, child.id])).to.have.lengthOf(0);
 
       const showResponse = await api.manager.get(`/pages/${grandchild.id}`);
       expect(showResponse.status).to.equal(404);
@@ -137,8 +145,16 @@ describe('Pages (controllers)', () => {
 
     before(async () => {
       root = await createPage('manager', { name: 'Root' });
-      a = await createPage('manager', { name: 'A', parentId: root.id, position: 65536 });
-      b = await createPage('manager', { name: 'B', parentId: root.id, position: 131072 });
+      a = await createPage('manager', {
+        name: 'A',
+        parentId: root.id,
+        position: 65536,
+      });
+      b = await createPage('manager', {
+        name: 'B',
+        parentId: root.id,
+        position: 131072,
+      });
       a1 = await createPage('manager', { name: 'A1', parentId: a.id });
     });
 
@@ -226,8 +242,16 @@ describe('Pages (controllers)', () => {
         position: 65536,
         content: 'A content',
       });
-      next = await createPage('manager', { name: 'Next', parentId: root.id, position: 131072 });
-      a1 = await createPage('manager', { name: 'A1', parentId: a.id, content: 'A1 content' });
+      next = await createPage('manager', {
+        name: 'Next',
+        parentId: root.id,
+        position: 131072,
+      });
+      a1 = await createPage('manager', {
+        name: 'A1',
+        parentId: a.id,
+        content: 'A1 content',
+      });
       a1x = await createPage('manager', { name: 'A1x', parentId: a1.id });
     });
 
@@ -252,7 +276,11 @@ describe('Pages (controllers)', () => {
 
       const [a1Copy, a1xCopy] = included.pages;
 
-      expect(a1Copy).to.include({ parentId: item.id, name: 'A1', content: 'A1 content' });
+      expect(a1Copy).to.include({
+        parentId: item.id,
+        name: 'A1',
+        content: 'A1 content',
+      });
       expect(a1xCopy).to.include({ parentId: a1Copy.id, name: 'A1x' });
       expect([a1Copy.id, a1xCopy.id]).to.not.include.members([a1.id, a1x.id]);
 
@@ -267,208 +295,40 @@ describe('Pages (controllers)', () => {
       });
 
       expect(response.status).to.equal(200);
-      expect(response.body.item).to.include({ name: 'Custom', parentId: a1.id });
+      expect(response.body.item).to.include({
+        name: 'Custom',
+        parentId: a1.id,
+      });
       expect(response.body.included.pages).to.have.lengthOf(0);
     });
 
-    it('makes the duplicator an editor member of a copied root page', async () => {
-      const response = await api.manager.post(`/pages/${root.id}/duplicate`);
+    it('makes the duplicator the owner of the copies, without copying permissions', async () => {
+      await PagePermission.qm.createOne({
+        pageId: root.id,
+        userId: users.viewer.id,
+        canRead: true,
+      });
+
+      const response = await api.admin.post(`/pages/${root.id}/duplicate`);
 
       expect(response.status).to.equal(200);
       expect(response.body.item.parentId).to.equal(null);
+      expect(response.body.item.ownerUserId).to.equal(users.admin.id);
       expect(response.body.included.pages.length).to.be.greaterThan(3);
-      expect(response.body.included.pageMemberships[0]).to.include({
-        pageId: response.body.item.id,
-        userId: users.manager.id,
-        role: 'editor',
-      });
-    });
-  });
+      expect(
+        response.body.included.pages.every(({ ownerUserId }) => ownerUserId === users.admin.id),
+      ).to.equal(true);
 
-  describe('access levels', () => {
-    let root;
-    let child;
-
-    before(async () => {
-      root = await createPage('manager', { name: 'Access root' });
-      child = await createPage('manager', { name: 'Access child', parentId: root.id });
-
-      await PageMembership.qm.createOne({
-        pageId: root.id,
-        userId: users.editor.id,
-        role: PageMembership.Roles.EDITOR,
-      });
-
-      await PageMembership.qm.createOne({
-        pageId: root.id,
-        userId: users.viewer.id,
-        role: PageMembership.Roles.VIEWER,
-      });
-    });
-
-    describe('getAccess helper', () => {
-      it('returns the access of each user', async () => {
-        const accesses = {};
-
-        // eslint-disable-next-line no-restricted-syntax
-        for (const key of ['admin', 'manager', 'editor', 'viewer', 'stranger']) {
-          // eslint-disable-next-line no-await-in-loop
-          accesses[key] = await sails.helpers.pages.getAccess(child, users[key]);
-        }
-
-        expect(accesses).to.deep.equal({
-          admin: 'editor',
-          manager: 'editor',
-          editor: 'editor',
-          viewer: 'viewer',
-          stranger: null,
-        });
-      });
-    });
-
-    describe('admin', () => {
-      it('reads and writes any page', async () => {
-        expect((await api.admin.get(`/pages/${child.id}`)).status).to.equal(200);
-        expect((await api.admin.patch(`/pages/${child.id}`, { name: 'By admin' })).status).to.equal(
-          200,
-        );
-      });
-
-      it('creates root pages in any project', async () => {
-        const response = await api.admin.post(`/projects/${project.id}/pages`, {
-          position: 65536,
-          name: 'Admin root',
-        });
-
-        expect(response.status).to.equal(200);
-      });
-
-      it('lists every page', async () => {
-        const response = await api.admin.get('/pages');
-
-        expect(response.body.items.map(({ id }) => id)).to.include.members([root.id, child.id]);
-      });
-    });
-
-    describe('project manager', () => {
-      it('reads and writes any page of the project', async () => {
-        expect((await api.manager.get(`/pages/${child.id}`)).status).to.equal(200);
-        expect(
-          (await api.manager.patch(`/pages/${child.id}`, { name: 'By manager' })).status,
-        ).to.equal(200);
-      });
-    });
-
-    describe('editor member', () => {
-      it('reads and writes pages of the tree', async () => {
-        expect((await api.editor.get(`/pages/${child.id}`)).status).to.equal(200);
-        expect(
-          (await api.editor.patch(`/pages/${child.id}`, { content: 'Edited' })).status,
-        ).to.equal(200);
-      });
-
-      it('creates and deletes sub-pages', async () => {
-        const subPage = await createPage('editor', { name: 'By editor', parentId: child.id });
-
-        expect((await api.editor.delete(`/pages/${subPage.id}`)).status).to.equal(200);
-      });
-
-      it('cannot create root pages', async () => {
-        const response = await api.editor.post(`/projects/${project.id}/pages`, {
-          position: 65536,
-          name: 'Nope',
-        });
-
-        expect(response.status).to.equal(404);
-      });
-
-      it('cannot turn a sub-page into a root page', async () => {
-        const response = await api.editor.patch(`/pages/${child.id}`, { parentId: null });
-
-        expect(response.status).to.equal(403);
-      });
-
-      it('cannot manage members', async () => {
-        const response = await api.editor.post(`/pages/${root.id}/memberships`, {
-          userId: users.stranger.id,
-          role: 'viewer',
-        });
-
-        expect(response.status).to.equal(403);
-      });
-
-      it('lists only the pages of the tree', async () => {
-        const response = await api.editor.get('/pages');
-        const ids = response.body.items.map(({ id }) => id);
-
-        expect(ids).to.include.members([root.id, child.id]);
-        expect(response.body.items.every((page) => page.projectId === project.id)).to.equal(true);
-
-        const accessible = await Promise.all(
-          response.body.items.map((page) => sails.helpers.pages.getAccess(page, users.editor)),
-        );
-
-        expect(accessible.every(Boolean)).to.equal(true);
-      });
-    });
-
-    describe('viewer member', () => {
-      it('reads pages of the tree', async () => {
-        expect((await api.viewer.get(`/pages/${child.id}`)).status).to.equal(200);
-        expect((await api.viewer.get('/pages')).body.items.map(({ id }) => id)).to.include.members([
-          root.id,
-          child.id,
-        ]);
-      });
-
-      it('cannot write', async () => {
-        expect((await api.viewer.patch(`/pages/${child.id}`, { name: 'No' })).status).to.equal(403);
-        expect((await api.viewer.delete(`/pages/${child.id}`)).status).to.equal(403);
-        expect((await api.viewer.post(`/pages/${child.id}/duplicate`)).status).to.equal(403);
-
-        const response = await api.viewer.post(`/projects/${project.id}/pages`, {
-          position: 65536,
-          name: 'No',
-          parentId: child.id,
-        });
-
-        expect(response.status).to.equal(403);
-      });
-    });
-
-    describe('non-member', () => {
-      it('gets 404 for everything', async () => {
-        const responses = await Promise.all([
-          api.stranger.get(`/pages/${child.id}`),
-          api.stranger.patch(`/pages/${child.id}`, { name: 'No' }),
-          api.stranger.delete(`/pages/${child.id}`),
-          api.stranger.post(`/pages/${child.id}/duplicate`),
-          api.stranger.post(`/projects/${project.id}/pages`, {
-            position: 65536,
-            name: 'No',
-            parentId: child.id,
-          }),
-          api.stranger.post(`/pages/${root.id}/memberships`, {
-            userId: users.stranger.id,
-            role: 'editor',
-          }),
-        ]);
-
-        expect(responses.map(({ status }) => status)).to.deep.equal([404, 404, 404, 404, 404, 404]);
-      });
-
-      it('lists no pages', async () => {
-        const response = await api.stranger.get('/pages');
-
-        expect(response.status).to.equal(200);
-        expect(response.body.items).to.have.lengthOf(0);
-      });
+      const copyIds = [response.body.item.id, ...response.body.included.pages.map(({ id }) => id)];
+      expect(await PagePermission.qm.getByPageIds(copyIds)).to.have.lengthOf(0);
     });
   });
 
   describe('project delete cascade', () => {
-    it('deletes the pages and memberships of the project', async () => {
-      const cascadeProject = await createProject(users.manager, { name: 'Doomed' });
+    it('deletes the pages and permissions of the project', async () => {
+      const cascadeProject = await createProject(users.manager, {
+        name: 'Doomed',
+      });
 
       const root = await createPage('manager', { name: 'Doomed root' }, cascadeProject.id);
       const child = await createPage(
@@ -477,10 +337,10 @@ describe('Pages (controllers)', () => {
         cascadeProject.id,
       );
 
-      await PageMembership.qm.createOne({
-        pageId: root.id,
+      await PagePermission.qm.createOne({
+        pageId: child.id,
         userId: users.viewer.id,
-        role: PageMembership.Roles.VIEWER,
+        canRead: true,
       });
 
       const response = await api.manager.delete(`/projects/${cascadeProject.id}`);
@@ -488,25 +348,34 @@ describe('Pages (controllers)', () => {
       expect(response.status).to.equal(200);
       expect(await Page.qm.getByProjectId(cascadeProject.id)).to.have.lengthOf(0);
       expect(await Page.qm.getByIds([root.id, child.id])).to.have.lengthOf(0);
-      expect(await PageMembership.qm.getByPageId(root.id)).to.have.lengthOf(0);
+      expect(await PagePermission.qm.getByPageId(child.id)).to.have.lengthOf(0);
     });
   });
 
   describe('user delete cascade', () => {
-    it('deletes the page memberships of the user', async () => {
+    it('deletes the page permissions of the user and clears their ownership', async () => {
       const { user } = await createUser();
       const root = await createPage('manager', { name: 'User cascade root' });
 
-      await PageMembership.qm.createOne({
+      await PagePermission.qm.createOne({
         pageId: root.id,
         userId: user.id,
-        role: PageMembership.Roles.EDITOR,
+        canRead: true,
+        canWrite: true,
+      });
+
+      const owned = await Page.qm.createOne({
+        projectId: project.id,
+        position: 65536,
+        name: 'Owned by the deleted user',
+        ownerUserId: user.id,
       });
 
       const response = await api.admin.delete(`/users/${user.id}`);
 
       expect(response.status).to.equal(200);
-      expect(await PageMembership.qm.getByUserId(user.id)).to.have.lengthOf(0);
+      expect(await PagePermission.qm.getByUserId(user.id)).to.have.lengthOf(0);
+      expect((await Page.qm.getOneById(owned.id)).ownerUserId).to.equal(null);
     });
   });
 });

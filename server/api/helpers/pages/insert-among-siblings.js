@@ -24,9 +24,6 @@ module.exports = {
     exceptId: {
       type: 'string',
     },
-    rootPage: {
-      type: 'ref',
-    },
   },
 
   async fn(inputs) {
@@ -49,8 +46,7 @@ module.exports = {
     );
 
     if (repositions.length > 0) {
-      const messagesByRootPageId = {};
-      const rootPageById = {};
+      const messages = [];
 
       // eslint-disable-next-line no-restricted-syntax
       for (const reposition of repositions) {
@@ -65,10 +61,8 @@ module.exports = {
           },
         );
 
-        const rootPage = parentId === null ? reposition.record : inputs.rootPage;
-
-        rootPageById[rootPage.id] = rootPage;
-        (messagesByRootPageId[rootPage.id] || (messagesByRootPageId[rootPage.id] = [])).push({
+        messages.push({
+          pageId: reposition.record.id,
           event: 'pageUpdate',
           data: {
             item: {
@@ -81,18 +75,14 @@ module.exports = {
         // TODO: send webhooks
       }
 
-      // eslint-disable-next-line no-restricted-syntax
-      for (const [rootPageId, messages] of Object.entries(messagesByRootPageId)) {
-        // eslint-disable-next-line no-await-in-loop
-        const userIds = await sails.helpers.pages.getAccessorUserIds(rootPageById[rootPageId]);
+      const { readerUserIdsByPageId } = await sails.helpers.pages.getAccessSnapshot(
+        inputs.projectId,
+      );
 
-        // eslint-disable-next-line no-await-in-loop
-        await sails.helpers.pages.broadcast.with({
-          userIds,
-          messages,
-          rootPageIds: [rootPageId],
-        });
-      }
+      await sails.helpers.pages.broadcastToReaders.with({
+        messages,
+        readerUserIdsByPageId,
+      });
     }
 
     return position;

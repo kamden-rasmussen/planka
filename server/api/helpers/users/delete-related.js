@@ -49,9 +49,18 @@ module.exports = {
       userId: userIdOrIds,
     });
 
-    await PageMembership.qm.delete({
+    await PagePermission.qm.delete({
       userId: userIdOrIds,
     });
+
+    await Page.qm.update(
+      {
+        ownerUserId: userIdOrIds,
+      },
+      {
+        ownerUserId: null,
+      },
+    );
 
     await Page.qm.update(
       {

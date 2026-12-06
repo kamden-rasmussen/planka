@@ -8,7 +8,7 @@
  * /pages/{id}/duplicate:
  *   post:
  *     summary: Duplicate page
- *     description: Creates a deep copy of a page and all of its sub-pages, placed as a sibling right after the original. Requires editor access to the page; duplicating a root page requires being a project manager or an admin, and makes the duplicator an editor member of the copy.
+ *     description: Creates a deep copy of a page and all of its sub-pages, placed as a sibling right after the original. Requires read access to the page, and write access to its parent (or, for a root page, the right to create root pages). The duplicator owns the copies; the permissions are not copied.
  *     tags:
  *       - Pages
  *     operationId: duplicatePage
@@ -54,18 +54,12 @@
  *                   type: object
  *                   required:
  *                     - pages
- *                     - pageMemberships
  *                   properties:
  *                     pages:
  *                       type: array
  *                       description: Copies of the sub-pages (parents before children)
  *                       items:
  *                         $ref: '#/components/schemas/Page'
- *                     pageMemberships:
- *                       type: array
- *                       description: Membership of the duplicator (only when a root page is duplicated)
- *                       items:
- *                         $ref: '#/components/schemas/PageMembership'
  *       400:
  *         $ref: '#/components/responses/ValidationError'
  *       401:
@@ -116,39 +110,44 @@ module.exports = {
   async fn(inputs) {
     const { currentUser } = this.req;
 
-    const { page, rootPage, project } = await sails.helpers.pages
+    const { page, ancestors, project } = await sails.helpers.pages
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.PAGE_NOT_FOUND);
 
-    const access = await sails.helpers.pages.getAccess(page, currentUser, rootPage);
+    const permissions = await sails.helpers.pages.getPermissions.with({
+      page,
+      ancestors,
+      user: currentUser,
+    });
 
-    if (!access) {
+    if (!permissions.canRead) {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
     }
 
-    if (access !== Page.Accesses.EDITOR) {
-      throw Errors.NOT_ENOUGH_RIGHTS;
-    }
+    // The copy lands next to the original
+    if (page.parentId) {
+      const parentPermissions = await sails.helpers.pages.getPermissions.with({
+        page: ancestors[0],
+        ancestors: ancestors.slice(1),
+        user: currentUser,
+      });
 
-    if (!page.parentId) {
-      // The copy would be a new root page
-      const isManager = await sails.helpers.pages.isManager(currentUser, project.id);
+      if (!parentPermissions.canWrite) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+    } else {
+      const canCreateRoot = await sails.helpers.pages.canCreateRoot(currentUser, project.id);
 
-      if (!isManager) {
+      if (!canCreateRoot) {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
     }
 
     const values = _.pick(inputs, ['position', 'name']);
 
-    const {
-      page: pageCopy,
-      pageMembership,
-      pages,
-    } = await sails.helpers.pages.duplicateOne.with({
+    const { page: pageCopy, pages } = await sails.helpers.pages.duplicateOne.with({
       values,
       project,
-      rootPage,
       record: page,
       actorUser: currentUser,
       request: this.req,
@@ -158,7 +157,6 @@ module.exports = {
       item: pageCopy,
       included: {
         pages,
-        pageMemberships: pageMembership ? [pageMembership] : [],
       },
     };
   },

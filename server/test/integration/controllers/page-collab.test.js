@@ -124,12 +124,17 @@ describe('Page collab (controllers)', () => {
   };
 
   const share = async (page, as, role) => {
-    const response = await api.manager.post(`/pages/${page.id}/memberships`, {
-      role,
+    const response = await api.manager.post(`/pages/${page.id}/permissions`, {
       userId: users[as].id,
+      canRead: true,
+      canWrite: role === 'editor',
+      canDelete: false,
+      isAdmin: false,
     });
 
     expect(response.status, JSON.stringify(response.body)).to.equal(200);
+
+    return response.body.item;
   };
 
   const connectAs = async (as) => {
@@ -385,7 +390,7 @@ describe('Page collab (controllers)', () => {
 
   it('rejects updates of a writer who lost write access with 403', async () => {
     const page = await createPage({ name: 'Downgrade' });
-    await share(page, 'editor', 'editor');
+    const editorGrant = await share(page, 'editor', 'editor');
 
     const editor = await connectAs('editor');
     await editor.post(`/pages/${page.id}/collab/join`);
@@ -396,11 +401,12 @@ describe('Page collab (controllers)', () => {
     });
     expect(okResponse.status).to.equal(200);
 
-    const membership = await PageMembership.qm.getOneByPageIdAndUserId(page.id, users.editor.id);
-    await api.manager.patch(`/page-memberships/${membership.id}`, { role: 'viewer' });
+    const patchResponse = await api.manager.patch(`/page-permissions/${editorGrant.id}`, {
+      canWrite: false,
+    });
+    expect(patchResponse.status, JSON.stringify(patchResponse.body)).to.equal(200);
 
-    // Permissions are re-checked periodically (and at most every few seconds per update)
-    await pageCollab.sweep();
+    // Permissions are re-checked on every update
 
     const response = await editor.post(`/pages/${page.id}/collab/update`, {
       update: encode(makeParagraphUpdate(doc, 'Two')),
@@ -410,16 +416,16 @@ describe('Page collab (controllers)', () => {
 
   it('removes a socket that lost read access from the room', async () => {
     const page = await createPage({ name: 'Revoke' });
-    await share(page, 'viewer', 'viewer');
+    const viewerGrant = await share(page, 'viewer', 'viewer');
 
     const manager = await connectAs('manager');
     const viewer = await connectAs('viewer');
     await manager.post(`/pages/${page.id}/collab/join`);
     await viewer.post(`/pages/${page.id}/collab/join`);
 
-    const membership = await PageMembership.qm.getOneByPageIdAndUserId(page.id, users.viewer.id);
-    await api.manager.delete(`/page-memberships/${membership.id}`);
-    await pageCollab.sweep();
+    // The access-change fan-out removes the socket from the room
+    const deleteResponse = await api.manager.delete(`/page-permissions/${viewerGrant.id}`);
+    expect(deleteResponse.status).to.equal(200);
 
     await manager.post(`/pages/${page.id}/collab/update`, {
       update: encode(makeParagraphUpdate(new Y.Doc(), 'Secret')),
@@ -431,6 +437,30 @@ describe('Page collab (controllers)', () => {
 
     expect(viewer.events.filter(({ event }) => event === 'pageDocUpdate')).to.have.lengthOf(0);
     expect(pageCollab.getRoom(page.id).members.size).to.equal(1);
+
+    // And its awareness and updates now get 404
+    const awarenessResponse = await viewer.post(`/pages/${page.id}/collab/awareness`, {
+      update: 'AA==',
+    });
+    expect(awarenessResponse.status).to.be.oneOf([404, 409]);
+    expect((await viewer.post(`/pages/${page.id}/collab/join`)).status).to.equal(404);
+  });
+
+  it('answers 404 to an update after read access is lost without leaving the room', async () => {
+    const page = await createPage({ name: 'Revoke 2' });
+    const editorGrant = await share(page, 'editor', 'editor');
+
+    const editor = await connectAs('editor');
+    await editor.post(`/pages/${page.id}/collab/join`);
+
+    // Removed behind the fan-out's back
+    await PagePermission.qm.deleteOne({ id: editorGrant.id });
+
+    const response = await editor.post(`/pages/${page.id}/collab/update`, {
+      update: encode(makeParagraphUpdate(new Y.Doc(), 'Nope')),
+    });
+    expect(response.status).to.equal(404);
+    expect(pageCollab.getRoom(page.id)).to.equal(undefined);
   });
 
   it('resets the document when the content is replaced through the API', async () => {

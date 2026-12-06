@@ -25,7 +25,7 @@ import Activity from './Activity';
 import Notification from './Notification';
 import NotificationService from './NotificationService';
 import Page from './Page';
-import PageMembership from './PageMembership';
+import PagePermission from './PagePermission';
 
 export {
   Webhook,
@@ -50,5 +50,5 @@ export {
   Notification,
   NotificationService,
   Page,
-  PageMembership,
+  PagePermission,
 };

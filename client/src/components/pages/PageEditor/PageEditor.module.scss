@@ -1,0 +1,112 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+:global(#app) {
+  .editor {
+    min-height: 200px;
+
+    :global {
+      .g-md-wysiwyg-editor__editor {
+        background: #fff;
+      }
+
+      .g-md-wysiwyg-editor__toolbar {
+        background: #f5f6f7;
+        z-index: 2000;
+      }
+
+      .yfm-editor {
+        height: 100%;
+      }
+
+      /* Remote cursors (y-prosemirror) */
+      .ProseMirror-yjs-cursor {
+        border-left: 1px solid;
+        border-right: 1px solid;
+        margin-left: -1px;
+        margin-right: -1px;
+        pointer-events: none;
+        position: relative;
+        word-break: normal;
+      }
+
+      .ProseMirror-yjs-cursor > div {
+        border-radius: 3px 3px 3px 0;
+        color: #fff;
+        font-size: 12px;
+        font-style: normal;
+        font-weight: 600;
+        left: -1px;
+        line-height: normal;
+        padding: 0 3px;
+        position: absolute;
+        top: -1.3em;
+        user-select: none;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  .fallback {
+    overflow-wrap: anywhere;
+  }
+
+  .loaderWrapper {
+    min-height: 120px;
+    position: relative;
+  }
+
+  .presence {
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+    min-height: 26px;
+  }
+
+  .presenceUser {
+    align-items: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(9, 30, 66, 0.13);
+    color: #fff;
+    cursor: default;
+    display: inline-flex;
+    font-size: 11px;
+    font-weight: 700;
+    height: 26px;
+    justify-content: center;
+    width: 26px;
+  }
+
+  .session {
+    position: relative;
+  }
+
+  .wrapper {
+    --g-md-editor-padding: 6px 12px;
+    --g-md-toolbar-padding: 6px 12px;
+    --g-md-toolbar-sticky-offset: -21px;
+
+    border: 1px solid rgba(9, 30, 66, 0.13);
+    border-radius: 3px;
+  }
+
+  .wrapperHidden {
+    display: none;
+  }
+
+  .wrapperReadOnly {
+    border-color: transparent;
+
+    .editor {
+      min-height: 0;
+    }
+
+    :global(.g-md-wysiwyg-editor__editor) {
+      background: transparent;
+    }
+  }
+}

@@ -4,42 +4,8 @@
  */
 
 :global(#app) {
-  .addContentButton {
-    background: rgba(9, 30, 66, 0.04);
-    border: none;
-    border-radius: 3px;
-    color: #6b808c;
-    cursor: pointer;
-    min-height: 72px;
-    outline: none;
-    padding: 12px;
-    text-align: left;
-    width: 100%;
-
-    &:hover {
-      background: rgba(9, 30, 66, 0.08);
-      color: #092d42;
-    }
-  }
-
   .body {
     min-height: 120px;
-  }
-
-  .content {
-    overflow-wrap: anywhere;
-  }
-
-  .draft {
-    align-items: center;
-    color: #6b808c;
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
-  .empty {
-    color: #6b808c;
   }
 
   .header {
@@ -55,23 +21,6 @@
   .loaderWrapper {
     min-height: 200px;
     position: relative;
-  }
-
-  .notice {
-    align-items: center;
-    background: #fff8db;
-    border: 1px solid #f2d675;
-    border-radius: 4px;
-    color: #573a08;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-    padding: 8px 12px;
-  }
-
-  .noticeText {
-    flex: 1 1 auto;
   }
 
   .title {

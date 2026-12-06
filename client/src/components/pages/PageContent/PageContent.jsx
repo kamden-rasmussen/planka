@@ -3,7 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
@@ -12,59 +12,31 @@ import { usePopup } from '../../../lib/popup';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
-import {
-  CUT_SELECTOR,
-  applyCutState,
-  collectCutState,
-  getCutElements,
-  readCutState,
-  setAllCutsOpen,
-  writeCutState,
-} from '../../../utils/page-cut-state';
-import Markdown from '../../common/Markdown';
-import EditMarkdown from '../../common/EditMarkdown';
 import NameField from '../../cards/CardModal/NameField';
 import PagePermissionsStep from '../../page-permissions/PagePermissionsStep';
+import PageEditor from '../PageEditor';
 
 import '@diplodoc/cut-extension/runtime/styles.css'; // eslint-disable-line import/no-unresolved
 import styles from './PageContent.module.scss';
 
 const PageContent = React.memo(({ id }) => {
   const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
-  const selectUserById = useMemo(() => selectors.makeSelectUserById(), []);
   const selectPermissions = useMemo(() => selectors.makeSelectCurrentUserPermissionsForPage(), []);
 
   const page = useSelector((state) => selectPageById(state, id));
   const permissions = useSelector((state) => selectPermissions(state, id));
-  const currentUserId = useSelector(selectors.selectCurrentUserId);
-
-  const updatedByUser = useSelector(
-    (state) => page && page.updatedById && selectUserById(state, page.updatedById),
-  );
 
   const { canWrite: canEdit, canManage } = permissions;
 
   const dispatch = useDispatch();
   const [t] = useTranslation();
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(null);
-  const [editorKey, setEditorKey] = useState(0);
-  const [baseContent, setBaseContent] = useState(null);
   const [cutsTotal, setCutsTotal] = useState(0);
 
-  const contentRef = useRef(null);
-  const noticeRef = useRef(null);
+  const editorRef = useRef(null);
 
-  const content = page ? page.content || '' : '';
   const isFetching = !!page && !!page.isFetching;
-
-  // Someone else changed the content while we were editing it.
-  const isChangedElsewhere =
-    isEditing &&
-    !!page &&
-    (page.content || null) !== baseContent &&
-    page.updatedById !== currentUserId;
+  const isPersisted = !!page && page.isPersisted;
 
   const handleNameUpdate = useCallback(
     (name) => {
@@ -77,80 +49,16 @@ const PageContent = React.memo(({ id }) => {
     [id, dispatch],
   );
 
-  const handleContentUpdate = useCallback(
-    (nextContent) => {
-      dispatch(
-        entryActions.updatePage(id, {
-          content: nextContent,
-        }),
-      );
-    },
-    [id, dispatch],
-  );
-
-  const handleEditClick = useCallback(() => {
-    setBaseContent(page.content || null);
-    setIsEditing(true);
-  }, [page]);
-
-  const handleEditClose = useCallback((nextDraft) => {
-    setDraft(nextDraft);
-    setIsEditing(false);
+  const handleExpandAllClick = useCallback(() => {
+    editorRef.current.setAllCutsOpen(true);
   }, []);
 
-  const handleReloadClick = useCallback(() => {
-    setBaseContent(page.content || null);
-    setDraft(null);
-    setEditorKey((prevEditorKey) => prevEditorKey + 1);
-  }, [page]);
-
-  const handleKeepEditingClick = useCallback(() => {
-    setBaseContent(page.content || null);
-  }, [page]);
-
-  const handleExpandAllClick = useCallback(() => {
-    writeCutState(id, setAllCutsOpen(contentRef.current, true));
-  }, [id]);
-
   const handleCollapseAllClick = useCallback(() => {
-    writeCutState(id, setAllCutsOpen(contentRef.current, false));
-  }, [id]);
-
-  // Restore remembered cut toggles whenever the rendered markdown is (re)created.
-  useLayoutEffect(() => {
-    if (isEditing || !contentRef.current) {
-      setCutsTotal(0);
-      return;
-    }
-
-    applyCutState(contentRef.current, readCutState(id));
-    setCutsTotal(getCutElements(contentRef.current).length);
-  }, [id, content, isEditing, isFetching]);
-
-  // <details> toggles natively on summary click; "toggle" does not bubble, so listen in capture.
-  useEffect(() => {
-    const element = contentRef.current;
-
-    if (isEditing || !element) {
-      return undefined;
-    }
-
-    const handleToggle = (event) => {
-      if (event.target.matches && event.target.matches(CUT_SELECTOR)) {
-        writeCutState(id, collectCutState(element));
-      }
-    };
-
-    element.addEventListener('toggle', handleToggle, true);
-
-    return () => {
-      element.removeEventListener('toggle', handleToggle, true);
-    };
-  }, [id, content, isEditing, isFetching]);
+    editorRef.current.setAllCutsOpen(false);
+  }, []);
 
   useEffect(() => {
-    setIsEditing(false);
-    setDraft(null);
+    setCutsTotal(0);
   }, [id]);
 
   const PermissionsPopup = usePopup(PagePermissionsStep, {
@@ -161,7 +69,7 @@ const PageContent = React.memo(({ id }) => {
     return null;
   }
 
-  if (isFetching) {
+  if (isFetching || !isPersisted) {
     return (
       <div className={styles.loaderWrapper}>
         <Loader active inverted size="large" />
@@ -196,12 +104,6 @@ const PageContent = React.memo(({ id }) => {
               </Button>
             </>
           )}
-          {canEdit && !isEditing && content && (
-            <Button size="small" className={styles.toolbarButton} onClick={handleEditClick}>
-              <Icon name="pencil" />
-              {t('action.edit')}
-            </Button>
-          )}
           {canManage && (
             <PermissionsPopup pageId={id}>
               <Button size="small" className={styles.toolbarButton}>
@@ -212,54 +114,14 @@ const PageContent = React.memo(({ id }) => {
           )}
         </div>
       </div>
-      {isChangedElsewhere && (
-        <div ref={noticeRef} className={styles.notice} role="status">
-          <Icon name="info circle" />
-          <span className={styles.noticeText}>
-            {updatedByUser
-              ? t('common.editedByUser', {
-                  user: updatedByUser.name,
-                })
-              : t('common.editedBySomeoneElse')}
-          </span>
-          <Button size="mini" primary content={t('action.reload')} onClick={handleReloadClick} />
-          <Button size="mini" content={t('action.keepEditing')} onClick={handleKeepEditingClick} />
-        </div>
-      )}
       <div className={styles.body}>
-        {isEditing && (
-          <EditMarkdown
-            key={editorKey}
-            defaultValue={page.content}
-            draftValue={draft}
-            ignoredRef={noticeRef}
-            onUpdate={handleContentUpdate}
-            onClose={handleEditClose}
-          />
-        )}
-        {!isEditing &&
-          (content ? (
-            <div ref={contentRef} className={styles.content}>
-              <Markdown>{content}</Markdown>
-            </div>
-          ) : (
-            <div className={styles.empty}>
-              {canEdit ? (
-                <button type="button" className={styles.addContentButton} onClick={handleEditClick}>
-                  <Icon name="align left" />
-                  {t('action.addContent')}
-                </button>
-              ) : (
-                t('common.pageContentIsEmpty')
-              )}
-            </div>
-          ))}
-        {!isEditing && draft && canEdit && (
-          <div className={styles.draft}>
-            {t('common.unsavedChanges')}
-            <Button size="mini" content={t('action.edit')} onClick={handleEditClick} />
-          </div>
-        )}
+        <PageEditor
+          ref={editorRef}
+          pageId={id}
+          content={page.content}
+          canWrite={canEdit}
+          onCutsChange={setCutsTotal}
+        />
       </div>
     </div>
   );

@@ -1,0 +1,332 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import PropTypes from 'prop-types';
+import classNames from 'classnames';
+import { useDispatch, useSelector, useStore } from 'react-redux';
+import { Loader } from 'semantic-ui-react';
+import * as Y from 'yjs';
+import { Awareness } from 'y-protocols/awareness';
+import { yUndoPluginKey } from 'y-prosemirror';
+import { MarkdownEditorView, useMarkdownEditor } from '@gravity-ui/markdown-editor';
+
+import selectors from '../../../selectors';
+import entryActions from '../../../entry-actions';
+import PageCollabProvider from '../../../utils/page-collab-provider';
+import { readCutState, writeCutState } from '../../../utils/page-cut-state';
+import Markdown from '../../common/Markdown';
+import Presence from './Presence';
+import { createCollabExtension, historyOptions, refreshEditable } from './collab-extension';
+import { setAllEditorCutsOpen } from './cut-state-plugin';
+import { commandMenuActions, toolbarsPreset } from './toolbar-preset';
+import { getUserColor } from './user-color';
+
+import styles from './PageEditor.module.scss';
+
+const FRAGMENT_NAME = 'prosemirror';
+const SNAPSHOT_DELAY = 3000;
+const MAX_CONTENT_LENGTH = 1048576;
+
+const fileToBase64Data = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+  });
+
+const fileUploadHandler = async (file) => ({
+  url: await fileToBase64Data(file),
+});
+
+// One co-editing session: a Yjs document, its provider and the editor bound to it
+const Session = React.forwardRef(
+  ({ pageId, content, canWrite, onCutsChange, onReset, onWriteDenied }, ref) => {
+    const currentUser = useSelector(selectors.selectCurrentUser);
+    const store = useStore();
+    const dispatch = useDispatch();
+
+    const [isSynced, setIsSynced] = useState(false);
+    const [isEmpty, setIsEmpty] = useState(true);
+
+    const contentRef = useRef(content);
+    contentRef.current = content;
+
+    const onCutsChangeRef = useRef(onCutsChange);
+    onCutsChangeRef.current = onCutsChange;
+
+    const isEditableRef = useRef(false);
+
+    const { doc, fragment, awareness } = useMemo(() => {
+      const nextDoc = new Y.Doc();
+
+      return {
+        doc: nextDoc,
+        fragment: nextDoc.getXmlFragment(FRAGMENT_NAME),
+        awareness: new Awareness(nextDoc),
+      };
+    }, []);
+
+    const extension = useMemo(
+      () =>
+        createCollabExtension({
+          fragment,
+          awareness,
+          isEditable: () => isEditableRef.current,
+          cutState: {
+            readState: () => readCutState(pageId),
+            writeState: (state) => writeCutState(pageId, state),
+            onCutsChange: (total) => onCutsChangeRef.current(total),
+          },
+        }),
+      [pageId, fragment, awareness],
+    );
+
+    const editor = useMarkdownEditor({
+      md: {
+        breaks: true,
+        linkify: true,
+        linkifyTlds: null,
+      },
+      handlers: {
+        uploadFile: fileUploadHandler,
+      },
+      initial: {
+        markup: '',
+        mode: 'wysiwyg',
+        toolbarVisible: canWrite,
+      },
+      wysiwygConfig: {
+        extensions: extension,
+        extensionOptions: {
+          commandMenu: {
+            actions: commandMenuActions,
+          },
+          history: historyOptions,
+        },
+        searchPanel: false,
+      },
+      experimental: {
+        // Pages are WYSIWYG only: the markup is not co-edited
+        beforeEditorModeChange: () => false,
+      },
+    });
+
+    // eslint-disable-next-line no-underscore-dangle
+    const getView = useCallback(() => editor._wysiwygView, [editor]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        setAllCutsOpen: (isOpen) => {
+          const view = getView();
+
+          if (view) {
+            writeCutState(pageId, setAllEditorCutsOpen(view.dom, isOpen));
+          }
+        },
+      }),
+      [pageId, getView],
+    );
+
+    useEffect(() => {
+      awareness.setLocalStateField('user', {
+        id: currentUser.id,
+        name: currentUser.name,
+        color: getUserColor(currentUser.id),
+      });
+    }, [awareness, currentUser.id, currentUser.name]);
+
+    // Markdown snapshot of the document (`content`, used by search, webhooks, API readers),
+    // sent by writers who changed something, once idle
+    useEffect(() => {
+      if (!canWrite) {
+        return undefined;
+      }
+
+      let hasLocalChanges = false;
+      let timeout = null;
+
+      const sendSnapshot = () => {
+        timeout = null;
+
+        if (!hasLocalChanges) {
+          return;
+        }
+
+        hasLocalChanges = false;
+
+        const markdown = editor.getValue().trim() || null;
+
+        if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
+          return;
+        }
+
+        dispatch(
+          entryActions.updatePage(pageId, {
+            content: markdown,
+            fromCollab: true,
+          }),
+        );
+      };
+
+      const handleUpdate = (_, origin) => {
+        if (!(origin instanceof PageCollabProvider)) {
+          hasLocalChanges = true;
+        }
+
+        clearTimeout(timeout);
+        timeout = setTimeout(sendSnapshot, SNAPSHOT_DELAY);
+      };
+
+      const handleInit = () => {
+        hasLocalChanges = false;
+      };
+
+      doc.on('update', handleUpdate);
+      doc.on('pageInit', handleInit);
+
+      return () => {
+        doc.off('update', handleUpdate);
+        doc.off('pageInit', handleInit);
+
+        clearTimeout(timeout);
+        sendSnapshot();
+      };
+    }, [pageId, canWrite, doc, editor, dispatch]);
+
+    useEffect(() => {
+      const handleUpdate = () => {
+        setIsEmpty(fragment.length === 0);
+      };
+
+      doc.on('update', handleUpdate);
+
+      return () => {
+        doc.off('update', handleUpdate);
+      };
+    }, [doc, fragment]);
+
+    useEffect(() => {
+      const provider = new PageCollabProvider({
+        pageId,
+        doc,
+        awareness,
+        getHeaders: () => ({
+          Authorization: `Bearer ${selectors.selectAccessToken(store.getState())}`,
+        }),
+        onSynced: ({ needsInit }) => {
+          const view = getView();
+
+          if (needsInit) {
+            // First writer on a page without a document: build it from the markdown content
+            editor.replace(contentRef.current || '');
+            doc.emit('pageInit', []);
+
+            const undoState = view && yUndoPluginKey.getState(view.state);
+
+            if (undoState) {
+              undoState.undoManager.clear();
+            }
+          }
+
+          isEditableRef.current = canWrite;
+
+          if (view) {
+            refreshEditable(view);
+          }
+
+          setIsEmpty(fragment.length === 0);
+          setIsSynced(true);
+        },
+        onWriteDenied,
+        onReset,
+      });
+
+      provider.start();
+
+      return () => {
+        provider.destroy();
+      };
+    }, [
+      pageId,
+      canWrite,
+      doc,
+      fragment,
+      awareness,
+      editor,
+      store,
+      getView,
+      onReset,
+      onWriteDenied,
+    ]);
+
+    useEffect(
+      () => () => {
+        awareness.destroy();
+        doc.destroy();
+      },
+      [doc, awareness],
+    );
+
+    // Viewers of a page whose document no writer has built yet see the markdown content
+    const isFallbackShown = isSynced && !canWrite && isEmpty && !!content;
+
+    return (
+      <div className={styles.session}>
+        <Presence awareness={awareness} />
+        {!isSynced && (
+          <div className={styles.loaderWrapper}>
+            <Loader active inverted size="small" />
+          </div>
+        )}
+        {isFallbackShown && (
+          <div className={styles.fallback}>
+            <Markdown>{content}</Markdown>
+          </div>
+        )}
+        <div
+          className={classNames(
+            styles.wrapper,
+            !canWrite && styles.wrapperReadOnly,
+            (!isSynced || isFallbackShown) && styles.wrapperHidden,
+          )}
+          data-testid="page-editor"
+        >
+          <MarkdownEditorView
+            stickyToolbar
+            settingsVisible={false}
+            editor={editor}
+            toolbarsPreset={toolbarsPreset}
+            className={styles.editor}
+          />
+        </div>
+      </div>
+    );
+  },
+);
+
+Session.propTypes = {
+  pageId: PropTypes.string.isRequired,
+  content: PropTypes.string,
+  canWrite: PropTypes.bool.isRequired,
+  onCutsChange: PropTypes.func.isRequired,
+  onReset: PropTypes.func.isRequired,
+  onWriteDenied: PropTypes.func.isRequired,
+};
+
+Session.defaultProps = {
+  content: null,
+};
+
+export default Session;

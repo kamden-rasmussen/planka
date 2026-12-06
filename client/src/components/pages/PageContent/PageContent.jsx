@@ -57,6 +57,7 @@ const PageContent = React.memo(({ id }) => {
   const [cutsTotal, setCutsTotal] = useState(0);
 
   const contentRef = useRef(null);
+  const noticeRef = useRef(null);
 
   const content = page ? page.content || '' : '';
   const isFetching = !!page && !!page.isFetching;
@@ -215,7 +216,7 @@ const PageContent = React.memo(({ id }) => {
         </div>
       </div>
       {isChangedElsewhere && (
-        <div className={styles.notice} role="status">
+        <div ref={noticeRef} className={styles.notice} role="status">
           <Icon name="info circle" />
           <span className={styles.noticeText}>
             {updatedByUser
@@ -234,6 +235,7 @@ const PageContent = React.memo(({ id }) => {
             key={editorKey}
             defaultValue={page.content}
             draftValue={draft}
+            ignoredRef={noticeRef}
             onUpdate={handleContentUpdate}
             onClose={handleEditClose}
           />

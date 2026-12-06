@@ -379,6 +379,34 @@ export default {
       whatsNew_title: "What's New",
       withoutBaseGroup: 'Without base group',
       writeComment: 'Write a comment...',
+
+      /* Pages */
+      addSubpage_title: 'Add Sub-page',
+      areYouSureYouWantToDeleteThisPage:
+        'Are you sure you want to delete this page? All of its sub-pages will be deleted too.',
+      areYouSureYouWantToRemoveThisMemberFromPage:
+        'Are you sure you want to remove this member from the page?',
+      boards: 'Boards',
+      canEditPageAndSubpages: 'Can edit the page and all of its sub-pages.',
+      canOnlyViewPage: 'Can only view the page and its sub-pages.',
+      comingSoon: 'Coming soon',
+      deletePage_title: 'Delete Page',
+      dragOntoPageToNest: 'Drag a page onto another one to nest it.',
+      editedByUser: 'Edited by {{user}}',
+      editedBySomeoneElse: 'This page was edited by someone else',
+      newPage_title: 'New Page',
+      noPagesYet: 'No pages yet.',
+      noPagesAvailable: 'There are no pages you can access yet.',
+      pageActions_title: 'Page Actions',
+      pageContentIsEmpty: 'This page is empty.',
+      pageMembers_title: 'Page Members',
+      pageNotFound_title: 'Page Not Found',
+      pages: 'Pages',
+      pagesInProject: 'Pages in project',
+      renamePage_title: 'Rename Page',
+      sheets: 'Sheets',
+      unknownProject: 'Unknown project',
+      untitledPage: 'Untitled page',
     },
 
     action: {
@@ -510,6 +538,22 @@ export default {
       unsubscribe: 'Unsubscribe',
       uploadNewAvatar: 'Upload new avatar',
       uploadNewImage: 'Upload new image',
+
+      /* Pages */
+      addContent: 'Add content',
+      addSubpage: 'Add sub-page',
+      collapseAll: 'Collapse all',
+      createPage: 'Create page',
+      deletePage: 'Delete page',
+      duplicate: 'Duplicate',
+      expandAll: 'Expand all',
+      hidePageTree: 'Hide pages',
+      keepEditing: 'Keep editing',
+      newPage: 'New page',
+      reload: 'Reload',
+      removeFromPage: 'Remove from page',
+      rename: 'Rename',
+      showPageTree: 'Show pages',
     },
   },
 };

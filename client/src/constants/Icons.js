@@ -10,6 +10,7 @@ import {
   CardTypes,
   HomeViews,
   ListTypes,
+  PageMembershipRoles,
   ProjectGroups,
   ProjectOrders,
   ProjectTypes,
@@ -60,6 +61,11 @@ export const BoardContextIcons = {
 export const BoardMembershipRoleIcons = {
   [BoardMembershipRoles.EDITOR]: 'star',
   [BoardMembershipRoles.VIEWER]: 'eye',
+};
+
+export const PageMembershipRoleIcons = {
+  [PageMembershipRoles.EDITOR]: 'star',
+  [PageMembershipRoles.VIEWER]: 'eye',
 };
 
 export const ListTypeIcons = {

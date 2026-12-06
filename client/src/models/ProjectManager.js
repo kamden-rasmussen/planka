@@ -46,6 +46,7 @@ export default class extends BaseModel {
       case ActionTypes.USER_UPDATE_HANDLE:
       case ActionTypes.PROJECT_UPDATE_HANDLE:
       case ActionTypes.BOARD_MEMBERSHIP_CREATE_HANDLE:
+      case ActionTypes.PAGES_FETCH__SUCCESS:
         if (payload.projectManagers) {
           payload.projectManagers.forEach((projectManager) => {
             ProjectManager.upsert(projectManager);

@@ -56,6 +56,12 @@
     position: relative;
   }
 
+  .wrapperPages {
+    display: flex;
+    height: calc(100% - 50px - var(--promo-banner-height, 0px));
+    margin-top: calc(50px + var(--promo-banner-height, 0px));
+  }
+
   .wrapperProject {
     margin-top: calc(98px + var(--promo-banner-height, 0px));
   }

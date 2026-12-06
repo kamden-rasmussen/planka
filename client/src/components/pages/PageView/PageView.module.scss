@@ -1,0 +1,139 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+$drawer-breakpoint: 1024px;
+
+:global(#app) {
+  .backLink {
+    align-items: center;
+    border-radius: 4px;
+    color: rgba(255, 255, 255, 0.72);
+    display: flex;
+    flex: 0 0 auto;
+    height: 36px;
+    justify-content: center;
+    width: 36px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    i {
+      margin: 0;
+    }
+  }
+
+  .backdrop {
+    display: none;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      background: rgba(0, 0, 0, 0.48);
+      border: none;
+      display: block;
+      padding: 0;
+      inset: 0;
+      position: absolute;
+      z-index: 2;
+    }
+  }
+
+  .drawerCloseButton {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    display: none;
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+    padding: 10px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      display: block;
+    }
+  }
+
+  .drawerToggleButton {
+    display: none !important;
+    margin: 0 0 12px !important;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      display: inline-block !important;
+    }
+  }
+
+  .main {
+    flex: 1 1 auto;
+    min-width: 0;
+    -webkit-overflow-scrolling: touch;
+    overflow-y: auto;
+    padding: 20px 24px 40px;
+
+    @media only screen and (width < 768px) {
+      padding: 12px 10px 32px;
+    }
+  }
+
+  .projectName {
+    color: #fff;
+    font-weight: bold;
+    margin-left: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar {
+    background: rgba(0, 0, 0, 0.24);
+    display: flex;
+    flex: 0 0 280px;
+    flex-direction: column;
+    min-height: 0;
+    width: 280px;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      background: #2b2f35;
+      bottom: 0;
+      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4);
+      left: 0;
+      max-width: 85vw;
+      position: absolute;
+      top: 0;
+      transform: translateX(-105%);
+      transition: transform 0.2s ease;
+      z-index: 3;
+    }
+  }
+
+  .sidebarContent {
+    flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
+    overflow-y: auto;
+    padding: 0 8px;
+  }
+
+  .sidebarHeader {
+    align-items: center;
+    display: flex;
+    flex: 0 0 auto;
+    padding: 8px;
+  }
+
+  .sidebarOpened {
+    @media only screen and (width < $drawer-breakpoint) {
+      transform: translateX(0);
+    }
+  }
+
+  .wrapper {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+  }
+}

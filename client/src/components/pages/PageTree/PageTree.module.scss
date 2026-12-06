@@ -1,0 +1,16 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+:global(#app) {
+  .empty {
+    color: rgba(255, 255, 255, 0.56);
+    padding: 8px;
+  }
+
+  .items {
+    min-height: 40px;
+    padding-bottom: 24px;
+  }
+}

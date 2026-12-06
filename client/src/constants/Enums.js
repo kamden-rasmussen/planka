@@ -64,6 +64,11 @@ export const BoardMembershipRoles = {
   VIEWER: 'viewer',
 };
 
+export const PageMembershipRoles = {
+  EDITOR: 'editor',
+  VIEWER: 'viewer',
+};
+
 export const ListTypes = {
   ACTIVE: 'active',
   CLOSED: 'closed',

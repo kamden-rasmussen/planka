@@ -106,6 +106,9 @@ export default class extends BaseModel {
       case ActionTypes.LIST_UPDATE_HANDLE:
       case ActionTypes.CARD_UPDATE_HANDLE:
       case ActionTypes.CARD_TRANSFER__FAILURE:
+      case ActionTypes.PAGES_FETCH__SUCCESS:
+      case ActionTypes.PAGE_FETCH__SUCCESS:
+      case ActionTypes.PAGE_MEMBERSHIP_CREATE_HANDLE:
         if (payload.users) {
           payload.users.forEach((user) => {
             User.upsert(user);

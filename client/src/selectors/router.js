@@ -25,7 +25,7 @@ export const selectPath = createReduxOrmSelector(
   orm,
   selectPathsMatch,
   (state) => selectCurrentUserId(state),
-  ({ User, Project, Board, Card }, pathsMatch, currentUserId) => {
+  ({ User, Project, Board, Card, Page }, pathsMatch, currentUserId) => {
     if (pathsMatch) {
       const currentUserModel = User.withId(currentUserId);
 
@@ -75,6 +75,13 @@ export const selectPath = createReduxOrmSelector(
             projectId: cardModel.board.projectId,
           };
         }
+        case Paths.PAGE: {
+          const pageModel = Page.withId(pathsMatch.params.id);
+
+          return {
+            pageId: pageModel ? pageModel.id : null,
+          };
+        }
         default:
       }
     }
@@ -83,8 +90,14 @@ export const selectPath = createReduxOrmSelector(
   },
 );
 
+export const selectIsPagesAppActive = createReselectSelector(
+  selectPathsMatch,
+  (pathsMatch) => !!pathsMatch && [Paths.PAGES, Paths.PAGE].includes(pathsMatch.pattern.path),
+);
+
 export default {
   selectPathname,
   selectPathsMatch,
   selectPath,
+  selectIsPagesAppActive,
 };

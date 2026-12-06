@@ -4,6 +4,40 @@
  */
 
 :global(#app) {
+  .app {
+    font-size: 14px !important;
+    padding: 0 12px !important;
+  }
+
+  .appActive {
+    background: rgba(255, 255, 255, 0.16) !important;
+    font-weight: bold;
+  }
+
+  .appDisabled {
+    color: rgba(255, 255, 255, 0.4) !important;
+    cursor: not-allowed !important;
+  }
+
+  .appIcon {
+    margin-right: 6px !important;
+
+    @media only screen and (width < 768px) {
+      margin-right: 0 !important;
+    }
+  }
+
+  .appName {
+    @media only screen and (width < 768px) {
+      display: none;
+    }
+  }
+
+  .apps {
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    flex: 0 0 auto;
+  }
+
   .editButton {
     background: transparent;
     box-shadow: none;

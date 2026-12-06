@@ -293,6 +293,30 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handleNotificationServiceDelete(item));
     };
 
+    const handlePageCreate = ({ item }) => {
+      emit(entryActions.handlePageCreate(item));
+    };
+
+    const handlePageUpdate = ({ item }) => {
+      emit(entryActions.handlePageUpdate(item));
+    };
+
+    const handlePageDelete = ({ item }) => {
+      emit(entryActions.handlePageDelete(item));
+    };
+
+    const handlePageMembershipCreate = ({ item, included: { users } = {} }) => {
+      emit(entryActions.handlePageMembershipCreate(item, users));
+    };
+
+    const handlePageMembershipUpdate = ({ item }) => {
+      emit(entryActions.handlePageMembershipUpdate(item));
+    };
+
+    const handlePageMembershipDelete = ({ item }) => {
+      emit(entryActions.handlePageMembershipDelete(item));
+    };
+
     socket.on('disconnect', handleDisconnect);
     socket.on('reconnect', handleReconnect);
 
@@ -388,6 +412,14 @@ const createSocketEventsChannel = () =>
     socket.on('notificationServiceCreate', handleNotificationServiceCreate);
     socket.on('notificationServiceUpdate', handleNotificationServiceUpdate);
     socket.on('notificationServiceDelete', handleNotificationServiceDelete);
+
+    socket.on('pageCreate', handlePageCreate);
+    socket.on('pageUpdate', handlePageUpdate);
+    socket.on('pageDelete', handlePageDelete);
+
+    socket.on('pageMembershipCreate', handlePageMembershipCreate);
+    socket.on('pageMembershipUpdate', handlePageMembershipUpdate);
+    socket.on('pageMembershipDelete', handlePageMembershipDelete);
 
     return () => {
       socket.off('disconnect', handleDisconnect);
@@ -485,6 +517,14 @@ const createSocketEventsChannel = () =>
       socket.off('notificationServiceCreate', handleNotificationServiceCreate);
       socket.off('notificationServiceUpdate', handleNotificationServiceUpdate);
       socket.off('notificationServiceDelete', handleNotificationServiceDelete);
+
+      socket.off('pageCreate', handlePageCreate);
+      socket.off('pageUpdate', handlePageUpdate);
+      socket.off('pageDelete', handlePageDelete);
+
+      socket.off('pageMembershipCreate', handlePageMembershipCreate);
+      socket.off('pageMembershipUpdate', handlePageMembershipUpdate);
+      socket.off('pageMembershipDelete', handlePageMembershipDelete);
     };
   });
 

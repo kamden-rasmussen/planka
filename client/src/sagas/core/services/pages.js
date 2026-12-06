@@ -21,19 +21,20 @@ export function* fetchPages() {
   let pages;
   let pageMemberships;
   let projects;
+  let projectManagers;
   let users;
 
   try {
     ({
       items: pages,
-      included: { pageMemberships, projects, users },
+      included: { pageMemberships, projects, projectManagers, users },
     } = yield call(request, api.getPages));
   } catch (error) {
     yield put(actions.fetchPages.failure(error));
     return;
   }
 
-  yield put(actions.fetchPages.success(pages, pageMemberships, projects, users));
+  yield put(actions.fetchPages.success(pages, pageMemberships, projects, projectManagers, users));
 }
 
 // A socket GET of a page also joins its room (page:<rootId>) on the server.
@@ -117,14 +118,21 @@ export function* createPage(projectId, data) {
   );
 
   let page;
+  let pageMemberships;
+
   try {
-    ({ item: page } = yield call(request, api.createPage, projectId, nextData));
+    ({ item: page, included: { pageMemberships } = {} } = yield call(
+      request,
+      api.createPage,
+      projectId,
+      nextData,
+    ));
   } catch (error) {
     yield put(actions.createPage.failure(localId, error));
     return;
   }
 
-  yield put(actions.createPage.success(localId, page));
+  yield put(actions.createPage.success(localId, page, pageMemberships));
   yield call(goToPage, page.id);
 }
 
@@ -169,18 +177,21 @@ export function* duplicatePage(id) {
 
   let page;
   let pages;
+  let pageMemberships;
 
   try {
-    ({
-      item: page,
-      included: { pages },
-    } = yield call(request, api.duplicatePage, id, {}));
+    ({ item: page, included: { pages, pageMemberships } = {} } = yield call(
+      request,
+      api.duplicatePage,
+      id,
+      {},
+    ));
   } catch (error) {
     yield put(actions.duplicatePage.failure(id, error));
     return;
   }
 
-  yield put(actions.duplicatePage.success(page, pages));
+  yield put(actions.duplicatePage.success(page, pages, pageMemberships));
 }
 
 function* leavePageIfInside(id) {

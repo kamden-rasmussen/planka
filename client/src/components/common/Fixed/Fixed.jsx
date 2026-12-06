@@ -19,6 +19,16 @@ import styles from './Fixed.module.scss';
 const Fixed = React.memo(() => {
   const { projectId } = useSelector(selectors.selectPath);
   const board = useSelector(selectors.selectCurrentBoard);
+  const isPagesAppActive = useSelector(selectors.selectIsPagesAppActive);
+
+  if (isPagesAppActive) {
+    return (
+      <div className={styles.wrapper}>
+        <Header />
+        <PromoBanner />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.wrapper}>

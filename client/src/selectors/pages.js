@@ -191,6 +191,30 @@ export const selectIsCurrentUserManagerForProjectPages = createSelector(
   },
 );
 
+// Ids of the project's pages the current user may edit (editor role on the root, or manager).
+export const makeSelectEditablePageIdsByProjectId = () =>
+  createSelector(
+    orm,
+    (_, projectId) => projectId,
+    (state) => selectCurrentUserId(state),
+    ({ User, Page }, projectId, currentUserId) => {
+      const userModel = User.withId(currentUserId);
+
+      if (!userModel) {
+        return [];
+      }
+
+      return Page.filter({
+        projectId,
+      })
+        .toModelArray()
+        .filter((pageModel) => pageModel.isEditableForUser(userModel))
+        .map((pageModel) => pageModel.id);
+    },
+  );
+
+export const selectEditablePageIdsByProjectId = makeSelectEditablePageIdsByProjectId();
+
 export const makeSelectMembershipsForPage = () =>
   createSelector(
     orm,
@@ -263,6 +287,8 @@ export default {
   makeSelectIsCurrentUserManagerForPage,
   selectIsCurrentUserManagerForPage,
   selectIsCurrentUserManagerForProjectPages,
+  makeSelectEditablePageIdsByProjectId,
+  selectEditablePageIdsByProjectId,
   makeSelectMembershipsForPage,
   selectMembershipsForPage,
   selectRootPageIdForPage,

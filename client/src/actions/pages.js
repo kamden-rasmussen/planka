@@ -10,12 +10,13 @@ const fetchPages = () => ({
   payload: {},
 });
 
-fetchPages.success = (pages, pageMemberships, projects, users) => ({
+fetchPages.success = (pages, pageMemberships, projects, projectManagers, users) => ({
   type: ActionTypes.PAGES_FETCH__SUCCESS,
   payload: {
     pages,
     pageMemberships,
     projects,
+    projectManagers,
     users,
   },
 });
@@ -59,11 +60,12 @@ const createPage = (page) => ({
   },
 });
 
-createPage.success = (localId, page) => ({
+createPage.success = (localId, page, pageMemberships) => ({
   type: ActionTypes.PAGE_CREATE__SUCCESS,
   payload: {
     localId,
     page,
+    pageMemberships,
   },
 });
 
@@ -120,11 +122,12 @@ const duplicatePage = (id) => ({
   },
 });
 
-duplicatePage.success = (page, pages) => ({
+duplicatePage.success = (page, pages, pageMemberships) => ({
   type: ActionTypes.PAGE_DUPLICATE__SUCCESS,
   payload: {
     page,
     pages,
+    pageMemberships,
   },
 });
 

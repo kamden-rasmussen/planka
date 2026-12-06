@@ -1,0 +1,117 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+:global(#app) {
+  .addContentButton {
+    background: rgba(9, 30, 66, 0.04);
+    border: none;
+    border-radius: 3px;
+    color: #6b808c;
+    cursor: pointer;
+    min-height: 72px;
+    outline: none;
+    padding: 12px;
+    text-align: left;
+    width: 100%;
+
+    &:hover {
+      background: rgba(9, 30, 66, 0.08);
+      color: #092d42;
+    }
+  }
+
+  .body {
+    min-height: 120px;
+  }
+
+  .content {
+    overflow-wrap: anywhere;
+  }
+
+  .draft {
+    align-items: center;
+    color: #6b808c;
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .empty {
+    color: #6b808c;
+  }
+
+  .header {
+    align-items: flex-start;
+    border-bottom: 1px solid rgba(9, 30, 66, 0.1);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+
+  .loaderWrapper {
+    min-height: 200px;
+    position: relative;
+  }
+
+  .notice {
+    align-items: center;
+    background: #fff8db;
+    border: 1px solid #f2d675;
+    border-radius: 4px;
+    color: #573a08;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+  }
+
+  .noticeText {
+    flex: 1 1 auto;
+  }
+
+  .title {
+    flex: 1 1 320px;
+    min-width: 0;
+    padding: 5px 5px 0;
+  }
+
+  .titleText {
+    color: #17394d;
+    font-size: 28px;
+    line-height: 34px;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .toolbar {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .toolbarButton {
+    margin: 0 !important;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+
+  .wrapper {
+    background: #f5f6f7;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    margin: 0 auto;
+    max-width: 960px;
+    padding: 20px 24px 28px;
+
+    @media only screen and (width < 768px) {
+      padding: 14px 12px 20px;
+    }
+  }
+}

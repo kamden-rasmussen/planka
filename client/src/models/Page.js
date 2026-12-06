@@ -94,11 +94,21 @@ export default class extends BaseModel {
       }
       case ActionTypes.PAGE_CREATE:
       case ActionTypes.PAGE_CREATE_HANDLE:
-      case ActionTypes.PAGE_UPDATE__SUCCESS:
-      case ActionTypes.PAGE_UPDATE_HANDLE:
         Page.upsert(payload.page);
 
         break;
+      case ActionTypes.PAGE_UPDATE__SUCCESS:
+      case ActionTypes.PAGE_UPDATE_HANDLE: {
+        // Repositioning broadcasts partial items ({ id, position }), upsert merges them.
+        const pageModel = Page.upsert(payload.page);
+
+        // Memberships only live on root pages: nesting a root drops them on the server.
+        if (pageModel.parentId) {
+          pageModel.memberships.delete();
+        }
+
+        break;
+      }
       case ActionTypes.PAGE_CREATE__SUCCESS:
         Page.withId(payload.localId).delete();
         Page.upsert(payload.page);
@@ -165,6 +175,7 @@ export default class extends BaseModel {
         })
           .toModelArray()
           .forEach((pageModel) => {
+            pageModel.memberships.delete();
             pageModel.delete();
           });
 

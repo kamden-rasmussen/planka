@@ -30,6 +30,8 @@ export default class extends BaseModel {
     switch (type) {
       case ActionTypes.PAGES_FETCH__SUCCESS:
       case ActionTypes.PAGE_FETCH__SUCCESS:
+      case ActionTypes.PAGE_CREATE__SUCCESS:
+      case ActionTypes.PAGE_DUPLICATE__SUCCESS:
         if (payload.pageMemberships) {
           payload.pageMemberships.forEach((pageMembership) => {
             PageMembership.upsert(pageMembership);

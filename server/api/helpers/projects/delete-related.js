@@ -47,6 +47,12 @@ module.exports = {
 
     await sails.helpers.boards.deleteRelated(boards);
 
+    const pages = await Page.qm.delete({
+      projectId: projectIdOrIds,
+    });
+
+    await sails.helpers.pages.deleteRelated(pages);
+
     return { projectManagers };
   },
 };

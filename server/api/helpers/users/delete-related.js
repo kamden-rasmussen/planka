@@ -49,6 +49,28 @@ module.exports = {
       userId: userIdOrIds,
     });
 
+    await PageMembership.qm.delete({
+      userId: userIdOrIds,
+    });
+
+    await Page.qm.update(
+      {
+        createdById: userIdOrIds,
+      },
+      {
+        createdById: null,
+      },
+    );
+
+    await Page.qm.update(
+      {
+        updatedById: userIdOrIds,
+      },
+      {
+        updatedById: null,
+      },
+    );
+
     await Card.qm.update(
       {
         creatorUserId: userIdOrIds,

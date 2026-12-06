@@ -1,0 +1,135 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+/**
+ * Page.js
+ *
+ * @description :: A model definition represents a database table/collection.
+ * @docs        :: https://sailsjs.com/docs/concepts/models-and-orm/models
+ */
+
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     Page:
+ *       type: object
+ *       required:
+ *         - id
+ *         - projectId
+ *         - parentId
+ *         - position
+ *         - name
+ *         - content
+ *         - createdById
+ *         - updatedById
+ *         - createdAt
+ *         - updatedAt
+ *       properties:
+ *         id:
+ *           type: string
+ *           description: Unique identifier for the page
+ *           example: "1357158568008091264"
+ *         projectId:
+ *           type: string
+ *           description: ID of the project the page belongs to
+ *           example: "1357158568008091265"
+ *         parentId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the parent page (null for a root page)
+ *           example: "1357158568008091266"
+ *         position:
+ *           type: number
+ *           description: Position of the page among its siblings
+ *           example: 65536
+ *         name:
+ *           type: string
+ *           description: Name/title of the page
+ *           example: Meeting Notes
+ *         content:
+ *           type: string
+ *           nullable: true
+ *           description: Markdown content of the page
+ *           example: "# Agenda"
+ *         createdById:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the user who created the page
+ *           example: "1357158568008091267"
+ *         updatedById:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the user who last updated the page
+ *           example: "1357158568008091267"
+ *         createdAt:
+ *           type: string
+ *           format: date-time
+ *           nullable: true
+ *           description: When the page was created
+ *           example: 2024-01-01T00:00:00.000Z
+ *         updatedAt:
+ *           type: string
+ *           format: date-time
+ *           nullable: true
+ *           description: When the page was last updated
+ *           example: 2024-01-01T00:00:00.000Z
+ */
+
+const Accesses = {
+  EDITOR: 'editor',
+  VIEWER: 'viewer',
+};
+
+module.exports = {
+  Accesses,
+
+  attributes: {
+    //  ╔═╗╦═╗╦╔╦╗╦╔╦╗╦╦  ╦╔═╗╔═╗
+    //  ╠═╝╠╦╝║║║║║ ║ ║╚╗╔╝║╣ ╚═╗
+    //  ╩  ╩╚═╩╩ ╩╩ ╩ ╩ ╚╝ ╚═╝╚═╝
+
+    position: {
+      type: 'number',
+      required: true,
+    },
+    name: {
+      type: 'string',
+      required: true,
+    },
+    content: {
+      type: 'string',
+      allowNull: true,
+    },
+
+    //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗
+    //  ║╣ ║║║╠╩╗║╣  ║║╚═╗
+    //  ╚═╝╩ ╩╚═╝╚═╝═╩╝╚═╝
+
+    //  ╔═╗╔═╗╔═╗╔═╗╔═╗╦╔═╗╔╦╗╦╔═╗╔╗╔╔═╗
+    //  ╠═╣╚═╗╚═╗║ ║║  ║╠═╣ ║ ║║ ║║║║╚═╗
+    //  ╩ ╩╚═╝╚═╝╚═╝╚═╝╩╩ ╩ ╩ ╩╚═╝╝╚╝╚═╝
+
+    projectId: {
+      model: 'Project',
+      required: true,
+      columnName: 'project_id',
+    },
+    parentId: {
+      model: 'Page',
+      columnName: 'parent_id',
+    },
+    createdById: {
+      model: 'User',
+      columnName: 'created_by_id',
+    },
+    updatedById: {
+      model: 'User',
+      columnName: 'updated_by_id',
+    },
+  },
+
+  tableName: 'page',
+};

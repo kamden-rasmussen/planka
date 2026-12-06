@@ -136,6 +136,10 @@ const Events = {
   NOTIFICATION_SERVICE_UPDATE: 'notificationServiceUpdate',
   NOTIFICATION_SERVICE_DELETE: 'notificationServiceDelete',
 
+  PAGE_CREATE: 'pageCreate',
+  PAGE_UPDATE: 'pageUpdate',
+  PAGE_DELETE: 'pageDelete',
+
   PROJECT_CREATE: 'projectCreate',
   PROJECT_UPDATE: 'projectUpdate',
   PROJECT_DELETE: 'projectDelete',

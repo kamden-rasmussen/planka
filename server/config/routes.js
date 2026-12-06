@@ -169,6 +169,17 @@ module.exports.routes = {
   'PATCH /api/board-memberships/:id': 'board-memberships/update',
   'DELETE /api/board-memberships/:id': 'board-memberships/delete',
 
+  'GET /api/pages': 'pages/index',
+  'POST /api/projects/:projectId/pages': 'pages/create',
+  'GET /api/pages/:id': 'pages/show',
+  'PATCH /api/pages/:id': 'pages/update',
+  'DELETE /api/pages/:id': 'pages/delete',
+  'POST /api/pages/:id/duplicate': 'pages/duplicate',
+
+  'POST /api/pages/:pageId/memberships': 'page-memberships/create',
+  'PATCH /api/page-memberships/:id': 'page-memberships/update',
+  'DELETE /api/page-memberships/:id': 'page-memberships/delete',
+
   'POST /api/boards/:boardId/labels': 'labels/create',
   'PATCH /api/labels/:id': 'labels/update',
   'DELETE /api/labels/:id': 'labels/delete',

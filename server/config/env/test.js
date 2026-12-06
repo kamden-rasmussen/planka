@@ -22,47 +22,10 @@
 module.exports = {
   /**
    *
-   * Tell Sails what database(s) it should use in test.
-   *
-   * (https://sailsjs.com/config/datastores)
+   * The test database is the default `sails-postgresql` datastore (see config/datastores.js),
+   * pointed at `TEST_DATABASE_URL` by test/lifecycle.test.js, which also migrates it.
    *
    */
-
-  datastores: {
-    /**
-     *
-     * Configure your default test database.
-     *
-     * 1. Choose an adapter:
-     *    https://sailsjs.com/plugins/databases
-     *
-     * 2. Install it as a dependency of your Sails app.
-     *    (For example:  npm install sails-mysql --save)
-     *
-     * 3. Then set it here (`adapter`), along with a connection URL (`url`)
-     *    and any other, adapter-specific customizations.
-     *    (See https://sailsjs.com/config/datastores for help.)
-     *
-     */
-
-    default: {
-      adapter: 'sails-disk',
-
-      /**
-       *
-       * More adapter-specific options
-       *
-       * > For example, for some hosted PostgreSQL providers (like Heroku), the
-       * > extra `ssl: true` option is mandatory and must be provided.
-       *
-       * More info:
-       * https://sailsjs.com/config/datastores
-       *
-       */
-
-      inMemoryOnly: true,
-    },
-  },
 
   log: {
     level: 'warn',

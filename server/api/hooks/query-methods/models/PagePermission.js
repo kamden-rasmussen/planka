@@ -3,11 +3,13 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-const defaultFind = (criteria) => PageMembership.find(criteria).sort('id');
+const defaultFind = (criteria) => PagePermission.find(criteria).sort('id');
 
 /* Query methods */
 
-const createOne = (values) => PageMembership.create({ ...values }).fetch();
+const create = (arrayOfValues) => PagePermission.createEach(arrayOfValues).fetch();
+
+const createOne = (values) => PagePermission.create({ ...values }).fetch();
 
 const getByIds = (ids) => defaultFind(ids);
 
@@ -26,27 +28,35 @@ const getByUserId = (userId) =>
     userId,
   });
 
-const getOneById = (id) => PageMembership.findOne(id);
+const getByPageIdsAndUserId = (pageIds, userId) =>
+  defaultFind({
+    pageId: pageIds,
+    userId,
+  });
+
+const getOneById = (id) => PagePermission.findOne(id);
 
 const getOneByPageIdAndUserId = (pageId, userId) =>
-  PageMembership.findOne({
+  PagePermission.findOne({
     pageId,
     userId,
   });
 
-const updateOne = (criteria, values) => PageMembership.updateOne(criteria).set({ ...values });
+const updateOne = (criteria, values) => PagePermission.updateOne(criteria).set({ ...values });
 
 // eslint-disable-next-line no-underscore-dangle
-const delete_ = (criteria) => PageMembership.destroy(criteria).fetch();
+const delete_ = (criteria) => PagePermission.destroy(criteria).fetch();
 
-const deleteOne = (criteria) => PageMembership.destroyOne(criteria);
+const deleteOne = (criteria) => PagePermission.destroyOne(criteria);
 
 module.exports = {
+  create,
   createOne,
   getByIds,
   getByPageId,
   getByPageIds,
   getByUserId,
+  getByPageIdsAndUserId,
   getOneById,
   getOneByPageIdAndUserId,
   updateOne,

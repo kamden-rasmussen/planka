@@ -1,0 +1,114 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+// Pure page permission rules (mirrored by client/src/utils/page-permissions.js).
+//
+// The effective permissions of a user on a page are the union, over the page and all of its
+// ancestors, of the owner rights (when the user owns that page) and of the user's grant on it.
+// Instance admins and project managers have every right. `isOwner` means the user owns the page
+// or one of its ancestors, so has owner rights on it.
+
+const MAX_DEPTH = 1000;
+
+const makeEmptyPermissions = () => ({
+  canRead: false,
+  canWrite: false,
+  canDelete: false,
+  canManage: false,
+  isOwner: false,
+});
+
+const getGrantRights = (grant) => ({
+  canRead: !!(grant.canRead || grant.canWrite || grant.canDelete || grant.isAdmin),
+  canWrite: !!(grant.canWrite || grant.isAdmin),
+  canDelete: !!(grant.canDelete || grant.isAdmin),
+  canManage: !!grant.isAdmin,
+});
+
+// The page followed by its ancestors, closest first. Missing ancestors end the path.
+const getPagePath = (pageId, pageById) => {
+  const path = [];
+  const visitedIds = new Set();
+
+  let page = pageById[pageId];
+
+  while (page && !visitedIds.has(page.id) && path.length < MAX_DEPTH) {
+    visitedIds.add(page.id);
+    path.push(page);
+
+    page = page.parentId ? pageById[page.parentId] : null;
+  }
+
+  return path;
+};
+
+// `path` - the page followed by its ancestors.
+// `grantByPageId` - the grants of the user, by page id.
+// `isOverride` - whether the user is an instance admin or a manager of the page's project.
+const computePermissions = ({ path, userId, grantByPageId = {}, isOverride = false }) => {
+  const permissions = makeEmptyPermissions();
+
+  path.forEach((page) => {
+    if (page.ownerUserId && page.ownerUserId === userId) {
+      Object.assign(permissions, {
+        canRead: true,
+        canWrite: true,
+        canDelete: true,
+        canManage: true,
+        isOwner: true,
+      });
+    }
+
+    const grant = grantByPageId[page.id];
+
+    if (grant) {
+      const rights = getGrantRights(grant);
+
+      permissions.canRead = permissions.canRead || rights.canRead;
+      permissions.canWrite = permissions.canWrite || rights.canWrite;
+      permissions.canDelete = permissions.canDelete || rights.canDelete;
+      permissions.canManage = permissions.canManage || rights.canManage;
+    }
+  });
+
+  if (isOverride) {
+    Object.assign(permissions, {
+      canRead: true,
+      canWrite: true,
+      canDelete: true,
+      canManage: true,
+    });
+  }
+
+  return permissions;
+};
+
+// Ids of the users who can read the last page of `path` through ownership or grants (admins and
+// project managers not included).
+const getReaderUserIds = (path, grantsByPageId) => {
+  const userIds = new Set();
+
+  path.forEach((page) => {
+    if (page.ownerUserId) {
+      userIds.add(page.ownerUserId);
+    }
+
+    (grantsByPageId[page.id] || []).forEach((grant) => {
+      if (getGrantRights(grant).canRead) {
+        userIds.add(grant.userId);
+      }
+    });
+  });
+
+  return userIds;
+};
+
+module.exports = {
+  makeEmptyPermissions,
+  getGrantRights,
+  getPagePath,
+  computePermissions,
+  getReaderUserIds,
+};

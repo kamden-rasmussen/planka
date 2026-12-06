@@ -4,8 +4,8 @@
  */
 
 // `values.parent` is the new parent page, `null` to make the page a root page, or undefined to
-// keep the current parent. Validation (same project, not a descendant, rights) is done by the
-// caller.
+// keep the current parent. `values.ownerUserId` transfers the ownership. Validation (same
+// project, not a descendant, rights) is done by the caller.
 
 module.exports = {
   inputs: {
@@ -18,10 +18,6 @@ module.exports = {
       required: true,
     },
     project: {
-      type: 'ref',
-      required: true,
-    },
-    rootPage: {
       type: 'ref',
       required: true,
     },
@@ -41,22 +37,13 @@ module.exports = {
     const isParentChanged =
       !_.isUndefined(parent) && (parent ? parent.id : null) !== (record.parentId || null);
 
+    const isOwnerChanged =
+      !_.isUndefined(values.ownerUserId) && values.ownerUserId !== record.ownerUserId;
+
+    // Moves and ownership transfers change who can read the page and its subtree
+    const isAccessChanged = isParentChanged || isOwnerChanged;
+
     const parentId = isParentChanged ? (parent && parent.id) || null : record.parentId || null;
-
-    let nextRootPage = inputs.rootPage;
-    if (isParentChanged) {
-      if (parent) {
-        nextRootPage =
-          parent.id === inputs.rootPage.id
-            ? inputs.rootPage
-            : await sails.helpers.pages.getRoot(parent);
-      } else {
-        nextRootPage = null; // the page itself
-      }
-    }
-
-    const isRootChanged =
-      isParentChanged && (nextRootPage ? nextRootPage.id : record.id) !== inputs.rootPage.id;
 
     if (isParentChanged || !_.isUndefined(values.position)) {
       values.position = await sails.helpers.pages.insertAmongSiblings.with({
@@ -64,7 +51,6 @@ module.exports = {
         projectId: record.projectId,
         position: values.position,
         exceptId: record.id,
-        rootPage: nextRootPage || undefined,
       });
     }
 
@@ -72,15 +58,9 @@ module.exports = {
       values.parentId = parentId;
     }
 
-    const prevUserIds = await sails.helpers.pages.getAccessorUserIds(inputs.rootPage);
-
-    let deletedPageMemberships = [];
-    if (isParentChanged && !record.parentId) {
-      // A root page that becomes a sub-page: its memberships no longer apply
-      deletedPageMemberships = await PageMembership.qm.delete({
-        pageId: record.id,
-      });
-    }
+    const prevSnapshot = isAccessChanged
+      ? await sails.helpers.pages.getAccessSnapshot(record.projectId)
+      : null;
 
     const page = await Page.qm.updateOne(record.id, {
       ...values,
@@ -88,75 +68,36 @@ module.exports = {
     });
 
     if (page) {
-      if (deletedPageMemberships.length > 0) {
-        await sails.helpers.pages.broadcast.with({
-          userIds: prevUserIds,
-          rootPageIds: [inputs.rootPage.id],
-          messages: deletedPageMemberships.map((pageMembership) => ({
-            event: 'pageMembershipDelete',
-            data: {
-              item: pageMembership,
-            },
-          })),
-          request: inputs.request,
-        });
+      const snapshot = await sails.helpers.pages.getAccessSnapshot(record.projectId);
+
+      let readerUserIds = snapshot.readerUserIdsByPageId[page.id];
+
+      if (prevSnapshot) {
+        // Users who gain or lose access get the page created or deleted instead
+        const prevReaderUserIds = prevSnapshot.readerUserIdsByPageId[page.id] || new Set();
+        readerUserIds = [...readerUserIds].filter((userId) => prevReaderUserIds.has(userId));
       }
 
-      if (isRootChanged) {
-        const userIds = await sails.helpers.pages.getAccessorUserIds(nextRootPage || page);
-
-        const descendants = await Page.qm.getDescendantsByIds(page.id);
-        const subtree = [page, ...sails.helpers.pages.sortTopDown(descendants)];
-
-        // Users who keep access see a move, users who lose access see the subtree deleted,
-        // users who gain access see it created
-        await sails.helpers.pages.broadcast.with({
-          userIds: _.intersection(prevUserIds, userIds),
-          messages: [
-            {
-              event: 'pageUpdate',
-              data: {
-                item: page,
-              },
-            },
-          ],
-          request: inputs.request,
-        });
-
-        await sails.helpers.pages.broadcast.with({
-          userIds: _.difference(prevUserIds, userIds),
-          messages: [...subtree].reverse().map((subtreePage) => ({
-            event: 'pageDelete',
+      await sails.helpers.pages.broadcastToReaders.with({
+        readerUserIdsByPageId: {
+          [page.id]: readerUserIds,
+        },
+        messages: [
+          {
+            pageId: page.id,
+            event: 'pageUpdate',
             data: {
-              item: subtreePage,
+              item: page,
             },
-          })),
-          request: inputs.request,
-        });
+          },
+        ],
+        request: inputs.request,
+      });
 
-        await sails.helpers.pages.broadcast.with({
-          userIds: _.difference(userIds, prevUserIds),
-          messages: subtree.map((subtreePage) => ({
-            event: 'pageCreate',
-            data: {
-              item: subtreePage,
-            },
-          })),
-          request: inputs.request,
-        });
-      } else {
-        await sails.helpers.pages.broadcast.with({
-          userIds: prevUserIds,
-          rootPageIds: [inputs.rootPage.id],
-          messages: [
-            {
-              event: 'pageUpdate',
-              data: {
-                item: page,
-              },
-            },
-          ],
-          request: inputs.request,
+      if (prevSnapshot) {
+        await sails.helpers.pages.broadcastAccessChanges.with({
+          before: prevSnapshot,
+          after: snapshot,
         });
       }
 

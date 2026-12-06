@@ -4,7 +4,8 @@
  */
 
 // Deep copies a page with all of its descendants. The copy is placed as a sibling right after
-// the original, unless a position is given.
+// the original, unless a position is given. The duplicator owns every copied page, and the
+// permissions are not copied.
 
 const POSITION_GAP = 65536;
 
@@ -19,10 +20,6 @@ module.exports = {
       required: true,
     },
     project: {
-      type: 'ref',
-      required: true,
-    },
-    rootPage: {
       type: 'ref',
       required: true,
     },
@@ -59,24 +56,18 @@ module.exports = {
       parentId,
       projectId: record.projectId,
       position: requestedPosition,
-      rootPage: parentId ? inputs.rootPage : undefined,
     });
 
-    const { page, pageMembership } = await Page.qm.createOne(
-      {
-        position,
-        parentId,
-        projectId: record.projectId,
-        name: _.isUndefined(values.name) ? `${record.name} (copy)` : values.name,
-        content: record.content,
-        createdById: inputs.actorUser.id,
-        updatedById: inputs.actorUser.id,
-      },
-      {
-        // The creator of a root page becomes its editor member
-        user: parentId ? undefined : inputs.actorUser,
-      },
-    );
+    const page = await Page.qm.createOne({
+      position,
+      parentId,
+      projectId: record.projectId,
+      name: _.isUndefined(values.name) ? `${record.name} (copy)` : values.name,
+      content: record.content,
+      ownerUserId: inputs.actorUser.id,
+      createdById: inputs.actorUser.id,
+      updatedById: inputs.actorUser.id,
+    });
 
     const descendants = await Page.qm.getDescendantsByIds(record.id);
     const newIdById = {
@@ -88,12 +79,13 @@ module.exports = {
     // eslint-disable-next-line no-restricted-syntax
     for (const descendant of sails.helpers.pages.sortTopDown(descendants)) {
       // eslint-disable-next-line no-await-in-loop
-      const { page: descendantCopy } = await Page.qm.createOne({
+      const descendantCopy = await Page.qm.createOne({
         projectId: descendant.projectId,
         parentId: newIdById[descendant.parentId],
         position: descendant.position,
         name: descendant.name,
         content: descendant.content,
+        ownerUserId: inputs.actorUser.id,
         createdById: inputs.actorUser.id,
         updatedById: inputs.actorUser.id,
       });
@@ -102,40 +94,17 @@ module.exports = {
       pages.push(descendantCopy);
     }
 
-    const rootPage = parentId ? inputs.rootPage : page;
-    const userIds = await sails.helpers.pages.getAccessorUserIds(rootPage);
+    const { readerUserIdsByPageId } = await sails.helpers.pages.getAccessSnapshot(record.projectId);
 
-    const messages = [
-      {
-        event: 'pageCreate',
-        data: {
-          item: page,
-        },
-      },
-    ];
-
-    if (pageMembership) {
-      messages.push({
-        event: 'pageMembershipCreate',
-        data: {
-          item: pageMembership,
-        },
-      });
-    }
-
-    pages.forEach((pageItem) => {
-      messages.push({
+    await sails.helpers.pages.broadcastToReaders.with({
+      readerUserIdsByPageId,
+      messages: [page, ...pages].map((pageItem) => ({
+        pageId: pageItem.id,
         event: 'pageCreate',
         data: {
           item: pageItem,
         },
-      });
-    });
-
-    await sails.helpers.pages.broadcast.with({
-      userIds,
-      messages,
-      rootPageIds: [rootPage.id],
+      })),
       request: inputs.request,
     });
 
@@ -156,7 +125,6 @@ module.exports = {
 
     return {
       page,
-      pageMembership,
       pages,
     };
   },

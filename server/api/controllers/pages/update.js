@@ -8,7 +8,7 @@
  * /pages/{id}:
  *   patch:
  *     summary: Update page
- *     description: Updates a page, or moves it to another parent. Requires editor access to the page (and to the new parent). The new parent must be in the same project, and must not be the page itself or one of its descendants. Turning a root page into a sub-page, or a sub-page into a root page, requires being a project manager or an admin; the memberships of a root page that becomes a sub-page are deleted.
+ *     description: Updates a page, moves it to another parent or transfers its ownership. Editing and moving require write access to the page (and to the new parent). The new parent must be in the same project, and must not be the page itself or one of its descendants. Moving a page to another page tree (or making it a root page) also requires managing the page, and making it a root page the right to create root pages. Transferring the ownership requires being the owner (of the page or of an ancestor), a project manager or an admin.
  *     tags:
  *       - Pages
  *     operationId: updatePage
@@ -48,6 +48,10 @@
  *                 nullable: true
  *                 description: ID of the new parent page (null to make it a root page)
  *                 example: "1357158568008091265"
+ *               ownerUserId:
+ *                 type: string
+ *                 description: ID of the user to transfer the ownership to
+ *                 example: "1357158568008091266"
  *     responses:
  *       200:
  *         description: Page updated successfully
@@ -84,6 +88,9 @@ const Errors = {
   PARENT_PAGE_NOT_FOUND: {
     parentPageNotFound: 'Parent page not found',
   },
+  USER_NOT_FOUND: {
+    userNotFound: 'User not found',
+  },
   PARENT_PAGE_MUST_NOT_BE_PAGE_ITSELF_OR_DESCENDANT: {
     parentPageMustNotBePageItselfOrDescendant:
       'Parent page must not be the page itself or one of its descendants',
@@ -114,6 +121,7 @@ module.exports = {
       ...idInput,
       allowNull: true,
     },
+    ownerUserId: idInput,
   },
 
   exits: {
@@ -124,6 +132,9 @@ module.exports = {
       responseType: 'notFound',
     },
     parentPageNotFound: {
+      responseType: 'notFound',
+    },
+    userNotFound: {
       responseType: 'notFound',
     },
     parentPageMustNotBePageItselfOrDescendant: {
@@ -139,32 +150,56 @@ module.exports = {
       .intercept('pathNotFound', () => Errors.PAGE_NOT_FOUND);
 
     let { page } = pathToProject;
-    const { rootPage, project } = pathToProject;
+    const { ancestors, rootPage, project } = pathToProject;
 
-    const access = await sails.helpers.pages.getAccess(page, currentUser, rootPage);
+    const permissions = await sails.helpers.pages.getPermissions.with({
+      page,
+      ancestors,
+      user: currentUser,
+    });
 
-    if (!access) {
+    if (!permissions.canRead) {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
-    }
-
-    if (access !== Page.Accesses.EDITOR) {
-      throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
     const values = _.pick(inputs, ['position', 'name', 'content']);
 
-    if (!_.isUndefined(inputs.parentId) && inputs.parentId !== page.parentId) {
-      if (inputs.parentId === null || !page.parentId) {
-        // Changes which pages are roots, and so the memberships
-        const isManager = await sails.helpers.pages.isManager(currentUser, project.id);
+    if (!_.isEmpty(values) || !_.isUndefined(inputs.parentId)) {
+      if (!permissions.canWrite) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+    }
 
-        if (!isManager) {
-          throw Errors.NOT_ENOUGH_RIGHTS;
-        }
+    if (!_.isUndefined(inputs.ownerUserId) && inputs.ownerUserId !== page.ownerUserId) {
+      const isManager = await sails.helpers.pages.isManager(currentUser, project.id);
+
+      if (!permissions.isOwner && !isManager) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
       }
 
+      const user = await User.qm.getOneById(inputs.ownerUserId, {
+        withDeactivated: false,
+      });
+
+      if (!user) {
+        throw Errors.USER_NOT_FOUND;
+      }
+
+      values.ownerUserId = user.id;
+    }
+
+    if (!_.isUndefined(inputs.parentId) && inputs.parentId !== page.parentId) {
+      let nextRootPageId;
+
       if (inputs.parentId === null) {
+        const canCreateRoot = await sails.helpers.pages.canCreateRoot(currentUser, project.id);
+
+        if (!canCreateRoot) {
+          throw Errors.NOT_ENOUGH_RIGHTS;
+        }
+
         values.parent = null;
+        nextRootPageId = page.id;
       } else {
         if (inputs.parentId === page.id) {
           throw Errors.PARENT_PAGE_MUST_NOT_BE_PAGE_ITSELF_OR_DESCENDANT;
@@ -178,30 +213,39 @@ module.exports = {
           throw Errors.PARENT_PAGE_NOT_FOUND;
         }
 
-        const parentAccess = await sails.helpers.pages.getAccess(parent, currentUser);
+        const parentAncestors = await Page.qm.getAncestorsById(parent.id);
 
-        if (!parentAccess) {
+        const parentPermissions = await sails.helpers.pages.getPermissions.with({
+          page: parent,
+          ancestors: parentAncestors,
+          user: currentUser,
+        });
+
+        if (!parentPermissions.canRead) {
           throw Errors.PARENT_PAGE_NOT_FOUND; // Forbidden
         }
 
-        const descendants = await Page.qm.getDescendantsByIds(page.id);
-
-        if (descendants.some((descendant) => descendant.id === parent.id)) {
+        if (parentAncestors.some((ancestor) => ancestor.id === page.id)) {
           throw Errors.PARENT_PAGE_MUST_NOT_BE_PAGE_ITSELF_OR_DESCENDANT;
         }
 
-        if (parentAccess !== Page.Accesses.EDITOR) {
+        if (!parentPermissions.canWrite) {
           throw Errors.NOT_ENOUGH_RIGHTS;
         }
 
         values.parent = parent;
+        nextRootPageId = parentAncestors.length > 0 ? _.last(parentAncestors).id : parent.id;
+      }
+
+      // Another page tree means other inherited permissions
+      if (nextRootPageId !== rootPage.id && !permissions.canManage) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
       }
     }
 
     page = await sails.helpers.pages.updateOne.with({
       values,
       project,
-      rootPage,
       record: page,
       actorUser: currentUser,
       request: this.req,

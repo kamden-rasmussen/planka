@@ -22,11 +22,18 @@ module.exports = {
       throw 'pathNotFound';
     }
 
-    const rootPage = await sails.helpers.pages.getRoot(page).intercept('rootNotFound', () => ({
-      pathNotFound: {
-        page,
-      },
-    }));
+    // Closest first
+    const ancestors = page.parentId ? await Page.qm.getAncestorsById(page.id) : [];
+    const rootPage = ancestors.length > 0 ? _.last(ancestors) : page;
+
+    if (rootPage.parentId) {
+      // Broken chain of parents
+      throw {
+        pathNotFound: {
+          page,
+        },
+      };
+    }
 
     const project = await Project.qm.getOneById(page.projectId);
 
@@ -41,6 +48,7 @@ module.exports = {
 
     return {
       page,
+      ancestors,
       rootPage,
       project,
     };

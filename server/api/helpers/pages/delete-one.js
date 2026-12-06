@@ -13,10 +13,6 @@ module.exports = {
       type: 'ref',
       required: true,
     },
-    rootPage: {
-      type: 'ref',
-      required: true,
-    },
     actorUser: {
       type: 'ref',
       required: true,
@@ -27,8 +23,10 @@ module.exports = {
   },
 
   async fn(inputs) {
-    // Collected before the memberships of a deleted root page are gone
-    const userIds = await sails.helpers.pages.getAccessorUserIds(inputs.rootPage);
+    // Collected before the pages and their permissions are gone
+    const { readerUserIdsByPageId } = await sails.helpers.pages.getAccessSnapshot(
+      inputs.record.projectId,
+    );
 
     const { descendants } = await sails.helpers.pages.deleteRelated(inputs.record);
     const page = await Page.qm.deleteOne(inputs.record.id);
@@ -37,10 +35,10 @@ module.exports = {
       // Deepest pages first, so that a client never holds an orphan
       const deletedPages = [...sails.helpers.pages.sortTopDown(descendants).reverse(), page];
 
-      await sails.helpers.pages.broadcast.with({
-        userIds,
-        rootPageIds: [inputs.rootPage.id],
+      await sails.helpers.pages.broadcastToReaders.with({
+        readerUserIdsByPageId,
         messages: deletedPages.map((deletedPage) => ({
+          pageId: deletedPage.id,
           event: 'pageDelete',
           data: {
             item: deletedPage,

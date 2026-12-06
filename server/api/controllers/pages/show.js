@@ -8,7 +8,7 @@
  * /pages/{id}:
  *   get:
  *     summary: Get page details
- *     description: Retrieves a page, the memberships of its root page and related users. Requires access to the page. A socket request also subscribes to the updates of the whole page tree.
+ *     description: Retrieves a page, the permissions granted on it and on its ancestors (those the current user can read) and related users. Requires read access to the page.
  *     tags:
  *       - Pages
  *     operationId: getPage
@@ -36,17 +36,17 @@
  *                 included:
  *                   type: object
  *                   required:
- *                     - pageMemberships
+ *                     - pagePermissions
  *                     - users
  *                   properties:
- *                     pageMemberships:
+ *                     pagePermissions:
  *                       type: array
- *                       description: Memberships of the root page
+ *                       description: Permissions granted on the page and on its ancestors the current user can read
  *                       items:
- *                         $ref: '#/components/schemas/PageMembership'
+ *                         $ref: '#/components/schemas/PagePermission'
  *                     users:
  *                       type: array
- *                       description: Members, creator and last updater
+ *                       description: Grantees, owner, creator and last updater
  *                       items:
  *                         $ref: '#/components/schemas/User'
  *       400:
@@ -58,6 +58,7 @@
  */
 
 const { idInput } = require('../../../utils/inputs');
+const { computePermissions } = require('../../../utils/page-permissions');
 
 const Errors = {
   PAGE_NOT_FOUND: {
@@ -82,33 +83,57 @@ module.exports = {
   async fn(inputs) {
     const { currentUser } = this.req;
 
-    const { page, rootPage } = await sails.helpers.pages
+    const { page, ancestors } = await sails.helpers.pages
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.PAGE_NOT_FOUND);
 
-    const access = await sails.helpers.pages.getAccess(page, currentUser, rootPage);
+    const isOverride = await sails.helpers.pages.isManager(currentUser, page.projectId);
 
-    if (!access) {
+    // Page first, then its ancestors
+    const path = [page, ...ancestors];
+    const grants = await PagePermission.qm.getByPageIds(sails.helpers.utils.mapRecords(path));
+    const grantByPageId = _.keyBy(
+      grants.filter((grant) => grant.userId === currentUser.id),
+      'pageId',
+    );
+
+    // An ancestor is readable if the user can read it through itself or its own ancestors
+    const readablePageIds = new Set(
+      path
+        .filter(
+          (pathPage, index) =>
+            computePermissions({
+              grantByPageId,
+              isOverride,
+              path: path.slice(index),
+              userId: currentUser.id,
+            }).canRead,
+        )
+        .map((pathPage) => pathPage.id),
+    );
+
+    if (!readablePageIds.has(page.id)) {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
     }
 
-    const pageMemberships = await PageMembership.qm.getByPageId(rootPage.id);
+    const pagePermissions = grants.filter((grant) => readablePageIds.has(grant.pageId));
 
     const userIds = _.union(
-      sails.helpers.utils.mapRecords(pageMemberships, 'userId'),
-      _.compact([page.createdById, page.updatedById]),
+      sails.helpers.utils.mapRecords(pagePermissions, 'userId'),
+      _.compact([page.ownerUserId, page.createdById, page.updatedById]),
+      _.compact(
+        ancestors
+          .filter((ancestor) => readablePageIds.has(ancestor.id))
+          .map((ancestor) => ancestor.ownerUserId),
+      ),
     );
 
     const users = await User.qm.getByIds(userIds);
 
-    if (this.req.isSocket) {
-      sails.sockets.join(this.req, `page:${rootPage.id}`);
-    }
-
     return {
       item: page,
       included: {
-        pageMemberships,
+        pagePermissions,
         users: sails.helpers.users.presentMany(users, currentUser),
       },
     };

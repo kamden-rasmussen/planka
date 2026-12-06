@@ -3,7 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// Deletes the descendants of the given pages and the memberships of all of them.
+// Deletes the descendants of the given pages and the permissions of all of them.
 
 module.exports = {
   inputs: {
@@ -24,7 +24,7 @@ module.exports = {
     if (!pageIds || pageIds.length === 0) {
       return {
         descendants: [],
-        pageMemberships: [],
+        pagePermissions: [],
       };
     }
 
@@ -37,13 +37,13 @@ module.exports = {
       });
     }
 
-    const pageMemberships = await PageMembership.qm.delete({
+    const pagePermissions = await PagePermission.qm.delete({
       pageId: [...pageIds, ...descendantIds],
     });
 
     return {
       descendants,
-      pageMemberships,
+      pagePermissions,
     };
   },
 };

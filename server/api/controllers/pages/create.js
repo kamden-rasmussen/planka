@@ -8,7 +8,7 @@
  * /projects/{projectId}/pages:
  *   post:
  *     summary: Create page
- *     description: Creates a page within a project. Creating a root page requires being a project manager or an admin, and makes the creator an editor member of it. Creating a sub-page requires editor access to the parent page.
+ *     description: Creates a page within a project. The creator becomes the owner of the page. Creating a root page requires being an admin, a project manager or a member of a board of the project. Creating a sub-page requires write access to the parent page.
  *     tags:
  *       - Pages
  *     operationId: createPage
@@ -60,20 +60,9 @@
  *               type: object
  *               required:
  *                 - item
- *                 - included
  *               properties:
  *                 item:
  *                   $ref: '#/components/schemas/Page'
- *                 included:
- *                   type: object
- *                   required:
- *                     - pageMemberships
- *                   properties:
- *                     pageMemberships:
- *                       type: array
- *                       description: Membership of the creator (only when a root page is created)
- *                       items:
- *                         $ref: '#/components/schemas/PageMembership'
  *       400:
  *         $ref: '#/components/responses/ValidationError'
  *       401:
@@ -148,7 +137,6 @@ module.exports = {
     }
 
     let parent = null;
-    let rootPage;
 
     if (inputs.parentId) {
       parent = await Page.qm.getOneById(inputs.parentId, {
@@ -159,32 +147,30 @@ module.exports = {
         throw Errors.PARENT_PAGE_NOT_FOUND;
       }
 
-      rootPage = await sails.helpers.pages
-        .getRoot(parent)
-        .intercept('rootNotFound', () => Errors.PARENT_PAGE_NOT_FOUND);
+      const permissions = await sails.helpers.pages.getPermissions.with({
+        page: parent,
+        user: currentUser,
+      });
 
-      const access = await sails.helpers.pages.getAccess(parent, currentUser, rootPage);
-
-      if (!access) {
+      if (!permissions.canRead) {
         throw Errors.PARENT_PAGE_NOT_FOUND; // Forbidden
       }
 
-      if (access !== Page.Accesses.EDITOR) {
+      if (!permissions.canWrite) {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
     } else {
-      const isManager = await sails.helpers.pages.isManager(currentUser, project.id);
+      const canCreateRoot = await sails.helpers.pages.canCreateRoot(currentUser, project.id);
 
-      if (!isManager) {
+      if (!canCreateRoot) {
         throw Errors.PROJECT_NOT_FOUND; // Forbidden
       }
     }
 
     const values = _.pick(inputs, ['position', 'name', 'content']);
 
-    const { page, pageMembership } = await sails.helpers.pages.createOne.with({
+    const page = await sails.helpers.pages.createOne.with({
       project,
-      rootPage,
       values: {
         ...values,
         parent,
@@ -195,9 +181,6 @@ module.exports = {
 
     return {
       item: page,
-      included: {
-        pageMemberships: pageMembership ? [pageMembership] : [],
-      },
     };
   },
 };

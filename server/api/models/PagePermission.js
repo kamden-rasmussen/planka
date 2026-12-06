@@ -4,7 +4,7 @@
  */
 
 /**
- * PageMembership.js
+ * PagePermission.js
  *
  * @description :: A model definition represents a database table/collection.
  * @docs        :: https://sailsjs.com/docs/concepts/models-and-orm/models
@@ -14,64 +14,104 @@
  * @swagger
  * components:
  *   schemas:
- *     PageMembership:
+ *     PagePermission:
  *       type: object
  *       required:
  *         - id
  *         - pageId
  *         - userId
- *         - role
+ *         - canRead
+ *         - canWrite
+ *         - canDelete
+ *         - isAdmin
  *         - createdAt
  *         - updatedAt
  *       properties:
  *         id:
  *           type: string
- *           description: Unique identifier for the page membership
+ *           description: Unique identifier for the page permission
  *           example: "1357158568008091264"
  *         pageId:
  *           type: string
- *           description: ID of the root page the membership is associated with
+ *           description: ID of the page the permission is granted on (it applies to the whole subtree)
  *           example: "1357158568008091265"
  *         userId:
  *           type: string
- *           description: ID of the user who is a member of the page
+ *           description: ID of the user the permission is granted to
  *           example: "1357158568008091266"
- *         role:
- *           type: string
- *           enum: [editor, viewer]
- *           description: Role of the user in the page (and all of its sub-pages)
- *           example: editor
+ *         canRead:
+ *           type: boolean
+ *           description: Whether the user can read the page (implied by every other right)
+ *           example: true
+ *         canWrite:
+ *           type: boolean
+ *           description: Whether the user can edit the page and create sub-pages
+ *           example: true
+ *         canDelete:
+ *           type: boolean
+ *           description: Whether the user can delete the page
+ *           example: false
+ *         isAdmin:
+ *           type: boolean
+ *           description: Whether the user is a page admin (manages the permissions, and has every other right)
+ *           example: false
  *         createdAt:
  *           type: string
  *           format: date-time
  *           nullable: true
- *           description: When the page membership was created
+ *           description: When the page permission was created
  *           example: 2024-01-01T00:00:00.000Z
  *         updatedAt:
  *           type: string
  *           format: date-time
  *           nullable: true
- *           description: When the page membership was last updated
+ *           description: When the page permission was last updated
  *           example: 2024-01-01T00:00:00.000Z
  */
 
-const Roles = {
-  EDITOR: 'editor',
-  VIEWER: 'viewer',
+// Write, delete and admin rights imply read, admin implies write and delete.
+const normalizeValues = (values) => {
+  const result = { ...values };
+
+  if (result.isAdmin) {
+    result.canWrite = true;
+    result.canDelete = true;
+  }
+
+  if (result.canWrite || result.canDelete || result.isAdmin) {
+    result.canRead = true;
+  }
+
+  return result;
 };
 
 module.exports = {
-  Roles,
+  normalizeValues,
 
   attributes: {
     //  ╔═╗╦═╗╦╔╦╗╦╔╦╗╦╦  ╦╔═╗╔═╗
     //  ╠═╝╠╦╝║║║║║ ║ ║╚╗╔╝║╣ ╚═╗
     //  ╩  ╩╚═╩╩ ╩╩ ╩ ╩ ╚╝ ╚═╝╚═╝
 
-    role: {
-      type: 'string',
-      isIn: Object.values(Roles),
-      required: true,
+    canRead: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'can_read',
+    },
+    canWrite: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'can_write',
+    },
+    canDelete: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'can_delete',
+    },
+    isAdmin: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'is_admin',
     },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗
@@ -94,5 +134,5 @@ module.exports = {
     },
   },
 
-  tableName: 'page_membership',
+  tableName: 'page_permission',
 };

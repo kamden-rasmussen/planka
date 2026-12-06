@@ -33,6 +33,28 @@ const createProject = async (managerUser, { name = 'Project' } = {}) => {
   return project;
 };
 
+// Creates a board in the project with the given user as its (editor) member
+const createBoard = async (project, memberUser, { name = 'Board' } = {}) => {
+  const { board } = await Board.qm.createOne(
+    {
+      name,
+      position: 65536,
+      projectId: project.id,
+    },
+    { user: memberUser },
+  );
+
+  return board;
+};
+
+const addBoardMember = (board, user, role = BoardMembership.Roles.VIEWER) =>
+  BoardMembership.qm.createOne({
+    role,
+    projectId: board.projectId,
+    boardId: board.id,
+    userId: user.id,
+  });
+
 // Returns a tiny client bound to the user's access token: api.get(url), api.post(url, body), ...
 const makeApi = (accessToken) => {
   const request = () => supertest(sails.hooks.http.app);
@@ -49,5 +71,7 @@ const makeApi = (accessToken) => {
 module.exports = {
   createUser,
   createProject,
+  createBoard,
+  addBoardMember,
   makeApi,
 };

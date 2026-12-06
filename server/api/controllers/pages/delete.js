@@ -8,7 +8,7 @@
  * /pages/{id}:
  *   delete:
  *     summary: Delete page
- *     description: Deletes a page with all of its sub-pages (and memberships, for a root page). Requires editor access to the page.
+ *     description: Deletes a page with all of its sub-pages and their permissions. Requires delete access to the page.
  *     tags:
  *       - Pages
  *     operationId: deletePage
@@ -78,21 +78,24 @@ module.exports = {
       .intercept('pathNotFound', () => Errors.PAGE_NOT_FOUND);
 
     let { page } = pathToProject;
-    const { rootPage, project } = pathToProject;
+    const { ancestors, project } = pathToProject;
 
-    const access = await sails.helpers.pages.getAccess(page, currentUser, rootPage);
+    const permissions = await sails.helpers.pages.getPermissions.with({
+      page,
+      ancestors,
+      user: currentUser,
+    });
 
-    if (!access) {
+    if (!permissions.canRead) {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
     }
 
-    if (access !== Page.Accesses.EDITOR) {
+    if (!permissions.canDelete) {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
     page = await sails.helpers.pages.deleteOne.with({
       project,
-      rootPage,
       record: page,
       actorUser: currentUser,
       request: this.req,

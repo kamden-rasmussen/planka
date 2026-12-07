@@ -1,0 +1,79 @@
+import {
+  EMPTY_PERMISSIONS,
+  computeObjectPermissions,
+  getObjectPath,
+  normalizeGrantRights,
+  toggleGrantRight,
+} from './object-permissions';
+import { computePagePermissions } from './page-permissions';
+
+// Sheets are flat (no ancestors); pages are nested
+const KINDS = {
+  sheet: { objects: { s1: { id: 's1', ownerUserId: '1', boardId: 'b1' } }, id: 's1' },
+  page: {
+    objects: {
+      root: { id: 'root', parentId: null, ownerUserId: '1', boardId: 'b1' },
+      leaf: { id: 'leaf', parentId: 'root', ownerUserId: '2' },
+    },
+    id: 'root',
+  },
+};
+
+describe.each(Object.entries(KINDS))('object permissions (%s)', (kind, { objects, id }) => {
+  const path = getObjectPath(id, objects);
+
+  test('owner has everything', () => {
+    expect(computeObjectPermissions({ path, userId: '1' })).toEqual({
+      canRead: true,
+      canWrite: true,
+      canDelete: true,
+      canManage: true,
+      isOwner: true,
+    });
+  });
+
+  test('strangers have nothing', () => {
+    expect(computeObjectPermissions({ path, userId: '9' })).toEqual(EMPTY_PERMISSIONS);
+  });
+
+  test('grants are normalized', () => {
+    const result = computeObjectPermissions({
+      path,
+      userId: '9',
+      grantByObjectId: { [id]: { isAdmin: true } },
+    });
+
+    expect(result).toEqual({
+      canRead: true,
+      canWrite: true,
+      canDelete: true,
+      canManage: true,
+      isOwner: false,
+    });
+  });
+
+  test('board readers read only; overrides manage', () => {
+    expect(computeObjectPermissions({ path, userId: '9', boardIds: ['b1'] })).toEqual({
+      ...EMPTY_PERMISSIONS,
+      canRead: true,
+    });
+    expect(computeObjectPermissions({ path, userId: '9', isOverride: true }).canManage).toBe(true);
+  });
+});
+
+test('the page wrapper keeps the grantByPageId name', () => {
+  expect(
+    computePagePermissions({
+      path: [{ id: 'p', ownerUserId: '1' }],
+      userId: '2',
+      grantByPageId: { p: { canWrite: true } },
+    }),
+  ).toEqual({ ...EMPTY_PERMISSIONS, canRead: true, canWrite: true });
+});
+
+test('grant helpers are exported from the shared module', () => {
+  expect(normalizeGrantRights({ isAdmin: true })).toMatchObject({ canRead: true, canWrite: true });
+  expect(toggleGrantRight({ canRead: true, canWrite: true }, 'canRead', false).canWrite).toBe(
+    false,
+  );
+});

@@ -4,5 +4,7 @@
  */
 
 import PagePermissionsStep from './PagePermissionsStep';
+import ObjectPermissionsStep from './ObjectPermissionsStep';
 
+export { ObjectPermissionsStep };
 export default PagePermissionsStep;

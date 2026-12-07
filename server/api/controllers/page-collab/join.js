@@ -120,7 +120,7 @@ module.exports = {
     }
 
     const item = await pageCollab.join({
-      pageId: page.id,
+      id: page.id,
       req: this.req,
       userId: currentUser.id,
       canWrite,

@@ -58,7 +58,7 @@ module.exports = {
     }
 
     await pageCollab.leave({
-      pageId: inputs.id,
+      id: inputs.id,
       req: this.req,
     });
 

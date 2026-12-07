@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Form } from 'semantic-ui-react';
 import { Popup } from '../../../lib/custom-ui';
 
-import { toggleGrantRight } from '../../../utils/page-permissions';
+import { toggleGrantRight } from '../../../utils/object-permissions';
 import RightsCheckboxes from './RightsCheckboxes';
 
 import styles from './RightsStep.module.scss';

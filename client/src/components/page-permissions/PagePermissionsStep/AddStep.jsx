@@ -11,9 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Loader } from 'semantic-ui-react';
 import { Input, Popup } from '../../../lib/custom-ui';
 
-import api from '../../../api';
 import selectors from '../../../selectors';
-import entryActions from '../../../entry-actions';
 import { useField, useNestedRef } from '../../../hooks';
 import User from '../../board-memberships/BoardMemberships/AddStep/User';
 
@@ -22,9 +20,9 @@ import styles from './AddStep.module.scss';
 const SEARCH_DEBOUNCE = 300;
 
 // Picks a user (used to grant access and to transfer the ownership). The candidates are searched
-// on the server (only the users related to the page can be found, unless the user is an admin).
+// on the server (only the users related to the object can be found, unless the user is an admin).
 const AddStep = React.memo(
-  ({ pageId, title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
+  ({ objectId, adapter, title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
     const accessToken = useSelector(selectors.selectAccessToken);
 
     const dispatch = useDispatch();
@@ -43,7 +41,7 @@ const AddStep = React.memo(
 
           let items;
           try {
-            ({ items } = await api.getPageShareableUsers(pageId, nextSearch.trim(), {
+            ({ items } = await adapter.searchShareableUsers(objectId, nextSearch.trim(), {
               Authorization: `Bearer ${accessToken}`,
             }));
           } catch {
@@ -60,13 +58,13 @@ const AddStep = React.memo(
             return;
           }
 
-          dispatch(entryActions.handlePageShareableUsersFetch(items));
+          dispatch(adapter.handleShareableUsersFetch(items));
 
           setFoundUsers(items);
           setHasFailed(false);
           setIsLoading(false);
         }, SEARCH_DEBOUNCE),
-      [pageId, accessToken, dispatch],
+      [objectId, adapter, accessToken, dispatch],
     );
 
     useEffect(() => {
@@ -148,7 +146,8 @@ const AddStep = React.memo(
 );
 
 AddStep.propTypes = {
-  pageId: PropTypes.string.isRequired,
+  objectId: PropTypes.string.isRequired,
+  adapter: PropTypes.object.isRequired, // eslint-disable-line react/forbid-prop-types
   title: PropTypes.string,
   excludedUserIds: PropTypes.arrayOf(PropTypes.string),
   activeUserIds: PropTypes.arrayOf(PropTypes.string),

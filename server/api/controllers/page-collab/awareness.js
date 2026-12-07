@@ -98,7 +98,7 @@ module.exports = {
 
     await pageCollab
       .updateAwareness({
-        pageId: inputs.id,
+        id: inputs.id,
         req: this.req,
         update: inputs.update,
       })

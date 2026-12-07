@@ -3,22 +3,19 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Icon } from 'semantic-ui-react';
-import { usePopup } from '../../../lib/popup';
 
 import Paths from '../../../constants/Paths';
+import AppTopBar from '../../common/AppTopBar';
 import PagePermissionsStep from '../../page-permissions/PagePermissionsStep';
 import ActionsStep from '../PageTree/ActionsStep';
 
-import styles from './TopBar.module.scss';
-
 const noop = () => {};
 
+// The Pages top bar: the shared AppTopBar with the page tree drawer, the ancestors breadcrumb,
+// expand/collapse of the cuts, and the page's share and actions popups.
 const TopBar = React.memo(
   ({
     pageId,
@@ -38,76 +35,61 @@ const TopBar = React.memo(
   }) => {
     const [t] = useTranslation();
 
-    const PermissionsPopup = usePopup(PagePermissionsStep, {
-      position: 'bottom right',
-    });
+    const breadcrumb = useMemo(
+      () => ({
+        projectName,
+        boardName,
+        ancestors: ancestors.map((ancestor) => ({
+          id: ancestor.id,
+          name: ancestor.name,
+          to: Paths.PAGE.replace(':id', ancestor.id),
+        })),
+        currentName: pageName,
+      }),
+      [projectName, boardName, ancestors, pageName],
+    );
 
-    const ActionsPopup = usePopup(ActionsStep, {
-      position: 'bottom right',
-    });
+    const drawer = useMemo(
+      () => ({
+        controls: 'pages-sidebar',
+        label: t('action.showPageTree'),
+        isOpened: isDrawerOpened,
+        onToggle: onDrawerToggle,
+      }),
+      [t, isDrawerOpened, onDrawerToggle],
+    );
+
+    const share = useMemo(
+      () => (canManage ? { Step: PagePermissionsStep, stepProps: { pageId } } : undefined),
+      [canManage, pageId],
+    );
+
+    const more = useMemo(
+      () =>
+        canOpenActions
+          ? { Step: ActionsStep, stepProps: { pageId, onChildCreate: noop } }
+          : undefined,
+      [canOpenActions, pageId],
+    );
 
     return (
-      <div className={styles.wrapper}>
-        <button
-          type="button"
-          aria-controls="pages-sidebar"
-          aria-expanded={isDrawerOpened}
-          aria-label={t('action.showPageTree')}
-          className={styles.drawerButton}
-          onClick={onDrawerToggle}
-        >
-          <Icon fitted name="columns" />
-        </button>
-        <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-          <span className={classNames(styles.crumb, styles.crumbProject)}>
-            {projectName || t('common.unknownProject')}
-          </span>
-          <span className={classNames(styles.separator, styles.crumbProject)}>/</span>
-          <span className={styles.crumb}>{boardName || t('common.general')}</span>
-          {ancestors.map((ancestor) => (
-            <React.Fragment key={ancestor.id}>
-              <span className={styles.separator}>/</span>
-              <Link to={Paths.PAGE.replace(':id', ancestor.id)} className={styles.crumb}>
-                {ancestor.name}
-              </Link>
-            </React.Fragment>
-          ))}
-          <span className={styles.separator}>/</span>
-          <span aria-current="page" className={classNames(styles.crumb, styles.crumbCurrent)}>
-            {pageName}
-          </span>
-        </nav>
-        <span className={styles.saveState} role="status" data-testid="page-save-state">
-          {saveState === 'saving' ? t('common.saving') : t('common.saved')}
-        </span>
-        <div className={styles.spacer} />
-        <div ref={presenceRef} className={styles.presence} />
-        {cutsTotal > 0 && (
-          <>
-            <button type="button" className={styles.button} onClick={onExpandAll}>
-              {t('action.expandAll')}
-            </button>
-            <button type="button" className={styles.button} onClick={onCollapseAll}>
-              {t('action.collapseAll')}
-            </button>
-          </>
-        )}
-        {canManage && (
-          <PermissionsPopup pageId={pageId}>
-            <button type="button" className={styles.shareButton}>
-              <Icon fitted name="user plus" />
-              {t('action.share')}
-            </button>
-          </PermissionsPopup>
-        )}
-        {canOpenActions && (
-          <ActionsPopup pageId={pageId} onChildCreate={noop}>
-            <button type="button" aria-label={t('action.more')} className={styles.moreButton}>
-              <Icon fitted name="ellipsis horizontal" />
-            </button>
-          </ActionsPopup>
-        )}
-      </div>
+      <AppTopBar
+        breadcrumb={breadcrumb}
+        drawer={drawer}
+        saveState={saveState}
+        saveStateTestId="page-save-state"
+        presenceRef={presenceRef}
+        actions={
+          cutsTotal > 0 ? (
+            <>
+              <AppTopBar.Button onClick={onExpandAll}>{t('action.expandAll')}</AppTopBar.Button>
+              <AppTopBar.Button onClick={onCollapseAll}>{t('action.collapseAll')}</AppTopBar.Button>
+            </>
+          ) : null
+        }
+        share={share}
+        more={more}
+      />
     );
   },
 );

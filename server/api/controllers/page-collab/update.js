@@ -106,7 +106,7 @@ module.exports = {
 
     await pageCollab
       .update({
-        pageId: inputs.id,
+        id: inputs.id,
         req: this.req,
         update: inputs.update,
       })

@@ -73,6 +73,16 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   const isFetching = !!page && !!page.isFetching;
   const isPersisted = !!page && page.isPersisted;
 
+  // A refetch (after a reconnect) must not unmount the editor: its session may hold changes the
+  // server does not have yet. The loader is only for the first load of the page.
+  const loadedPageIdRef = useRef(null);
+
+  if (isPersisted && !isFetching) {
+    loadedPageIdRef.current = id;
+  }
+
+  const isLoading = !isPersisted || (isFetching && loadedPageIdRef.current !== id);
+
   const handleNameUpdate = useCallback(
     (name) => {
       dispatch(
@@ -109,7 +119,7 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     return null;
   }
 
-  if (isFetching || !isPersisted) {
+  if (isLoading) {
     return (
       <div className={styles.loaderWrapper}>
         <Loader active inverted size="large" />

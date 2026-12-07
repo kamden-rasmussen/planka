@@ -77,6 +77,12 @@ const Session = React.forwardRef(
     onCutsChangeRef.current = onCutsChange;
 
     const isEditableRef = useRef(false);
+    const providerRef = useRef(null);
+
+    // Final snapshot prepared when the snapshot effect is cleaned up, sent once the provider has
+    // had all updates acknowledged (a snapshot of unsent changes would make `content` differ from
+    // the document of the server)
+    const finalSnapshotRef = useRef(null);
 
     const { doc, fragment, awareness } = useMemo(() => {
       const nextDoc = new Y.Doc();
@@ -171,6 +177,25 @@ const Session = React.forwardRef(
       let hasChanges = false;
       let timeout = null;
 
+      const buildSnapshot = () => {
+        const markdown = editor.getValue().trim() || null;
+        const docSnapshot = encodeSnapshot(doc);
+
+        if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
+          return null;
+        }
+
+        if (markdown === (contentRef.current || null)) {
+          return null;
+        }
+
+        return {
+          content: markdown,
+          fromCollab: true,
+          docSnapshot,
+        };
+      };
+
       const sendSnapshot = () => {
         timeout = null;
 
@@ -178,26 +203,21 @@ const Session = React.forwardRef(
           return;
         }
 
+        const provider = providerRef.current;
+
+        if (!provider || !provider.isSettled()) {
+          // The server does not have all changes yet: try again later
+          timeout = setTimeout(sendSnapshot, SNAPSHOT_DELAY);
+          return;
+        }
+
         hasChanges = false;
 
-        const markdown = editor.getValue().trim() || null;
-        const docSnapshot = encodeSnapshot(doc);
+        const snapshot = buildSnapshot();
 
-        if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
-          return;
+        if (snapshot) {
+          dispatch(entryActions.updatePage(pageId, snapshot));
         }
-
-        if (markdown === (contentRef.current || null)) {
-          return;
-        }
-
-        dispatch(
-          entryActions.updatePage(pageId, {
-            content: markdown,
-            fromCollab: true,
-            docSnapshot,
-          }),
-        );
       };
 
       const scheduleSnapshot = () => {
@@ -236,7 +256,8 @@ const Session = React.forwardRef(
         doc.off('pageSynced', handleSynced);
 
         clearTimeout(timeout);
-        sendSnapshot();
+
+        finalSnapshotRef.current = hasChanges && isReady ? buildSnapshot() : null;
       };
     }, [pageId, canWrite, doc, editor, dispatch]);
 
@@ -263,7 +284,7 @@ const Session = React.forwardRef(
         onSynced: ({ needsInit }) => {
           const view = getView();
 
-          if (needsInit) {
+          if (needsInit && fragment.length === 0) {
             // First writer on a page without a document: build it from the markdown content
             editor.replace(contentRef.current || '');
             doc.emit('pageInit', []);
@@ -290,10 +311,20 @@ const Session = React.forwardRef(
         onReset,
       });
 
+      providerRef.current = provider;
       provider.start();
 
       return () => {
-        provider.destroy();
+        const finalSnapshot = finalSnapshotRef.current;
+        finalSnapshotRef.current = null;
+
+        providerRef.current = null;
+
+        provider.destroy().then((isAcknowledged) => {
+          if (isAcknowledged && finalSnapshot) {
+            dispatch(entryActions.updatePage(pageId, finalSnapshot));
+          }
+        });
       };
     }, [
       pageId,
@@ -304,6 +335,7 @@ const Session = React.forwardRef(
       editor,
       store,
       getView,
+      dispatch,
       onReset,
       onWriteDenied,
     ]);

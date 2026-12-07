@@ -7,7 +7,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 
-import { getProjectColor, getProjectInitial } from '../../../utils/sheets-home';
+import { getProjectColor, getProjectInitial } from '../../../utils/pages-home';
 import BoardCard from './BoardCard';
 
 import styles from './ProjectGroup.module.scss';

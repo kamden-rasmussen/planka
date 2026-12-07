@@ -75,7 +75,12 @@ export const parseCsv = (text) => parseDelimited(text, ',');
 export const parseTsv = (text) => parseDelimited(text, '\t');
 
 const quote = (value, delimiter) => {
-  if (value.includes('"') || value.includes('\n') || value.includes('\r') || value.includes(delimiter)) {
+  if (
+    value.includes('"') ||
+    value.includes('\n') ||
+    value.includes('\r') ||
+    value.includes(delimiter)
+  ) {
     return `"${value.replace(/"/g, '""')}"`;
   }
 
@@ -83,7 +88,9 @@ const quote = (value, delimiter) => {
 };
 
 export const buildDelimited = (table, delimiter = ',') =>
-  table.map((row) => row.map((value) => quote(String(value), delimiter)).join(delimiter)).join('\n');
+  table
+    .map((row) => row.map((value) => quote(String(value), delimiter)).join(delimiter))
+    .join('\n');
 
 export const buildCsv = (table) => `${buildDelimited(table, ',')}\n`;
 

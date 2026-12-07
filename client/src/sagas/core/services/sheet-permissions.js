@@ -51,7 +51,9 @@ export function* updateSheetPermission(id, data) {
   const prevSheetPermission = yield select(selectors.selectSheetPermissionById, id);
   const nextData = normalizeGrantRights(data);
 
-  const prevData = prevSheetPermission ? pick(prevSheetPermission, Object.keys(nextData)) : undefined;
+  const prevData = prevSheetPermission
+    ? pick(prevSheetPermission, Object.keys(nextData))
+    : undefined;
 
   yield put(actions.updateSheetPermission(id, nextData));
 

@@ -416,7 +416,8 @@ export const addColumn = (doc, index, column = {}) => {
 
   transact(doc, () => {
     const columns = doc.getArray('columns');
-    const at = index === undefined || index === null ? columns.length : Math.min(index, columns.length);
+    const at =
+      index === undefined || index === null ? columns.length : Math.min(index, columns.length);
 
     doc.getMap('columnDefs').set(
       id,
@@ -629,12 +630,7 @@ export const pasteRange = (doc, rowIds, columnIds, startRow, startColumn, table,
 /* A per-user undo manager: tracks only the changes made by this client */
 export const createUndoManager = (doc) =>
   new Y.UndoManager(
-    [
-      doc.getArray('columns'),
-      doc.getMap('columnDefs'),
-      doc.getArray('rows'),
-      doc.getMap('cells'),
-    ],
+    [doc.getArray('columns'), doc.getMap('columnDefs'), doc.getArray('rows'), doc.getMap('cells')],
     {
       trackedOrigins: new Set([LOCAL_ORIGIN]),
       captureTimeout: 400,
@@ -695,8 +691,7 @@ export const rowMatchesFilter = (row, column, filter, ctx = {}) => {
       }
 
       return (
-        displayValue(column, value, ctx).toLowerCase() ===
-        String(filter.value || '').toLowerCase()
+        displayValue(column, value, ctx).toLowerCase() === String(filter.value || '').toLowerCase()
       );
     }
     case 'gt':
@@ -707,7 +702,9 @@ export const rowMatchesFilter = (row, column, filter, ctx = {}) => {
         return false;
       }
 
-      return filter.op === 'gt' ? compareValues(column, value, target, ctx) > 0 : compareValues(column, value, target, ctx) < 0;
+      return filter.op === 'gt'
+        ? compareValues(column, value, target, ctx) > 0
+        : compareValues(column, value, target, ctx) < 0;
     }
     default:
       return true;

@@ -14,7 +14,6 @@ export default function* sheetsWatchers() {
     takeEvery(EntryActionTypes.SHEET_CREATE, ({ payload: { projectId, data } }) =>
       services.createSheet(projectId, data),
     ),
-    ),
     takeEvery(EntryActionTypes.SHEET_CREATE_HANDLE, ({ payload: { sheet } }) =>
       services.handleSheetCreate(sheet),
     ),
@@ -23,7 +22,6 @@ export default function* sheetsWatchers() {
     ),
     takeEvery(EntryActionTypes.SHEET_UPDATE_HANDLE, ({ payload: { sheet } }) =>
       services.handleSheetUpdate(sheet),
-    ),
     ),
     takeEvery(EntryActionTypes.SHEET_DUPLICATE, ({ payload: { id, data } }) =>
       services.duplicateSheet(id, data),

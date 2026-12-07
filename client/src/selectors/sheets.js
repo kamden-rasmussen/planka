@@ -67,6 +67,22 @@ const canUserCreateSheet = (userModel, projectModel) => {
   return projectModel.hasMembershipWithUserIdInAnyBoard(userModel.id);
 };
 
+export const selectCanCurrentUserCreateSheet = createSelector(
+  orm,
+  (_, projectId) => projectId,
+  (state) => selectCurrentUserId(state),
+  ({ User, Project }, projectId, currentUserId) => {
+    const userModel = User.withId(currentUserId);
+    const projectModel = Project.withId(projectId);
+
+    if (!userModel || !projectModel) {
+      return false;
+    }
+
+    return canUserCreateSheet(userModel, projectModel);
+  },
+);
+
 export const selectSheetsHomeGroupsForCurrentUser = createSelector(
   orm,
   (state) => selectCurrentUserId(state),
@@ -267,16 +283,14 @@ export const selectNextSheetPosition = createSelector(
 );
 
 // Users that can be picked in a person cell: known users (store) as [{ id, name }]
-export const selectKnownUsersForSheets = createSelector(
-  orm,
-  ({ User }) =>
-    User.all()
-      .toRefArray()
-      .map((user) => ({
-        id: user.id,
-        name: user.name || user.username || user.email || user.id,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+export const selectKnownUsersForSheets = createSelector(orm, ({ User }) =>
+  User.all()
+    .toRefArray()
+    .map((user) => ({
+      id: user.id,
+      name: user.name || user.username || user.email || user.id,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
 );
 
 export default {
@@ -286,6 +300,7 @@ export default {
   selectSheetById,
   selectCurrentSheet,
   selectSheetsHomeGroupsForCurrentUser,
+  selectCanCurrentUserCreateSheet,
   makeSelectCurrentUserPermissionsForSheet,
   selectCurrentUserPermissionsForSheet,
   makeSelectIsCurrentUserManagerForSheet,

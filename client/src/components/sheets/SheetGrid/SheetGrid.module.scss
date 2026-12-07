@@ -1,0 +1,597 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../../pages/theme' as *;
+
+$row-height: 40px;
+$row-height-touch: 44px;
+
+:global(#app) {
+  .wrapper {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+  }
+
+  .loaderWrapper {
+    flex: 1 1 auto;
+    min-height: 200px;
+    position: relative;
+  }
+
+  .tools {
+    flex: 0 0 auto;
+    padding: 0 20px 12px;
+  }
+
+  .toolsRow {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  .search {
+    align-items: center;
+    border: 1px solid var(--pg-border);
+    border-radius: 8px;
+    color: var(--pg-faint);
+    display: flex;
+    font-size: 13px;
+    gap: 8px;
+    height: 36px;
+    padding: 0 10px;
+    width: 220px;
+  }
+
+  .searchInput {
+    background: transparent;
+    border: 0;
+    color: var(--pg-text);
+    font: inherit;
+    outline: 0;
+    width: 100%;
+  }
+
+  .toolInput,
+  .toolButton {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 8px;
+    color: var(--pg-text);
+    font-family: inherit;
+    font-size: 13px;
+    height: 36px;
+    padding: 0 12px;
+
+    &:disabled {
+      color: var(--pg-faint);
+      cursor: default;
+    }
+
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+  }
+
+  .toolButton:not(:disabled):hover {
+    background: var(--pg-hover);
+  }
+
+  .filters {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .filterRow {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .scroller {
+    border: 1px solid var(--pg-border);
+    border-radius: 10px;
+    flex: 1 1 auto;
+    margin: 0 20px 24px;
+    min-height: 160px;
+    outline: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--pg-accent-soft);
+    }
+  }
+
+  .grid {
+    display: grid;
+    font-size: 14px;
+    min-width: min-content;
+  }
+
+  .contents {
+    display: contents;
+  }
+
+  .headerCell {
+    align-items: center;
+    background: var(--pg-sidebar);
+    border-bottom: 1px solid var(--pg-border);
+    border-left: 1px solid var(--pg-border);
+    color: var(--pg-muted);
+    display: flex;
+    font-size: 13px;
+    font-weight: 500;
+    height: 38px;
+    min-width: 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    @media (pointer: coarse) {
+      height: $row-height-touch;
+    }
+  }
+
+  .corner {
+    border-left: 0;
+    left: 0;
+    z-index: 4;
+  }
+
+  .frozen {
+    left: 48px;
+    position: sticky;
+    z-index: 1;
+
+    &.headerCell {
+      z-index: 3;
+    }
+  }
+
+  .headerButton {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    flex: 1 1 auto;
+    font: inherit;
+    gap: 6px;
+    height: 100%;
+    min-width: 0;
+    padding: 0 10px;
+    text-align: left;
+
+    &:hover {
+      background: var(--pg-hover);
+    }
+  }
+
+  .headerName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .typeIcon {
+    color: var(--pg-faint);
+    font-size: 11px;
+    text-align: center;
+    width: 16px;
+  }
+
+  .resizeHandle {
+    bottom: 0;
+    cursor: col-resize;
+    position: absolute;
+    right: 0;
+    top: 0;
+    touch-action: none;
+    width: 10px;
+
+    &:hover {
+      background: var(--pg-accent-soft);
+    }
+  }
+
+  .addButton {
+    background: transparent;
+    border: 0;
+    color: var(--pg-faint);
+    cursor: pointer;
+    font-size: 18px;
+    height: 100%;
+    width: 100%;
+
+    &:hover:not(:disabled) {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .rowHeader {
+    background: var(--pg-sidebar);
+    border-bottom: 1px solid var(--pg-border);
+    height: $row-height;
+    left: 0;
+    position: sticky;
+    z-index: 1;
+
+    @media (pointer: coarse) {
+      height: $row-height-touch;
+    }
+  }
+
+  .rowButton {
+    background: transparent;
+    border: 0;
+    color: var(--pg-faint);
+    cursor: pointer;
+    font-size: 12px;
+    height: 100%;
+    width: 100%;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .cell {
+    align-items: center;
+    background: var(--pg-bg);
+    border-bottom: 1px solid var(--pg-border);
+    border-left: 1px solid var(--pg-border);
+    box-sizing: border-box;
+    color: var(--pg-text);
+    cursor: cell;
+    display: flex;
+    height: $row-height;
+    min-width: 0;
+    padding: 0 10px;
+    position: relative;
+
+    &.frozen {
+      background: var(--pg-bg);
+      left: 48px;
+      position: sticky;
+      z-index: 1;
+    }
+
+    @media (pointer: coarse) {
+      height: $row-height-touch;
+    }
+  }
+
+  .cellFiller {
+    border-bottom: 1px solid var(--pg-border);
+    border-left: 1px solid var(--pg-border);
+  }
+
+  .cellActive {
+    box-shadow: inset 0 0 0 2px var(--pg-accent);
+    z-index: 1;
+  }
+
+  .cellRemote {
+    box-shadow: inset 0 0 0 2px var(--remote-color, var(--pg-accent));
+    z-index: 1;
+  }
+
+  .remoteLabel {
+    background: var(--remote-color, var(--pg-accent));
+    border-radius: 4px 4px 0 0;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 1px 6px;
+    pointer-events: none;
+    position: absolute;
+    right: -1px;
+    text-overflow: ellipsis;
+    top: -18px;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  .text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+  }
+
+  .pill {
+    border-radius: 999px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    overflow: hidden;
+    padding: 2px 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .person {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .personAvatar {
+    background: var(--pg-accent);
+    border-radius: 50%;
+    color: #fff;
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 600;
+    height: 20px;
+    line-height: 20px;
+    text-align: center;
+    width: 20px;
+  }
+
+  .checkbox {
+    cursor: pointer;
+    height: 18px;
+    margin: 0 auto;
+    width: 18px;
+  }
+
+  .editorInput {
+    background: var(--pg-popover);
+    border: 0;
+    color: var(--pg-text);
+    font: inherit;
+    height: 100%;
+    inset: 0;
+    outline: 2px solid var(--pg-accent);
+    padding: 0 10px;
+    position: absolute;
+    width: 100%;
+    z-index: 6;
+  }
+
+  .popover {
+    inset: 0;
+    position: absolute;
+    z-index: 6;
+  }
+
+  .popoverList {
+    background: var(--pg-popover);
+    border: 1px solid var(--pg-border);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px var(--pg-shadow);
+    display: flex;
+    flex-direction: column;
+    left: 0;
+    max-height: 260px;
+    min-width: 200px;
+    overflow: auto;
+    position: absolute;
+    top: 100%;
+  }
+
+  .popoverItem {
+    background: transparent;
+    border: 0;
+    color: var(--pg-text);
+    cursor: pointer;
+    font: inherit;
+    min-height: 36px;
+    padding: 0 12px;
+    text-align: left;
+
+    &:hover,
+    &[aria-selected='true'] {
+      background: var(--pg-hover);
+    }
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+
+  .newRow {
+    background: var(--pg-bg);
+    border: 0;
+    border-top: 1px solid var(--pg-border);
+    color: var(--pg-faint);
+    cursor: pointer;
+    font: inherit;
+    height: $row-height;
+    left: 0;
+    padding: 0 14px;
+    position: sticky;
+    text-align: left;
+    width: 100%;
+
+    &:hover:not(:disabled) {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    @media (pointer: coarse) {
+      height: $row-height-touch;
+    }
+  }
+
+  .dropBeforeX {
+    box-shadow: inset 3px 0 0 var(--pg-accent);
+  }
+
+  .dropAfterX {
+    box-shadow: inset -3px 0 0 var(--pg-accent);
+  }
+
+  .dropBeforeY {
+    box-shadow: inset 0 3px 0 var(--pg-accent);
+  }
+
+  .dropAfterY {
+    box-shadow: inset 0 -3px 0 var(--pg-accent);
+  }
+
+  .columnMenu {
+    background: var(--pg-popover);
+    border: 1px solid var(--pg-border);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px var(--pg-shadow);
+    color: var(--pg-text);
+    display: flex;
+    flex-direction: column;
+    font-family: $pages-font;
+    font-size: 14px;
+    gap: 10px;
+    max-height: calc(100vh - 80px);
+    overflow: auto;
+    padding: 12px;
+    position: fixed;
+    z-index: $z-menu;
+  }
+
+  .rowMenu {
+    gap: 2px;
+    min-width: 180px;
+    padding: 6px;
+  }
+
+  .menuLabel {
+    color: var(--pg-muted);
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .menuInput {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 6px;
+    color: var(--pg-text);
+    font: inherit;
+    height: 36px;
+    min-width: 0;
+    padding: 0 8px;
+    width: 100%;
+
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+  }
+
+  .optionsEditor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .optionRow {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+  }
+
+  .colorSwatch {
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    flex: 0 0 auto;
+    height: 22px;
+    width: 22px;
+  }
+
+  .menuIconButton {
+    background: transparent;
+    border: 0;
+    color: var(--pg-muted);
+    cursor: pointer;
+    font-size: 18px;
+    height: 36px;
+    width: 36px;
+  }
+
+  .menuActions {
+    border-top: 1px solid var(--pg-border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 8px;
+  }
+
+  .menuButton,
+  .menuDanger {
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--pg-text);
+    cursor: pointer;
+    font: inherit;
+    min-height: 36px;
+    padding: 0 8px;
+    text-align: left;
+
+    &:hover {
+      background: var(--pg-hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--pg-accent-soft);
+      color: var(--pg-accent);
+    }
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+
+  .menuDanger {
+    color: #d1242f;
+  }
+
+  .presence {
+    display: flex;
+  }
+
+  .presenceUser {
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--pg-chrome);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    height: 28px;
+    line-height: 28px;
+    margin-left: -6px;
+    text-align: center;
+    width: 28px;
+
+    &:first-child {
+      margin-left: 0;
+    }
+  }
+}

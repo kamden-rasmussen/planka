@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal } from 'semantic-ui-react';
 
 import entryActions from '../../../entry-actions';
+import { parseCsv, tableToSnapshot } from '../../../utils/sheet-csv';
 
 import styles from './NewSheetModal.module.scss';
 
@@ -30,6 +31,9 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
   const [projectId, setProjectId] = useState(defaultProjectId || (projects[0] && projects[0].id));
   const [boardId, setBoardId] = useState('');
   const [templateId, setTemplateId] = useState(BLANK);
+  const [includeRows, setIncludeRows] = useState(true);
+  const [csv, setCsv] = useState(null);
+  const [csvName, setCsvName] = useState('');
 
   const project = useMemo(
     () => projects.find((projectItem) => projectItem.id === projectId),
@@ -63,16 +67,44 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
 
       if (templateId !== BLANK) {
         data.templateSheetId = templateId;
+        data.includeRows = includeRows;
+      } else if (csv) {
+        data.csv = csv;
       }
 
       dispatch(entryActions.createSheet(projectId, data));
       onClose();
     },
-    [name, boardId, templateId, projectId, onClose, dispatch],
+    [name, boardId, templateId, includeRows, csv, projectId, onClose, dispatch],
   );
 
   useEffect(() => {
     titleRef.current.focus();
+  }, []);
+
+  const handleCsvChange = useCallback((event) => {
+    const [file] = event.target.files;
+
+    if (!file) {
+      setCsv(null);
+      setCsvName('');
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const table = parseCsv(String(reader.result));
+
+      // Validate that it makes a sheet; the client builds the initial document from it
+      if (table.length > 0 && tableToSnapshot(table).columns.length > 0) {
+        setCsv(table);
+        setCsvName(file.name);
+        setName((prevName) => prevName || file.name.replace(/\.[^.]+$/, ''));
+      }
+    };
+
+    reader.readAsText(file);
   }, []);
 
   const templates = project ? project.templates : [];
@@ -163,6 +195,29 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
             ))}
           </div>
         </fieldset>
+        {templateId === BLANK ? (
+          <label htmlFor="new-sheet-csv" className={styles.label}>
+            {t('common.importCsv')}
+            <input
+              id="new-sheet-csv"
+              type="file"
+              accept=".csv,text/csv"
+              className={styles.input}
+              onChange={handleCsvChange}
+            />
+            {csvName && <span className={styles.templateBoard}>{csvName}</span>}
+          </label>
+        ) : (
+          <label htmlFor="new-sheet-rows" className={styles.templateName}>
+            <input
+              id="new-sheet-rows"
+              type="checkbox"
+              checked={includeRows}
+              onChange={(event) => setIncludeRows(event.target.checked)}
+            />{' '}
+            {t('common.includeRows')}
+          </label>
+        )}
         <p className={styles.note}>{t('common.youWillOwnThisSheet')}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.cancelButton} onClick={onClose}>

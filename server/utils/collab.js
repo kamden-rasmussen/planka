@@ -664,6 +664,69 @@ const isSnapshotCurrent = async (type, id, base64Snapshot) => {
   }
 };
 
+const mutationLocks = new Map(); // key -> Promise, serializes the server-side mutations of a doc
+
+// Applies a server-side change (the REST API) to an object's document, atomically and in order.
+// `fn(scratchDoc)` works on a copy of the document and may throw: nothing is applied then. Its
+// changes are applied to the live document (loaded if no one has it open), relayed to the sockets
+// of the room as a normal document update and persisted. `read(doc)` (optional) is called with
+// the resulting live document. Resolves to `{ result, read }`. A document that was loaded only for
+// the change is saved and freed.
+const mutate = (type, id, fn, read) => {
+  const key = getKey(type, id);
+
+  const run = async () => {
+    const room = await getRoom(type, id);
+
+    try {
+      const scratch = new Y.Doc({ gc: false });
+      Y.applyUpdate(scratch, Y.encodeStateAsUpdate(room.doc));
+
+      const stateVector = Y.encodeStateVector(room.doc);
+      const result = await fn(scratch);
+      const changes = Y.encodeStateAsUpdate(scratch, stateVector);
+
+      scratch.destroy();
+
+      Y.applyUpdate(room.doc, changes, 'api');
+      room.initSocketId = null;
+
+      sails.sockets.broadcast(
+        getRoomName(type, id),
+        getConfig(type).events.UPDATE,
+        getPayload(type, id, encode(changes)),
+      );
+
+      scheduleSave(room);
+
+      return { result, read: read ? read(room.doc) : undefined };
+    } finally {
+      if (room.members.size === 0 && !room.isClosed) {
+        await flush(room);
+
+        if (room.members.size === 0) {
+          closeRoom(room);
+        }
+      }
+    }
+  };
+
+  const previous = mutationLocks.get(key) || Promise.resolve();
+  const promise = previous.catch(() => null).then(run);
+
+  mutationLocks.set(key, promise);
+
+  const cleanup = () => {
+    if (mutationLocks.get(key) === promise) {
+      mutationLocks.delete(key);
+    }
+  };
+
+  promise.then(cleanup, cleanup);
+
+  return promise;
+};
+
 const flushAll = () => Promise.all([...rooms.values()].map((room) => flush(room)));
 
 // The module API bound to one type, with plain `id` arguments
@@ -681,6 +744,7 @@ const forType = (type) => ({
   isSnapshotCurrent: (id, base64Snapshot) => isSnapshotCurrent(type, id, base64Snapshot),
   copyState: (fromId, toId) => copyState(type, fromId, toId),
   getRoom: (id) => rooms.get(getKey(type, id)),
+  mutate: (id, fn, read) => mutate(type, id, fn, read),
 });
 
 module.exports = {
@@ -697,6 +761,7 @@ module.exports = {
   getState,
   isSnapshotCurrent,
   copyState,
+  mutate,
   flushAll,
   // for tests
   getRoom: (type, id) => rooms.get(getKey(type, id)),

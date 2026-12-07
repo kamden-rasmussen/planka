@@ -58,8 +58,11 @@
 module.exports = function unprocessableEntity(message) {
   const { res } = this;
 
+  // An object carries extra fields next to the message (e.g. `index` of an invalid operation)
+  const extra = message && typeof message === 'object' ? message : { message };
+
   return res.status(422).json({
     code: 'E_UNPROCESSABLE_ENTITY',
-    message,
+    ...extra,
   });
 };

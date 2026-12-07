@@ -227,6 +227,53 @@ const buildState = (data, { includeRows = true } = {}) => {
   return Y.encodeStateAsUpdate(doc);
 };
 
+const DEFAULT_COLUMN_WIDTH = 160;
+const MIN_COLUMN_WIDTH = 60;
+const MAX_COLUMN_WIDTH = 800;
+
+const isEmptyValue = (value) => value === null || value === undefined || value === '';
+
+// The snapshot `{ columns, rows }` of a Yjs document (same as the client's `docToSnapshot`)
+const docToSnapshot = (doc) => {
+  const columnIds = doc.getArray('columns').toArray();
+  const columnDefs = doc.getMap('columnDefs');
+  const cells = doc.getMap('cells');
+
+  return {
+    columns: columnIds.map((id) => {
+      const def = columnDefs.get(id);
+      const get = (key) => (def && typeof def.get === 'function' ? def.get(key) : undefined);
+
+      return {
+        id,
+        name: get('name') || '',
+        type: COLUMN_TYPES.includes(get('type')) ? get('type') : 'text',
+        width: Number.isFinite(get('width')) ? get('width') : DEFAULT_COLUMN_WIDTH,
+        options: Array.isArray(get('options')) ? get('options') : [],
+      };
+    }),
+    rows: doc
+      .getArray('rows')
+      .toArray()
+      .map((id) => {
+        const rowCells = cells.get(id);
+        const result = {};
+
+        if (rowCells && typeof rowCells.get === 'function') {
+          columnIds.forEach((columnId) => {
+            const value = rowCells.get(columnId);
+
+            if (!isEmptyValue(value)) {
+              result[columnId] = value;
+            }
+          });
+        }
+
+        return { id, cells: result };
+      }),
+  };
+};
+
 // Whether an encoded Yjs document has any column or row (an empty document has neither)
 const hasStateContent = (state) => {
   const doc = new Y.Doc({ gc: false });
@@ -295,6 +342,12 @@ module.exports = {
   ColumnTypes,
   isValidValue,
   validateSnapshot,
+  DEFAULT_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  MAX_COLUMN_WIDTH,
+  MAX_COLUMNS,
+  MAX_ROWS,
+  docToSnapshot,
   buildState,
   hasStateContent,
   withoutRows,

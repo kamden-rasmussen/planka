@@ -194,6 +194,8 @@ module.exports.routes = {
   'POST /api/sheets/:id/duplicate': 'sheets/duplicate',
   'GET /api/sheets/:id/shareable-users': 'sheets/shareable-users',
   'GET /api/sheets/:id/export.csv': 'sheets/export-csv',
+  'POST /api/sheets/:id/operations': 'sheets/apply-operations',
+  'GET /api/sheets/:id/rows': 'sheets/rows',
 
   'POST /api/sheets/:id/collab/join': 'sheet-collab/join',
   'POST /api/sheets/:id/collab/update': 'sheet-collab/update',

@@ -59,7 +59,10 @@ const api = async (method, path, token, body) => {
 };
 
 const login = async (username, password) => {
-  let response = await api('POST', '/access-tokens', null, { emailOrUsername: username, password });
+  let response = await api('POST', '/access-tokens', null, {
+    emailOrUsername: username,
+    password,
+  });
 
   if (response.status === 403 && response.body.step === 'accept-terms') {
     const terms = await api('GET', '/terms');
@@ -122,8 +125,54 @@ const browser = await chromium.launch({
 
 const contexts = [];
 
+// LATENCY="150-400": every frame the browsers send over a WebSocket is delayed by a random time in
+// that range (in order), to simulate a real network
+const [latencyMin, latencyMax] = (process.env.LATENCY || '').split('-').map(Number);
+// COLLAB_EXTRA_DELAY (ms): additionally delays the collab requests (join, update, leave), to
+// widen the window between the page refetch and the collab rejoin after a reconnect
+const collabExtraDelay = Number(process.env.COLLAB_EXTRA_DELAY || 0);
+const latencyScript =
+  latencyMax > 0
+    ? `(() => {
+  const min = ${latencyMin};
+  const max = ${latencyMax};
+  const extra = ${collabExtraDelay};
+  const nativeSend = WebSocket.prototype.send;
+  let last = 0;
+  WebSocket.prototype.send = function send(data) {
+    const isCollab = typeof data === 'string' && data.includes('/collab/');
+    const at = Math.max(
+      last,
+      Date.now() + min + Math.random() * (max - min) + (isCollab ? extra : 0),
+    );
+    last = at;
+    setTimeout(() => {
+      try { nativeSend.call(this, data); } catch (e) { /* closed */ }
+    }, Math.max(0, at - Date.now()));
+  };
+  // Incoming frames are delayed too (in order)
+  const desc = Object.getOwnPropertyDescriptor(WebSocket.prototype, 'onmessage');
+  let lastIn = 0;
+  Object.defineProperty(WebSocket.prototype, 'onmessage', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(handler) {
+      desc.set.call(this, handler && ((event) => {
+        const at = Math.max(lastIn, Date.now() + min + Math.random() * (max - min));
+        lastIn = at;
+        setTimeout(() => handler.call(this, event), Math.max(0, at - Date.now()));
+      }));
+    },
+  });
+})();`
+    : null;
+
+let admin;
+let projectId;
+const userIds = [];
+
 try {
-  const admin = await login(ADMIN_USERNAME, ADMIN_PASSWORD);
+  admin = await login(ADMIN_USERNAME, ADMIN_PASSWORD);
   const suffix = Date.now().toString(36);
 
   const users = {};
@@ -140,6 +189,8 @@ try {
 
     assert.equal(response.status, 200, JSON.stringify(response.body));
 
+    userIds.push(response.body.item.id);
+
     users[name] = {
       id: response.body.item.id,
       token: await login(username, 'collab-pass-123'),
@@ -151,6 +202,7 @@ try {
     name: `Offline ${suffix}`,
   });
   assert.equal(projectResponse.status, 200, JSON.stringify(projectResponse.body));
+  projectId = projectResponse.body.item.id;
 
   const pageResponse = await api('POST', `/projects/${projectResponse.body.item.id}/pages`, admin, {
     position: 65536,
@@ -175,6 +227,23 @@ try {
   const open = async (name) => {
     const context = await browser.newContext();
     contexts.push(context);
+
+    if (latencyScript) {
+      await context.addInitScript(latencyScript);
+    }
+
+    // Remember the sockets: going offline must also drop them, like a real network loss does (the
+    // browser keeps already open WebSockets alive for a while)
+    await context.addInitScript(`(() => {
+  const Native = WebSocket;
+  window.openSockets = [];
+  window.WebSocket = class extends Native {
+    constructor(...args) {
+      super(...args);
+      window.openSockets.push(this);
+    }
+  };
+})();`);
 
     const { host } = new URL(APP_URL);
     await context.addCookies(
@@ -214,6 +283,11 @@ try {
     const aliceText = ` online-alice-${round}`;
 
     await bob.context.setOffline(true);
+    await bob.page.evaluate(() => {
+      window.openSockets.forEach((socket) => {
+        if (socket.url.includes('/socket.io') || socket.url.includes('/engine.io')) socket.close();
+      });
+    });
     await sleep(500);
     await caretAtEndOf(bob.page, 'item one');
     await bob.page.keyboard.type(bobText);
@@ -251,6 +325,15 @@ try {
   console.error('[e2e] FAILED', error);
   process.exitCode = 1;
 } finally {
+  // Remove what this run created
+  if (admin) {
+    if (projectId) {
+      await api('DELETE', `/projects/${projectId}`, admin).catch(() => {});
+    }
+
+    await Promise.all(userIds.map((id) => api('DELETE', `/users/${id}`, admin).catch(() => {})));
+  }
+
   await Promise.all(contexts.map((context) => context.close()));
   await browser.close();
 }

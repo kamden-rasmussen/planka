@@ -42,6 +42,15 @@ const ErrorCodes = {
   TIMEOUT: 'E_TIMEOUT',
 };
 
+// What a closed provider may have failed to send (its whole document), by page: the next provider
+// of the page starts from it, so that an edit is never lost with a remounted editor. The join
+// pushes whatever of it the server misses.
+const unsentStates = new Map();
+
+// Providers being closed (their updates in flight, then leave), by page: the next provider of the
+// page waits for it, or its join could be undone by the leave of the previous one
+const closings = new Map();
+
 const encode = (bytes) => {
   let binary = '';
 
@@ -75,6 +84,12 @@ export default class PageCollabProvider {
     this.isDestroyed = false;
     this.canWrite = false;
     this.pendingUpdates = [];
+    this.inflightUpdates = new Set();
+    // The server may miss local changes: a request failed or the connection was lost
+    this.isDirty = false;
+    // The document was replaced or is gone: what was not sent is obsolete
+    this.isDiscarded = false;
+    this.isReady = false;
     this.batchTimeout = null;
     this.joinPromise = null;
     this.joinId = 0;
@@ -105,19 +120,52 @@ export default class PageCollabProvider {
     socket.on('disconnect', this.handleDisconnect);
     window.addEventListener('online', this.handleOnline);
 
-    return this.join();
+    return (closings.get(this.pageId) || Promise.resolve()).then(() => {
+      if (this.isDestroyed) {
+        return undefined;
+      }
+
+      const unsentState = unsentStates.get(this.pageId);
+      unsentStates.delete(this.pageId);
+
+      if (unsentState) {
+        Y.applyUpdate(this.doc, unsentState, this);
+      }
+
+      this.isReady = true;
+
+      return this.join();
+    });
   }
 
+  // True when the server has everything of the local document (nothing pending, in flight or lost)
+  isSettled() {
+    return (
+      this.isJoined &&
+      !this.isDirty &&
+      this.pendingUpdates.length === 0 &&
+      this.batchTimeout === null &&
+      this.inflightUpdates.size === 0
+    );
+  }
+
+  // Sends what is pending, waits for it to be acknowledged and only then leaves (a leave sent
+  // before would make the server refuse the updates). Resolves to true when the server has
+  // everything of the local document; otherwise the document is kept for the next provider.
   destroy() {
     if (this.isDestroyed) {
-      return;
+      return Promise.resolve(false);
     }
 
     this.isDestroyed = true;
 
-    this.flush();
+    const hadPending = this.pendingUpdates.length > 0 || this.batchTimeout !== null;
+
     clearTimeout(this.batchTimeout);
+    this.batchTimeout = null;
     clearTimeout(this.retryTimeout);
+
+    this.flush();
 
     this.doc.off('update', this.handleDocUpdate);
     this.awareness.off('update', this.handleAwarenessUpdate);
@@ -130,10 +178,43 @@ export default class PageCollabProvider {
     socket.off('disconnect', this.handleDisconnect);
     window.removeEventListener('online', this.handleOnline);
 
-    if (this.isJoined) {
-      this.isJoined = false;
-      this.request('leave').catch(() => {});
+    let unsentState = null;
+
+    if (
+      !this.isDiscarded &&
+      (hadPending || this.isDirty || !this.isJoined || this.inflightUpdates.size > 0)
+    ) {
+      unsentState = Y.encodeStateAsUpdate(this.doc);
+      unsentStates.set(this.pageId, unsentState);
     }
+
+    const closing = Promise.allSettled([...this.inflightUpdates])
+      .then(() => {
+        const isAcknowledged = this.isJoined && !this.isDirty && this.pendingUpdates.length === 0;
+
+        if (isAcknowledged && unsentState && unsentStates.get(this.pageId) === unsentState) {
+          unsentStates.delete(this.pageId);
+        }
+
+        if (this.isJoined) {
+          this.isJoined = false;
+
+          return this.request('leave')
+            .catch(() => {})
+            .then(() => isAcknowledged);
+        }
+
+        return isAcknowledged;
+      })
+      .finally(() => {
+        if (closings.get(this.pageId) === closing) {
+          closings.delete(this.pageId);
+        }
+      });
+
+    closings.set(this.pageId, closing);
+
+    return closing;
   }
 
   // Rejects with { code: E_TIMEOUT } when unanswered (a dead connection never answers)
@@ -186,7 +267,11 @@ export default class PageCollabProvider {
 
           if (!isEmptyUpdate(update)) {
             this.pendingUpdates.push(update);
+          } else {
+            this.isDirty = false;
           }
+        } else {
+          this.isDirty = false;
         }
 
         this.scheduleFlush();
@@ -203,6 +288,7 @@ export default class PageCollabProvider {
         }
 
         if (error && error.code === ErrorCodes.NOT_FOUND) {
+          this.isDiscarded = true;
           this.onReset(true); // no access any more, or the page is gone
         } else {
           this.scheduleRetry();
@@ -223,6 +309,10 @@ export default class PageCollabProvider {
   // meanwhile would only pile up in the socket's queue)
   rejoin() {
     if (this.isDestroyed) {
+      return;
+    }
+
+    if (!this.isReady) {
       return;
     }
 
@@ -272,24 +362,38 @@ export default class PageCollabProvider {
 
     const { joinId } = this;
 
-    this.request('update', {
+    const promise = this.request('update', {
       update: encode(update),
-    }).catch((error) => {
-      if (this.isDestroyed || joinId !== this.joinId) {
-        return; // a rejoin has been started since: it pushes what the server misses
-      }
+    })
+      .then(() => {
+        if (joinId === this.joinId && this.pendingUpdates.length === 0) {
+          this.isDirty = false;
+        }
+      })
+      .catch((error) => {
+        this.isDirty = true;
 
-      if (error && error.code === ErrorCodes.FORBIDDEN) {
-        this.canWrite = false;
-        this.onWriteDenied();
-      } else if (error && error.code === ErrorCodes.NOT_FOUND) {
-        this.onReset(true);
-      } else {
-        // Not joined any more (409), unanswered or failed: the update may be lost. Rejoining pushes
-        // everything the server misses.
-        this.rejoin();
-      }
-    });
+        if (this.isDestroyed || joinId !== this.joinId) {
+          return; // a rejoin has been started since: it pushes what the server misses
+        }
+
+        if (error && error.code === ErrorCodes.FORBIDDEN) {
+          this.canWrite = false;
+          this.onWriteDenied();
+        } else if (error && error.code === ErrorCodes.NOT_FOUND) {
+          this.isDiscarded = true;
+          this.onReset(true);
+        } else {
+          // Not joined any more (409), unanswered or failed: the update may be lost. Rejoining
+          // pushes everything the server misses.
+          this.rejoin();
+        }
+      })
+      .finally(() => {
+        this.inflightUpdates.delete(promise);
+      });
+
+    this.inflightUpdates.add(promise);
   }
 
   pushAwareness() {
@@ -329,6 +433,7 @@ export default class PageCollabProvider {
   handleRemoteReset({ pageId }) {
     if (pageId === this.pageId && !this.isDestroyed) {
       this.isJoined = false;
+      this.isDiscarded = true;
       this.onReset();
     }
   }
@@ -343,6 +448,7 @@ export default class PageCollabProvider {
 
     // Covered by the state vector exchange of the rejoin
     this.pendingUpdates = [];
+    this.isDirty = true;
 
     // Other users' presence is unknown until the rejoin
     const clientIds = [...this.awareness.getStates().keys()].filter(

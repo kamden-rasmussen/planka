@@ -21,7 +21,43 @@ module.exports = {
   async fn(inputs) {
     const { values } = inputs;
 
-    const config = await Config.qm.updateOneMain(values);
+    const prevConfig = await Config.qm.getOneMain();
+
+    const isBoardReadChanged =
+      !_.isUndefined(values.boardMembersCanReadPages) &&
+      !!values.boardMembersCanReadPages !== !!prevConfig.boardMembersCanReadPages;
+
+    let config;
+
+    if (isBoardReadChanged) {
+      // Toggling changes who can read the pages filed under boards: users who gain or lose access
+      // get `pageCreate` or `pageDelete` for them (per-user diffs of the projects with such pages)
+      const pages = await Page.qm.getAll();
+      const projectIds = _.uniq(pages.filter((page) => page.boardId).map((page) => page.projectId));
+
+      config = await sails.helpers.pages.trackBoardAccess.with({
+        projectIds,
+        force: true,
+        run: async () => {
+          const updatedConfig = await Config.qm.updateOneMain(values);
+
+          // Before the diffs, so that clients compute the permissions of the new pages right
+          const userIds = await sails.helpers.users.getAllActiveIds(Object.values(User.Roles));
+
+          userIds.forEach((userId) => {
+            sails.sockets.broadcast(`user:${userId}`, 'pagesSettingUpdate', {
+              item: {
+                boardMembersCanReadPages: !!updatedConfig.boardMembersCanReadPages,
+              },
+            });
+          });
+
+          return updatedConfig;
+        },
+      });
+    } else {
+      config = await Config.qm.updateOneMain(values);
+    }
 
     const configRelatedUserIds = await sails.helpers.users.getAllActiveIds(User.Roles.ADMIN);
 

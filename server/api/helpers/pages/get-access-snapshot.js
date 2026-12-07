@@ -15,6 +15,9 @@ module.exports = {
       type: 'string',
       required: true,
     },
+    boardMembersCanReadPages: {
+      type: 'ref',
+    },
   },
 
   async fn(inputs) {
@@ -29,13 +32,41 @@ module.exports = {
       sails.helpers.utils.mapRecords(projectManagers, 'userId'),
     );
 
+    // `boardMembersCanReadPages` may be overridden to compute a snapshot for the other value of the
+    // setting (see config update)
+    let isBoardReadEnabled = inputs.boardMembersCanReadPages;
+
+    if (_.isUndefined(isBoardReadEnabled)) {
+      const config = await Config.qm.getOneMain();
+      isBoardReadEnabled = !!(config && config.boardMembersCanReadPages);
+    }
+
+    let boardMemberUserIdsByBoardId = null;
+
+    if (isBoardReadEnabled) {
+      const boardIds = _.uniq(pages.map((page) => page.boardId).filter(Boolean));
+      const boardMemberships = await BoardMembership.qm.getByBoardIds(boardIds);
+
+      boardMemberUserIdsByBoardId = {};
+      boardMemberships.forEach((boardMembership) => {
+        (
+          boardMemberUserIdsByBoardId[boardMembership.boardId] ||
+          (boardMemberUserIdsByBoardId[boardMembership.boardId] = [])
+        ).push(boardMembership.userId);
+      });
+    }
+
     const pageById = _.keyBy(pages, 'id');
     const grantsByPageId = _.groupBy(grants, 'pageId');
 
     const readerUserIdsByPageId = {};
 
     pages.forEach((page) => {
-      const readerUserIds = getReaderUserIds(getPagePath(page.id, pageById), grantsByPageId);
+      const readerUserIds = getReaderUserIds(
+        getPagePath(page.id, pageById),
+        grantsByPageId,
+        boardMemberUserIdsByBoardId,
+      );
       overrideUserIds.forEach((userId) => readerUserIds.add(userId));
 
       readerUserIdsByPageId[page.id] = readerUserIds;

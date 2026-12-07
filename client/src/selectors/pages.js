@@ -200,7 +200,8 @@ export const makeSelectCurrentUserPermissionsForPage = () =>
     orm,
     (_, id) => id,
     (state) => selectCurrentUserId(state),
-    ({ User, Page }, id, currentUserId) => {
+    (state) => state.core.boardMembersCanReadPages,
+    ({ User, Page }, id, currentUserId, boardMembersCanReadPages) => {
       const pageModel = Page.withId(id);
       const userModel = User.withId(currentUserId);
 
@@ -208,7 +209,7 @@ export const makeSelectCurrentUserPermissionsForPage = () =>
         return EMPTY_PAGE_PERMISSIONS;
       }
 
-      return pageModel.getPermissionsForUser(userModel);
+      return pageModel.getPermissionsForUser(userModel, boardMembersCanReadPages);
     },
   );
 
@@ -256,7 +257,8 @@ export const makeSelectCurrentUserPermissionsByPageIdForProject = () =>
     orm,
     (_, projectId) => projectId,
     (state) => selectCurrentUserId(state),
-    ({ User, Page }, projectId, currentUserId) => {
+    (state) => state.core.boardMembersCanReadPages,
+    ({ User, Page }, projectId, currentUserId, boardMembersCanReadPages) => {
       const userModel = User.withId(currentUserId);
 
       if (!userModel) {
@@ -268,7 +270,10 @@ export const makeSelectCurrentUserPermissionsByPageIdForProject = () =>
           projectId,
         })
           .toModelArray()
-          .map((pageModel) => [pageModel.id, pageModel.getPermissionsForUser(userModel)]),
+          .map((pageModel) => [
+            pageModel.id,
+            pageModel.getPermissionsForUser(userModel, boardMembersCanReadPages),
+          ]),
       );
     },
   );

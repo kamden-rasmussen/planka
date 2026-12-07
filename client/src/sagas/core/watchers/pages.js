@@ -14,6 +14,9 @@ export default function* pagesWatchers() {
     takeEvery(EntryActionTypes.PAGE_CREATE, ({ payload: { projectId, data } }) =>
       services.createPage(projectId, data),
     ),
+    takeEvery(EntryActionTypes.PAGES_SETTING_UPDATE_HANDLE, ({ payload: { data } }) =>
+      services.handlePagesSettingUpdate(data),
+    ),
     takeEvery(EntryActionTypes.PAGE_CREATE_HANDLE, ({ payload: { page } }) =>
       services.handlePageCreate(page),
     ),

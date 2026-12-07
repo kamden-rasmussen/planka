@@ -36,6 +36,9 @@
  *                     - boards
  *                     - users
  *                   properties:
+ *                     boardMembersCanReadPages:
+ *                       type: boolean
+ *                       description: Instance setting, whether board members can read the pages filed under their board
  *                     pagePermissions:
  *                       type: array
  *                       description: Permissions granted on the readable pages
@@ -71,6 +74,8 @@ module.exports = {
   async fn() {
     const { currentUser } = this.req;
 
+    const config = await Config.qm.getOneMain();
+
     const managerProjectIds = await sails.helpers.users.getManagerProjectIds(currentUser.id);
     const isAdmin = currentUser.role === User.Roles.ADMIN;
 
@@ -88,7 +93,11 @@ module.exports = {
 
       const grantedPages = await Page.qm.getByIds(sails.helpers.utils.mapRecords(grants, 'pageId'));
 
-      const topPages = [...ownedPages, ...grantedPages].filter(
+      // Root pages filed under the user's boards, when board members can read pages
+      const boardIds = await sails.helpers.pages.getReadableBoardIds(currentUser.id);
+      const boardPages = boardIds ? await Page.qm.getRootsByBoardIds(boardIds) : [];
+
+      const topPages = [...ownedPages, ...grantedPages, ...boardPages].filter(
         (page) => !managerProjectIds.includes(page.projectId),
       );
 
@@ -157,6 +166,7 @@ module.exports = {
     return {
       items: pages,
       included: {
+        boardMembersCanReadPages: !!(config && config.boardMembersCanReadPages),
         pagePermissions,
         projects,
         projectManagers,

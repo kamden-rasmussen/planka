@@ -43,6 +43,12 @@ const getByOwnerUserId = (ownerUserId, { sort = ['position', 'id'] } = {}) =>
     { sort },
   );
 
+const getRootsByBoardIds = (boardIds) =>
+  defaultFind({
+    boardId: boardIds,
+    parentId: null,
+  });
+
 // parentId === null means root pages of the project
 const getByProjectIdAndParentId = (
   projectId,
@@ -129,6 +135,7 @@ module.exports = {
   getByProjectId,
   getByProjectIds,
   getByOwnerUserId,
+  getRootsByBoardIds,
   getByProjectIdAndParentId,
   getDescendantsByIds,
   getAncestorsById,

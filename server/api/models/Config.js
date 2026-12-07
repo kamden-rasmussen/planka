@@ -23,6 +23,10 @@
  *           type: string
  *           description: Unique identifier for the config (always set to '1')
  *           example: "1"
+ *         boardMembersCanReadPages:
+ *           type: boolean
+ *           description: Whether members of a board can read the pages filed under that board
+ *           example: false
  *         smtpHost:
  *           type: string
  *           nullable: true
@@ -136,6 +140,11 @@ module.exports = {
       type: 'string',
       allowNull: true,
       columnName: 'smtp_from',
+    },
+
+    boardMembersCanReadPages: {
+      type: 'boolean',
+      columnName: 'board_members_can_read_pages',
     },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗

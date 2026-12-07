@@ -23,7 +23,11 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { boardMemberships } = await sails.helpers.boards.deleteRelated(inputs.record);
+    // Deleting the board drops its memberships and the filing of its pages
+    const { boardMemberships } = await sails.helpers.pages.trackBoardAccess.with({
+      projectIds: [inputs.project.id],
+      run: () => sails.helpers.boards.deleteRelated(inputs.record),
+    });
 
     const board = await Board.qm.deleteOne(inputs.record.id);
 

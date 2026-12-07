@@ -24,11 +24,19 @@ export function* fetchPages() {
   let projectManagers;
   let boards;
   let users;
+  let boardMembersCanReadPages;
 
   try {
     ({
       items: pages,
-      included: { pagePermissions, projects, projectManagers, boards, users },
+      included: {
+        pagePermissions,
+        projects,
+        projectManagers,
+        boards,
+        users,
+        boardMembersCanReadPages,
+      },
     } = yield call(request, api.getPages));
   } catch (error) {
     yield put(actions.fetchPages.failure(error));
@@ -36,7 +44,15 @@ export function* fetchPages() {
   }
 
   yield put(
-    actions.fetchPages.success(pages, pagePermissions, projects, projectManagers, users, boards),
+    actions.fetchPages.success(
+      pages,
+      pagePermissions,
+      projects,
+      projectManagers,
+      users,
+      boards,
+      boardMembersCanReadPages,
+    ),
   );
 }
 
@@ -174,6 +190,10 @@ export function* createPage(projectId, data) {
   yield call(goToPage, page.id);
 }
 
+export function* handlePagesSettingUpdate(data) {
+  yield put(actions.handlePagesSettingUpdate(data));
+}
+
 export function* handlePageCreate(page) {
   yield put(actions.handlePageCreate(page));
 }
@@ -275,6 +295,7 @@ export default {
   fetchPage,
   fetchPagesForCurrentLocation,
   createPage,
+  handlePagesSettingUpdate,
   handlePageCreate,
   updatePage,
   handlePageUpdate,

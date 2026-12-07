@@ -293,6 +293,10 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handleNotificationServiceDelete(item));
     };
 
+    const handlePagesSettingUpdate = ({ item }) => {
+      emit(entryActions.handlePagesSettingUpdate(item));
+    };
+
     const handlePageCreate = ({ item }) => {
       emit(entryActions.handlePageCreate(item));
     };
@@ -413,6 +417,7 @@ const createSocketEventsChannel = () =>
     socket.on('notificationServiceUpdate', handleNotificationServiceUpdate);
     socket.on('notificationServiceDelete', handleNotificationServiceDelete);
 
+    socket.on('pagesSettingUpdate', handlePagesSettingUpdate);
     socket.on('pageCreate', handlePageCreate);
     socket.on('pageUpdate', handlePageUpdate);
     socket.on('pageDelete', handlePageDelete);
@@ -518,6 +523,7 @@ const createSocketEventsChannel = () =>
       socket.off('notificationServiceUpdate', handleNotificationServiceUpdate);
       socket.off('notificationServiceDelete', handleNotificationServiceDelete);
 
+      socket.off('pagesSettingUpdate', handlePagesSettingUpdate);
       socket.off('pageCreate', handlePageCreate);
       socket.off('pageUpdate', handlePageUpdate);
       socket.off('pageDelete', handlePageDelete);

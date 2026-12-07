@@ -44,6 +44,14 @@ export const getPagePath = (pageId, pageById) => {
   return path;
 };
 
+// Whether the root page of `path` is filed under a board the user is a member of. `boardIds` is
+// given only when the instance setting `boardMembersCanReadPages` is on.
+export const isBoardReader = (path, boardIds) => {
+  const root = path[path.length - 1];
+
+  return !!(root && root.boardId && boardIds && boardIds.includes(root.boardId));
+};
+
 // `path` - the page followed by its (known) ancestors.
 // `grantByPageId` - the grants of the user, by page id.
 // `isOverride` - whether the user is an instance admin or a manager of the page's project.
@@ -52,6 +60,7 @@ export const computePagePermissions = ({
   userId,
   grantByPageId = {},
   isOverride = false,
+  boardIds = null,
 }) => {
   const permissions = { ...EMPTY_PAGE_PERMISSIONS };
 
@@ -77,6 +86,10 @@ export const computePagePermissions = ({
       permissions.canManage = permissions.canManage || rights.canManage;
     }
   });
+
+  if (isBoardReader(path, boardIds)) {
+    permissions.canRead = true; // Read only
+  }
 
   if (isOverride) {
     Object.assign(permissions, {

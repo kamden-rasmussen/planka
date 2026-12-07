@@ -3,6 +3,7 @@ import {
   computePagePermissions,
   getGrantRights,
   getPagePath,
+  isBoardReader,
   normalizeGrantRights,
   toggleGrantRight,
 } from './page-permissions';
@@ -179,5 +180,51 @@ describe('normalizeGrantRights', () => {
       canDelete: true,
       isAdmin: true,
     });
+  });
+});
+
+describe('board members can read pages', () => {
+  const filed = {
+    root: { id: 'root', parentId: null, ownerUserId: '1', boardId: 'b1' },
+    child: { id: 'child', parentId: 'root', ownerUserId: '2', boardId: null },
+    other: { id: 'other', parentId: null, ownerUserId: '1', boardId: 'b2' },
+  };
+
+  const run = (pageId, boardIds, extra = {}) =>
+    computePagePermissions({
+      path: getPagePath(pageId, filed),
+      userId: '9',
+      boardIds,
+      ...extra,
+    });
+
+  test('isBoardReader checks the root page board', () => {
+    expect(isBoardReader(getPagePath('child', filed), ['b1'])).toBe(true);
+    expect(isBoardReader(getPagePath('child', filed), ['b2'])).toBe(false);
+    expect(isBoardReader(getPagePath('child', filed), null)).toBe(false);
+    expect(isBoardReader([], ['b1'])).toBe(false);
+  });
+
+  test('gives no access when the setting is off', () => {
+    expect(run('root', null)).toEqual(EMPTY_PAGE_PERMISSIONS);
+  });
+
+  test('gives read only on the page and its sub-pages of the member boards', () => {
+    const readOnly = { ...EMPTY_PAGE_PERMISSIONS, canRead: true };
+
+    expect(run('root', ['b1'])).toEqual(readOnly);
+    expect(run('child', ['b1'])).toEqual(readOnly);
+    expect(run('other', ['b1'])).toEqual(EMPTY_PAGE_PERMISSIONS);
+  });
+
+  test('combines with grants', () => {
+    const grantByPageId = { child: { canRead: true, canWrite: true } };
+
+    expect(run('child', ['b1'], { grantByPageId })).toEqual({
+      ...EMPTY_PAGE_PERMISSIONS,
+      canRead: true,
+      canWrite: true,
+    });
+    expect(run('root', ['b1'], { grantByPageId }).canWrite).toBe(false);
   });
 });

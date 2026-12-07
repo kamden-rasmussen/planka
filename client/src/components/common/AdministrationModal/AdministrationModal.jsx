@@ -13,6 +13,7 @@ import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import { useClosableModal } from '../../../hooks';
 import UsersPane from './UsersPane';
+import PagesPane from './PagesPane';
 import SmtpPane from './SmtpPane';
 import WebhooksPane from './WebhooksPane';
 
@@ -49,6 +50,12 @@ const AdministrationModal = React.memo(() => {
         context: 'title',
       }),
       render: () => <SmtpPane />,
+    });
+  }
+  if (config.boardMembersCanReadPages !== undefined) {
+    panes.push({
+      menuItem: t('common.pages'),
+      render: () => <PagesPane />,
     });
   }
   panes.push({

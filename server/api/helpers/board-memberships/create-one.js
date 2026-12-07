@@ -43,11 +43,16 @@ module.exports = {
 
     let boardMembership;
     try {
-      boardMembership = await BoardMembership.qm.createOne({
-        ...normalizedValues,
-        projectId: values.board.projectId,
-        boardId: values.board.id,
-        userId: values.user.id,
+      // Board members can read the pages filed under their board, when the setting is on
+      boardMembership = await sails.helpers.pages.trackBoardAccess.with({
+        projectIds: [values.board.projectId],
+        run: () =>
+          BoardMembership.qm.createOne({
+            ...normalizedValues,
+            projectId: values.board.projectId,
+            boardId: values.board.id,
+            userId: values.user.id,
+          }),
       });
     } catch (error) {
       if (error.code === 'E_UNIQUE') {

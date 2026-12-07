@@ -18,6 +18,13 @@ const createPage = (projectId, data) => ({
   },
 });
 
+const handlePagesSettingUpdate = (data) => ({
+  type: EntryActionTypes.PAGES_SETTING_UPDATE_HANDLE,
+  payload: {
+    data,
+  },
+});
+
 const handlePageCreate = (page) => ({
   type: EntryActionTypes.PAGE_CREATE_HANDLE,
   payload: {
@@ -73,6 +80,7 @@ const handlePageDelete = (page) => ({
 export default {
   fetchPages,
   createPage,
+  handlePagesSettingUpdate,
   handlePageCreate,
   updatePage,
   handlePageUpdate,

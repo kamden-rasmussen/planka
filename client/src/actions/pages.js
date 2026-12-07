@@ -10,7 +10,15 @@ const fetchPages = () => ({
   payload: {},
 });
 
-fetchPages.success = (pages, pagePermissions, projects, projectManagers, users, boards) => ({
+fetchPages.success = (
+  pages,
+  pagePermissions,
+  projects,
+  projectManagers,
+  users,
+  boards,
+  boardMembersCanReadPages = false,
+) => ({
   type: ActionTypes.PAGES_FETCH__SUCCESS,
   payload: {
     pages,
@@ -19,6 +27,7 @@ fetchPages.success = (pages, pagePermissions, projects, projectManagers, users, 
     projectManagers,
     users,
     boards,
+    boardMembersCanReadPages,
   },
 });
 
@@ -74,6 +83,13 @@ createPage.failure = (localId, error) => ({
   payload: {
     localId,
     error,
+  },
+});
+
+const handlePagesSettingUpdate = (data) => ({
+  type: ActionTypes.PAGES_SETTING_UPDATE_HANDLE,
+  payload: {
+    data,
   },
 });
 
@@ -171,6 +187,7 @@ export default {
   fetchPages,
   fetchPage,
   createPage,
+  handlePagesSettingUpdate,
   handlePageCreate,
   updatePage,
   handlePageUpdate,

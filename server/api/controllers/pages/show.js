@@ -89,6 +89,10 @@ module.exports = {
 
     const isOverride = await sails.helpers.pages.isManager(currentUser, page.projectId);
 
+    const boardIds = isOverride
+      ? null
+      : await sails.helpers.pages.getReadableBoardIds(currentUser.id);
+
     // Page first, then its ancestors
     const path = [page, ...ancestors];
     const grants = await PagePermission.qm.getByPageIds(sails.helpers.utils.mapRecords(path));
@@ -105,6 +109,7 @@ module.exports = {
             computePermissions({
               grantByPageId,
               isOverride,
+              boardIds,
               path: path.slice(index),
               userId: currentUser.id,
             }).canRead,

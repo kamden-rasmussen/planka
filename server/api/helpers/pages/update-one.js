@@ -40,8 +40,13 @@ module.exports = {
     const isOwnerChanged =
       !_.isUndefined(values.ownerUserId) && values.ownerUserId !== record.ownerUserId;
 
+    // Filing under another board changes who can read the page and its subtree, when board
+    // members can read pages
+    const isBoardChanged =
+      !_.isUndefined(values.boardId) && (values.boardId || null) !== (record.boardId || null);
+
     // Moves and ownership transfers change who can read the page and its subtree
-    const isAccessChanged = isParentChanged || isOwnerChanged;
+    const isAccessChanged = isParentChanged || isOwnerChanged || isBoardChanged;
 
     const parentId = isParentChanged ? (parent && parent.id) || null : record.parentId || null;
 

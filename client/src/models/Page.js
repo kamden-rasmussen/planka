@@ -246,7 +246,9 @@ export default class extends BaseModel {
   }
 
   // { canRead, canWrite, canDelete, canManage, isOwner } (see utils/page-permissions.js)
-  getPermissionsForUser(userModel) {
+  // `boardMembersCanReadPages` is the instance setting: board members can read the page when it is
+  // filed under their board.
+  getPermissionsForUser(userModel, boardMembersCanReadPages = false) {
     const pathModels = this.getPathModelArray();
     const grantByPageId = {};
 
@@ -263,6 +265,9 @@ export default class extends BaseModel {
       path: pathModels.map((pageModel) => pageModel.ref),
       userId: userModel.id,
       isOverride: this.isManagerForUser(userModel),
+      boardIds: boardMembersCanReadPages
+        ? userModel.boardMemberships.toRefArray().map((boardMembership) => boardMembership.boardId)
+        : null,
     });
   }
 

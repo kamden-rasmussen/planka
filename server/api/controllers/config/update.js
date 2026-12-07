@@ -19,6 +19,10 @@
  *           schema:
  *             type: object
  *             properties:
+ *               boardMembersCanReadPages:
+ *                 type: boolean
+ *                 description: Whether members of a board can read the pages filed under that board
+ *                 example: false
  *               smtpHost:
  *                 type: string
  *                 maxLength: 256
@@ -80,6 +84,9 @@
 
 module.exports = {
   inputs: {
+    boardMembersCanReadPages: {
+      type: 'boolean',
+    },
     smtpHost: {
       type: 'string',
       isNotEmptyString: true,
@@ -128,6 +135,7 @@ module.exports = {
     const { currentUser } = this.req;
 
     const values = _.pick(inputs, [
+      'boardMembersCanReadPages',
       'smtpHost',
       'smtpPort',
       'smtpName',

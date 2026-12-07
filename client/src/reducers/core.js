@@ -18,6 +18,7 @@ const initialState = {
   modal: null,
   clipboard: null,
   config: null,
+  boardMembersCanReadPages: false,
   boardId: null,
   cardId: null,
   recentCardId: null,
@@ -105,6 +106,12 @@ export default (state = initialState, { type, payload }) => {
         isPagesFetching: true,
       };
     case ActionTypes.PAGES_FETCH__SUCCESS:
+      return {
+        ...state,
+        isPagesFetching: false,
+        isPagesFetched: true,
+        boardMembersCanReadPages: !!payload.boardMembersCanReadPages,
+      };
     case ActionTypes.PAGES_FETCH__FAILURE:
       return {
         ...state,
@@ -149,6 +156,11 @@ export default (state = initialState, { type, payload }) => {
       return {
         ...state,
         config: payload.config,
+      };
+    case ActionTypes.PAGES_SETTING_UPDATE_HANDLE:
+      return {
+        ...state,
+        boardMembersCanReadPages: !!payload.data.boardMembersCanReadPages,
       };
     case ActionTypes.PROJECTS_SEARCH:
       return {

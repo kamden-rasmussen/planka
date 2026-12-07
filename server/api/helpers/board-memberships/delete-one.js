@@ -63,7 +63,10 @@ module.exports = {
       },
     );
 
-    const boardMembership = await BoardMembership.qm.deleteOne(inputs.record.id);
+    const boardMembership = await sails.helpers.pages.trackBoardAccess.with({
+      projectIds: [inputs.record.projectId],
+      run: () => BoardMembership.qm.deleteOne(inputs.record.id),
+    });
 
     if (boardMembership) {
       if (inputs.user.role !== User.Roles.ADMIN || inputs.project.ownerProjectManagerId) {

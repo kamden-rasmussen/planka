@@ -627,6 +627,67 @@ export const pasteRange = (doc, rowIds, columnIds, startRow, startColumn, table,
   return written;
 };
 
+// Clears the cells of a block (rowIds/columnIds are the block's own ids, in display order) in one
+// transaction, so one undo reverts it. Does nothing without write access. Returns cells cleared.
+export const clearRange = (doc, rowIds, columnIds, canWrite = true) => {
+  if (!canWrite) {
+    return 0;
+  }
+
+  let cleared = 0;
+
+  transact(doc, () => {
+    const cells = doc.getMap('cells');
+
+    rowIds.forEach((rowId) => {
+      const rowCells = cells.get(rowId);
+
+      if (rowCells) {
+        columnIds.forEach((columnId) => {
+          if (rowCells.has(columnId)) {
+            rowCells.delete(columnId);
+            cleared += 1;
+          }
+        });
+      }
+    });
+  });
+
+  return cleared;
+};
+
+// Fills a block with one raw value (coerced per column) in one transaction. Does nothing without
+// write access. Returns the number of cells in the block that were visited.
+export const fillRange = (doc, rowIds, columnIds, raw, ctx = {}, canWrite = true) => {
+  if (!canWrite) {
+    return 0;
+  }
+
+  let written = 0;
+
+  transact(doc, () => {
+    const columnDefs = doc.getMap('columnDefs');
+
+    columnIds.forEach((columnId) => {
+      const value = coerceValue(readColumnDef(columnDefs, columnId), raw, ctx);
+
+      rowIds.forEach((rowId) => {
+        const rowCells = getRowCells(doc, rowId);
+
+        if (isEmptyValue(value)) {
+          rowCells.delete(columnId);
+        } else if (rowCells.get(columnId) !== value) {
+          rowCells.set(columnId, value);
+        }
+
+        written += 1;
+      });
+    });
+  });
+
+  return written;
+};
+
 /* A per-user undo manager: tracks only the changes made by this client */
 export const createUndoManager = (doc) =>
   new Y.UndoManager(

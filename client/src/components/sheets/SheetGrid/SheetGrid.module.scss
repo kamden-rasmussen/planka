@@ -6,6 +6,7 @@
 @use '../../pages/theme' as *;
 
 $row-height: 40px;
+$row-header-width: 84px;
 $row-height-touch: 44px;
 // Below 1024px every touch target is at least 44px tall. The 1px border on a cell's
 // bottom edge sits inside the box, so 45px leaves 44px of usable height.
@@ -166,7 +167,7 @@ $row-height-wide: 45px;
   }
 
   .frozen {
-    left: 48px;
+    left: $row-header-width;
     position: sticky;
     z-index: 1;
 
@@ -285,7 +286,7 @@ $row-height-wide: 45px;
 
     &.frozen {
       background: var(--pg-bg);
-      left: 48px;
+      left: $row-header-width;
       position: sticky;
       z-index: 1;
     }
@@ -302,6 +303,140 @@ $row-height-wide: 45px;
   .cellFiller {
     border-bottom: 1px solid var(--pg-border);
     border-left: 1px solid var(--pg-border);
+  }
+
+  .cell {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+
+    input,
+    textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+
+  .cellSelected {
+    background: var(--pg-accent-soft);
+
+    &.frozen {
+      background: var(--pg-accent-soft);
+    }
+  }
+
+  // The outline of the whole range, drawn by the cells on its edges
+  .rangeTop::after,
+  .rangeBottom::after,
+  .rangeLeft::after,
+  .rangeRight::after {
+    border: 0 solid var(--pg-accent);
+    bottom: 0;
+    content: '';
+    left: 0;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+
+  .rangeTop::after {
+    border-top-width: 2px;
+  }
+
+  .rangeBottom::after {
+    border-bottom-width: 2px;
+  }
+
+  .rangeLeft::after {
+    border-left-width: 2px;
+  }
+
+  .rangeRight::after {
+    border-right-width: 2px;
+  }
+
+  .headerSelected {
+    background: var(--pg-accent-soft);
+    color: var(--pg-text);
+  }
+
+  .headerLabel {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 6px;
+    height: 100%;
+    min-width: 0;
+    padding: 0 6px 0 10px;
+    text-align: left;
+
+    &:hover {
+      background: var(--pg-hover);
+    }
+  }
+
+  .headerMenuButton {
+    background: transparent;
+    border: 0;
+    color: var(--pg-faint);
+    cursor: pointer;
+    flex: 0 0 auto;
+    font-size: 11px;
+    height: 100%;
+    margin-right: 8px;
+    width: 26px;
+
+    @media (pointer: coarse), (max-width: 1023px) {
+      width: 44px;
+    }
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .headerMenuButton.rowMenuButton {
+    margin-right: 0;
+    width: 44px;
+  }
+
+  .rowHeaderInner {
+    align-items: stretch;
+    display: flex;
+    height: 100%;
+    width: 100%;
+  }
+
+  .rowNumber {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--pg-faint);
+    cursor: pointer;
+    display: flex;
+    flex: 1 1 auto;
+    font-size: 12px;
+    justify-content: center;
+    min-width: 40px;
+    padding: 0;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .selectionCount {
+    color: var(--pg-muted);
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .cellActive {

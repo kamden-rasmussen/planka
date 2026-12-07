@@ -13,14 +13,23 @@ import { useTranslation } from 'react-i18next';
 import selectors from '../../../selectors';
 import { parseTsv } from '../../../utils/sheet-csv';
 import {
+  buildRangeTsv,
+  getBoundsColumnIds,
+  getBoundsRowIds,
+  getBoundsSize,
+  getRangeBounds,
+  isInBounds,
+} from '../../../utils/sheet-range';
+import {
   addColumn,
   addRow,
   applyView,
+  clearRange,
   coerceValue,
   deleteColumn,
   deleteRow,
-  displayValue,
   docToSnapshot,
+  fillRange,
   moveColumn,
   moveRow,
   pasteRange,
@@ -40,9 +49,20 @@ import styles from './SheetGrid.module.scss';
 
 const MAX_COLUMNS = 200;
 const MAX_ROWS = 20000;
-const ROW_HEADER_WIDTH = 48;
+const ROW_HEADER_WIDTH = 84;
+const LONG_PRESS_MS = 400;
+const LONG_PRESS_SLOP = 8;
+const EDGE_ZONE = 40;
+const MAX_SCROLL_SPEED = 24;
 const ADD_COLUMN_WIDTH = 48;
-const TYPE_ICONS = { text: 'Aa', number: '#', date: 'D', checkbox: '✓', select: '◉', person: '@' };
+const TYPE_ICONS = {
+  text: 'Aa',
+  number: '#',
+  date: 'D',
+  checkbox: '✓',
+  select: '◉',
+  person: '@',
+};
 
 const INITIAL_VIEW = { search: '', sort: null, filters: [] };
 
@@ -81,13 +101,17 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
   const [version, setVersion] = useState(0);
   const [view, setView] = useState(INITIAL_VIEW);
   const [active, setActive] = useState(null);
+  const [anchor, setAnchor] = useState(null);
   const [editing, setEditing] = useState(null);
   const [menu, setMenu] = useState(null);
   const [rowMenu, setRowMenu] = useState(null);
   const [resizing, setResizing] = useState(null);
   const [drop, setDrop] = useState(null);
   const [remoteStates, setRemoteStates] = useState([]);
-  const [undoState, setUndoState] = useState({ canUndo: false, canRedo: false });
+  const [undoState, setUndoState] = useState({
+    canUndo: false,
+    canRedo: false,
+  });
 
   const ctx = useMemo(() => ({ users }), [users]);
 
@@ -126,7 +150,11 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       setRemoteStates(
         [...awareness.getStates().entries()]
           .filter(([clientId, state]) => clientId !== doc.clientID && state && state.user)
-          .map(([clientId, state]) => ({ clientId, user: state.user, cell: state.cell || null })),
+          .map(([clientId, state]) => ({
+            clientId,
+            user: state.user,
+            cell: state.cell || null,
+          })),
       );
     };
 
@@ -155,6 +183,46 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
   const rowIndex = active ? visibleRowIds.indexOf(active.rowId) : -1;
   const columnIndex = active ? columnIds.indexOf(active.colId) : -1;
   const activeCell = rowIndex !== -1 && columnIndex !== -1 ? active : null;
+
+  // The range runs from the anchor to the active cell (the focus). It is ignored when an end is
+  // hidden by the view.
+  const rangeBounds = useMemo(
+    () =>
+      anchor && activeCell
+        ? getRangeBounds({ anchor, focus: activeCell }, visibleRowIds, columnIds)
+        : null,
+    [anchor, activeCell, visibleRowIds, columnIds],
+  );
+
+  const isMulti = !!rangeBounds && getBoundsSize(rangeBounds) > 1;
+
+  // What actions apply to: the range, or else the active cell
+  const selBounds =
+    rangeBounds ||
+    (activeCell
+      ? {
+          top: rowIndex,
+          bottom: rowIndex,
+          left: columnIndex,
+          right: columnIndex,
+        }
+      : null);
+
+  const activeRef = useRef(null);
+  activeRef.current = activeCell;
+
+  const dragRef = useRef({
+    isActive: false,
+    anchor: null,
+    x: 0,
+    y: 0,
+    raf: 0,
+    last: null,
+  });
+  const longPressRef = useRef({ timer: null, x: 0, y: 0 });
+  const suppressClickRef = useRef(false);
+  const downWasActiveRef = useRef(null);
+  const listenersRef = useRef(null);
 
   useEffect(() => {
     awareness.setLocalStateField(
@@ -201,6 +269,7 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
   }, []);
 
   const select = useCallback((rowId, colId) => {
+    setAnchor(null);
     setActive({ rowId, colId });
 
     requestAnimationFrame(() => {
@@ -212,6 +281,79 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       }
     });
   }, []);
+
+  const applyRange = useCallback((anchorCell, focusCell) => {
+    const isSame = anchorCell.rowId === focusCell.rowId && anchorCell.colId === focusCell.colId;
+
+    setAnchor(isSame ? null : anchorCell);
+    setActive(focusCell);
+  }, []);
+
+  const extend = (deltaRow, deltaColumn) => {
+    if (!activeCell) {
+      return;
+    }
+
+    const nextRow = Math.max(0, Math.min(visibleRowIds.length - 1, rowIndex + deltaRow));
+    const nextColumn = Math.max(0, Math.min(columnIds.length - 1, columnIndex + deltaColumn));
+    const rowId = visibleRowIds[nextRow];
+    const colId = columnIds[nextColumn];
+
+    applyRange(anchor || activeCell, { rowId, colId });
+
+    requestAnimationFrame(() => {
+      const element =
+        scrollerRef.current &&
+        scrollerRef.current.querySelector(`[data-row-id="${rowId}"][data-col-id="${colId}"]`);
+
+      if (element && element.scrollIntoView) {
+        element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+  };
+
+  const selectAll = () => {
+    if (visibleRowIds.length > 0 && columnIds.length > 0) {
+      applyRange(
+        { rowId: visibleRowIds[0], colId: columnIds[0] },
+        {
+          rowId: visibleRowIds[visibleRowIds.length - 1],
+          colId: columnIds[columnIds.length - 1],
+        },
+      );
+    }
+
+    focusGrid();
+  };
+
+  const selectColumn = (colId, isShift) => {
+    if (visibleRowIds.length > 0) {
+      const from = anchor || activeCell;
+
+      applyRange(
+        {
+          rowId: visibleRowIds[0],
+          colId: isShift && from ? from.colId : colId,
+        },
+        { rowId: visibleRowIds[visibleRowIds.length - 1], colId },
+      );
+    }
+
+    focusGrid();
+  };
+
+  const selectRow = (rowId, isShift) => {
+    if (columnIds.length > 0) {
+      const from = anchor || activeCell;
+
+      applyRange(
+        { rowId: isShift && from ? from.rowId : rowId, colId: columnIds[0] },
+        { rowId, colId: columnIds[columnIds.length - 1] },
+      );
+    }
+
+    focusGrid();
+  };
 
   const move = useCallback(
     (deltaRow, deltaColumn) => {
@@ -296,6 +438,8 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
 
       const column = columns[columnIndex];
 
+      setAnchor(null);
+
       if (column.type === 'checkbox') {
         const row = visibleRows[rowIndex];
 
@@ -317,6 +461,17 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
     undoManager.redo();
     focusGrid();
   }, [undoManager, focusGrid]);
+
+  const clearSelection = () => {
+    if (canWrite && selBounds) {
+      clearRange(
+        doc,
+        getBoundsRowIds(selBounds, visibleRowIds),
+        getBoundsColumnIds(selBounds, columnIds),
+        canWrite,
+      );
+    }
+  };
 
   const handleKeyDown = (event) => {
     if (editing) {
@@ -349,26 +504,34 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       return;
     }
 
+    if (isModifier && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      selectAll();
+      return;
+    }
+
     if (isModifier || event.altKey) {
       return;
     }
 
+    const go = event.shiftKey && activeCell ? extend : move;
+
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        move(1, 0);
+        go(1, 0);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        move(-1, 0);
+        go(-1, 0);
         break;
       case 'ArrowLeft':
         event.preventDefault();
-        move(0, -1);
+        go(0, -1);
         break;
       case 'ArrowRight':
         event.preventDefault();
-        move(0, 1);
+        go(0, 1);
         break;
       case 'Tab':
         if (activeCell) {
@@ -397,13 +560,18 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
         startEditing();
         break;
       case 'Escape':
-        setActive(null);
+        if (anchor) {
+          setAnchor(null);
+        } else {
+          setActive(null);
+        }
+
         break;
       case 'Delete':
       case 'Backspace':
-        if (canWrite && activeCell) {
+        if (canWrite && selBounds) {
           event.preventDefault();
-          setCell(doc, activeCell.rowId, activeCell.colId, null);
+          clearSelection();
         }
 
         break;
@@ -430,18 +598,31 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
   };
 
   const handleCopy = (event) => {
-    if (editing || !activeCell) {
+    if (editing || !selBounds) {
       return;
     }
 
-    const value = visibleRows[rowIndex].cells[activeCell.colId];
-
-    event.clipboardData.setData('text/plain', displayValue(columns[columnIndex], value, ctx));
+    event.clipboardData.setData('text/plain', buildRangeTsv(columns, visibleRows, selBounds, ctx));
     event.preventDefault();
   };
 
+  const handleCut = (event) => {
+    if (editing || !selBounds) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (!canWrite) {
+      return;
+    }
+
+    event.clipboardData.setData('text/plain', buildRangeTsv(columns, visibleRows, selBounds, ctx));
+    clearSelection();
+  };
+
   const handlePaste = (event) => {
-    if (editing || !canWrite || !activeCell) {
+    if (editing || !canWrite || !activeCell || !selBounds) {
       return;
     }
 
@@ -460,13 +641,50 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       table.pop();
     }
 
-    const maxRows = MAX_ROWS - rows.length + (visibleRowIds.length - rowIndex);
+    // One value over a multi-cell range fills the whole range
+    if (isMulti && table.length === 1 && table[0].length === 1) {
+      fillRange(
+        doc,
+        getBoundsRowIds(selBounds, visibleRowIds),
+        getBoundsColumnIds(selBounds, columnIds),
+        table[0][0],
+        ctx,
+        canWrite,
+      );
 
-    pasteRange(doc, visibleRowIds, columnIds, rowIndex, columnIndex, table.slice(0, maxRows), ctx);
+      return;
+    }
+
+    const maxRows = MAX_ROWS - rows.length + (visibleRowIds.length - selBounds.top);
+
+    pasteRange(
+      doc,
+      visibleRowIds,
+      columnIds,
+      selBounds.top,
+      selBounds.left,
+      table.slice(0, maxRows),
+      ctx,
+    );
   };
 
-  const handleCellClick = (rowId, colId) => {
-    const isAlreadyActive = activeCell && activeCell.rowId === rowId && activeCell.colId === colId;
+  const handleCellClick = (event, rowId, colId) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+
+    // Shift+click was handled on pointer down
+    if (event.shiftKey && activeCell && !editing) {
+      return;
+    }
+
+    const isAlreadyActive =
+      downWasActiveRef.current !== null
+        ? downWasActiveRef.current
+        : !!activeCell && activeCell.rowId === rowId && activeCell.colId === colId && !isMulti;
+
+    downWasActiveRef.current = null;
 
     select(rowId, colId);
 
@@ -475,6 +693,213 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       startEditing();
     }
   };
+
+  /* Range selection by pointer: mouse drag, or touch long-press then drag */
+
+  const findTarget = (x, y, focus) => {
+    const element = document.elementFromPoint(x, y);
+
+    if (!element || !scrollerRef.current || !scrollerRef.current.contains(element)) {
+      return null;
+    }
+
+    const cell = element.closest('[data-row-id][data-col-id]');
+
+    if (cell) {
+      return { rowId: cell.dataset.rowId, colId: cell.dataset.colId };
+    }
+
+    const rowHeader = element.closest('[data-row-header]');
+
+    if (rowHeader && focus) {
+      return { rowId: rowHeader.dataset.rowHeader, colId: focus.colId };
+    }
+
+    const columnHeader = element.closest('[data-column-header]');
+
+    if (columnHeader && focus) {
+      return { rowId: focus.rowId, colId: columnHeader.dataset.columnHeader };
+    }
+
+    return null;
+  };
+
+  const updateDrag = () => {
+    const drag = dragRef.current;
+    const target = findTarget(drag.x, drag.y, drag.last);
+
+    if (
+      target &&
+      (!drag.last || drag.last.rowId !== target.rowId || drag.last.colId !== target.colId)
+    ) {
+      drag.last = target;
+      applyRange(drag.anchor, target);
+    }
+  };
+
+  const stopDrag = () => {
+    const drag = dragRef.current;
+
+    drag.isActive = false;
+    cancelAnimationFrame(drag.raf);
+    clearTimeout(longPressRef.current.timer);
+    longPressRef.current.timer = null;
+
+    if (listenersRef.current) {
+      window.removeEventListener('pointermove', listenersRef.current.move);
+      window.removeEventListener('pointerup', listenersRef.current.up);
+      window.removeEventListener('pointercancel', listenersRef.current.up);
+      listenersRef.current = null;
+    }
+  };
+
+  const startDrag = (anchorCell, event, isTouch) => {
+    const drag = dragRef.current;
+
+    drag.isActive = true;
+    drag.isTouch = isTouch;
+    drag.anchor = anchorCell;
+    drag.last = anchorCell;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+
+    // Scrolls the grid while the pointer is near its edges
+    const tick = () => {
+      if (!drag.isActive || !scrollerRef.current) {
+        return;
+      }
+
+      const rect = scrollerRef.current.getBoundingClientRect();
+      const speed = (distance) =>
+        Math.ceil((Math.min(EDGE_ZONE, distance) / EDGE_ZONE) * MAX_SCROLL_SPEED);
+      const left = rect.left + ROW_HEADER_WIDTH + EDGE_ZONE;
+      const top = rect.top + 44 + EDGE_ZONE;
+      let dx = 0;
+      let dy = 0;
+
+      if (drag.x > rect.right - EDGE_ZONE) {
+        dx = speed(drag.x - (rect.right - EDGE_ZONE));
+      } else if (drag.x < left) {
+        dx = -speed(left - drag.x);
+      }
+
+      if (drag.y > rect.bottom - EDGE_ZONE) {
+        dy = speed(drag.y - (rect.bottom - EDGE_ZONE));
+      } else if (drag.y < top) {
+        dy = -speed(top - drag.y);
+      }
+
+      if (dx || dy) {
+        scrollerRef.current.scrollLeft += dx;
+        scrollerRef.current.scrollTop += dy;
+        updateDrag();
+      }
+
+      drag.raf = requestAnimationFrame(tick);
+    };
+
+    drag.raf = requestAnimationFrame(tick);
+  };
+
+  const handleCellPointerDown = (event, rowId, colId) => {
+    if (editing || event.target.closest('input, textarea, select') || event.button > 0) {
+      return;
+    }
+
+    const cell = { rowId, colId };
+    const isTouch = event.pointerType === 'touch';
+
+    stopDrag();
+
+    const handleMove = (moveEvent) => {
+      const drag = dragRef.current;
+
+      if (drag.isActive) {
+        drag.x = moveEvent.clientX;
+        drag.y = moveEvent.clientY;
+        updateDrag();
+      } else if (
+        longPressRef.current.timer &&
+        Math.hypot(
+          moveEvent.clientX - longPressRef.current.x,
+          moveEvent.clientY - longPressRef.current.y,
+        ) > LONG_PRESS_SLOP
+      ) {
+        stopDrag();
+      }
+    };
+
+    const handleUp = () => {
+      if (dragRef.current.isActive && dragRef.current.isTouch) {
+        suppressClickRef.current = true;
+
+        setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 100);
+      }
+
+      stopDrag();
+    };
+
+    listenersRef.current = { move: handleMove, up: handleUp };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+
+    if (isTouch) {
+      // A one-finger drag scrolls; only a long press starts a range
+      longPressRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        timer: setTimeout(() => {
+          longPressRef.current.timer = null;
+          select(rowId, colId);
+          focusGrid();
+          startDrag(cell, event, true);
+
+          if (navigator.vibrate) {
+            navigator.vibrate(10);
+          }
+        }, LONG_PRESS_MS),
+      };
+
+      return;
+    }
+
+    const isSame = !!activeCell && activeCell.rowId === rowId && activeCell.colId === colId;
+
+    if (event.shiftKey && activeCell) {
+      const from = anchor || activeCell;
+
+      downWasActiveRef.current = false;
+      applyRange(from, cell);
+      startDrag(from, event, false);
+    } else {
+      downWasActiveRef.current = isSame && !isMulti;
+      select(rowId, colId);
+      startDrag(cell, event, false);
+    }
+  };
+
+  useEffect(() => {
+    const element = scrollerRef.current;
+
+    // Once a long press started a range, the finger must not scroll the grid
+    const handleTouchMove = (event) => {
+      if (dragRef.current.isActive && dragRef.current.isTouch && event.cancelable) {
+        event.preventDefault();
+      }
+    };
+
+    element.addEventListener('touchmove', handleTouchMove, {
+      passive: false,
+    });
+
+    return () => {
+      element.removeEventListener('touchmove', handleTouchMove);
+      stopDrag();
+    };
+  }, []);
 
   const handleAddRow = (index) => {
     if (rows.length >= MAX_ROWS) {
@@ -492,7 +917,9 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
 
   const handleAddColumn = () => {
     if (columns.length < MAX_COLUMNS) {
-      addColumn(doc, null, { name: t('common.columnN', { number: columns.length + 1 }) });
+      addColumn(doc, null, {
+        name: t('common.columnN', { number: columns.length + 1 }),
+      });
     }
   };
 
@@ -575,7 +1002,13 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
         onViewChange={setView}
         onUndo={handleUndo}
         onRedo={handleRedo}
-      />
+      >
+        {isMulti && (
+          <span className={styles.selectionCount} aria-live="polite">
+            {t('common.cellsSelected', { count: getBoundsSize(rangeBounds) })}
+          </span>
+        )}
+      </ViewTools>
       <div
         ref={scrollerRef}
         role="grid"
@@ -586,20 +1019,33 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
         className={styles.scroller}
         onKeyDown={handleKeyDown}
         onCopy={handleCopy}
+        onCut={handleCut}
         onPaste={handlePaste}
       >
         <div className={styles.grid} style={{ gridTemplateColumns: template }}>
           <div role="row" className={styles.contents}>
-            <div className={classNames(styles.headerCell, styles.corner)} />
+            <div role="columnheader" className={classNames(styles.headerCell, styles.corner)}>
+              <button
+                type="button"
+                aria-label={t('common.selectAll')}
+                className={styles.addButton}
+                onClick={selectAll}
+              />
+            </div>
             {columns.map((column, index) => (
               <div
                 key={column.id}
                 role="columnheader"
+                data-column-header={column.id}
                 tabIndex={-1}
                 draggable={canWrite}
                 className={classNames(
                   styles.headerCell,
                   index === 0 && styles.frozen,
+                  !!selBounds &&
+                    index >= selBounds.left &&
+                    index <= selBounds.right &&
+                    styles.headerSelected,
                   drop &&
                     drop.kind === 'column' &&
                     drop.id === column.id &&
@@ -613,7 +1059,11 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                 onDragOver={(event) => {
                   if (event.dataTransfer.types.includes('text/x-sheet-column')) {
                     event.preventDefault();
-                    setDrop({ kind: 'column', id: column.id, after: isAfterMidpoint(event, true) });
+                    setDrop({
+                      kind: 'column',
+                      id: column.id,
+                      after: isAfterMidpoint(event, true),
+                    });
                   }
                 }}
                 onDrop={(event) => {
@@ -634,9 +1084,9 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
               >
                 <button
                   type="button"
-                  aria-haspopup="dialog"
-                  className={styles.headerButton}
-                  onClick={(event) => openColumnMenu(column.id, event)}
+                  aria-label={t('common.selectColumn', { name: column.name })}
+                  className={styles.headerLabel}
+                  onClick={(event) => selectColumn(column.id, event.shiftKey)}
                 >
                   <span className={styles.typeIcon} aria-hidden="true">
                     {TYPE_ICONS[column.type]}
@@ -647,6 +1097,15 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                   {view.sort && view.sort.columnId === column.id && (
                     <span aria-hidden="true">{view.sort.direction === 'asc' ? '↑' : '↓'}</span>
                   )}
+                </button>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={t('common.columnActions')}
+                  className={styles.headerMenuButton}
+                  onClick={(event) => openColumnMenu(column.id, event)}
+                >
+                  ▾
                 </button>
                 {canWrite && (
                   <div
@@ -684,10 +1143,15 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
             >
               <div
                 role="rowheader"
+                data-row-header={row.id}
                 tabIndex={-1}
                 draggable={canWrite && !isViewActive}
                 className={classNames(
                   styles.rowHeader,
+                  !!selBounds &&
+                    displayIndex >= selBounds.top &&
+                    displayIndex <= selBounds.bottom &&
+                    styles.headerSelected,
                   drop &&
                     drop.kind === 'row' &&
                     drop.id === row.id &&
@@ -701,7 +1165,11 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                 onDragOver={(event) => {
                   if (event.dataTransfer.types.includes('text/x-sheet-row')) {
                     event.preventDefault();
-                    setDrop({ kind: 'row', id: row.id, after: isAfterMidpoint(event, false) });
+                    setDrop({
+                      kind: 'row',
+                      id: row.id,
+                      after: isAfterMidpoint(event, false),
+                    });
                   }
                 }}
                 onDrop={(event) => {
@@ -725,22 +1193,40 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                 }}
                 onDragEnd={handleDragEnd}
               >
-                <button
-                  type="button"
-                  aria-label={t('common.rowActions', { number: displayIndex + 1 })}
-                  className={styles.rowButton}
-                  onClick={(event) =>
-                    setRowMenu({ rowId: row.id, rect: event.currentTarget.getBoundingClientRect() })
-                  }
-                >
-                  {displayIndex + 1}
-                </button>
+                <div className={styles.rowHeaderInner}>
+                  <button
+                    type="button"
+                    aria-label={t('common.selectRow', {
+                      number: displayIndex + 1,
+                    })}
+                    className={styles.rowNumber}
+                    onClick={(event) => selectRow(row.id, event.shiftKey)}
+                  >
+                    {displayIndex + 1}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t('common.rowActions', {
+                      number: displayIndex + 1,
+                    })}
+                    className={classNames(styles.headerMenuButton, styles.rowMenuButton)}
+                    onClick={(event) =>
+                      setRowMenu({
+                        rowId: row.id,
+                        rect: event.currentTarget.getBoundingClientRect(),
+                      })
+                    }
+                  >
+                    ⋯
+                  </button>
+                </div>
               </div>
               {columns.map((column, index) => {
                 const key = `${row.id}:${column.id}`;
                 const isActive =
                   !!activeCell && activeCell.rowId === row.id && activeCell.colId === column.id;
                 const isEditing = isActive && !!editing;
+                const isSelected = isMulti && isInBounds(rangeBounds, displayIndex, index);
                 const remoteUser = remoteByCell[key];
                 const value = row.cells[column.id];
 
@@ -752,14 +1238,22 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                     tabIndex={-1}
                     aria-selected={isActive}
                     data-cell={key}
+                    data-row-id={row.id}
+                    data-col-id={column.id}
                     className={classNames(
                       styles.cell,
                       index === 0 && styles.frozen,
+                      isSelected && !isActive && styles.cellSelected,
+                      isSelected && displayIndex === rangeBounds.top && styles.rangeTop,
+                      isSelected && displayIndex === rangeBounds.bottom && styles.rangeBottom,
+                      isSelected && index === rangeBounds.left && styles.rangeLeft,
+                      isSelected && index === rangeBounds.right && styles.rangeRight,
                       isActive && styles.cellActive,
                       !!remoteUser && styles.cellRemote,
                     )}
                     style={remoteUser ? { '--remote-color': remoteUser.color } : undefined}
-                    onClick={() => handleCellClick(row.id, column.id)}
+                    onPointerDown={(event) => handleCellPointerDown(event, row.id, column.id)}
+                    onClick={(event) => handleCellClick(event, row.id, column.id)}
                     onDoubleClick={() => startEditing()}
                   >
                     {column.type === 'checkbox' ? (

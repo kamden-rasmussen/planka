@@ -86,6 +86,7 @@
  */
 
 const { idInput } = require('../../../utils/inputs');
+const pageCollab = require('../../../utils/page-collab');
 
 const Errors = {
   NOT_ENOUGH_RIGHTS: {
@@ -141,6 +142,12 @@ module.exports = {
     fromCollab: {
       type: 'boolean',
     },
+    // Base64 Yjs snapshot (state vector and delete set) of the document `content` was serialized
+    // from. With `fromCollab`, a snapshot older than the server's document is not stored.
+    docSnapshot: {
+      type: 'string',
+      maxLength: 1048576,
+    },
   },
 
   exits: {
@@ -190,6 +197,29 @@ module.exports = {
       if (!permissions.canWrite) {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
+    }
+
+    let isStale = false;
+
+    if (inputs.fromCollab && !_.isUndefined(values.content) && inputs.docSnapshot) {
+      const isCurrent = await pageCollab.isSnapshotCurrent(page.id, inputs.docSnapshot);
+
+      if (!isCurrent) {
+        // Serialized from a document the server has moved past: a newer snapshot will follow
+        delete values.content;
+        isStale = true;
+      }
+    }
+
+    if (
+      isStale &&
+      _.isEmpty(values) &&
+      _.isUndefined(inputs.parentId) &&
+      _.isUndefined(inputs.ownerUserId)
+    ) {
+      return {
+        item: page,
+      };
     }
 
     if (!_.isUndefined(inputs.ownerUserId) && inputs.ownerUserId !== page.ownerUserId) {

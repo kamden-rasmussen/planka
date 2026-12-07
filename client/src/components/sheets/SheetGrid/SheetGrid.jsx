@@ -247,7 +247,16 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       }
 
       if (moveTo === 'down') {
-        move(1, 0);
+        const isLastRow = rowIndex === visibleRowIds.length - 1;
+
+        // Enter on the last row adds an empty row below and moves to it (not while a view hides rows)
+        if (activeCell && isLastRow && !isViewActive && rows.length < MAX_ROWS) {
+          const rowId = addRow(doc);
+
+          select(rowId, activeCell.colId);
+        } else {
+          move(1, 0);
+        }
       } else if (moveTo === 'up') {
         move(-1, 0);
       } else if (moveTo === 'right') {
@@ -258,7 +267,20 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
 
       focusGrid();
     },
-    [activeCell, columns, columnIndex, ctx, doc, move, focusGrid],
+    [
+      activeCell,
+      columns,
+      columnIndex,
+      ctx,
+      doc,
+      move,
+      focusGrid,
+      rowIndex,
+      visibleRowIds,
+      isViewActive,
+      rows,
+      select,
+    ],
   );
 
   const handleCancelEdit = useCallback(() => {

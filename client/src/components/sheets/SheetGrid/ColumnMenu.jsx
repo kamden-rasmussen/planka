@@ -40,9 +40,19 @@ const ColumnMenu = React.memo(
     const [name, setName] = useState(column.name);
     const [isDeleteConfirm, setIsDeleteConfirm] = useState(false);
 
+    // Latest typed text, kept in refs so a close can commit it before the inputs unmount
+    const nameRef = useRef(column.name);
+    const optionDraftsRef = useRef(new Map());
+    const commitPendingRef = useRef(null);
+
     useEffect(() => {
       const handlePointerDown = (event) => {
         if (menuRef.current && !menuRef.current.contains(event.target)) {
+          // Click outside commits pending edits; Escape (below) discards them
+          if (commitPendingRef.current) {
+            commitPendingRef.current();
+          }
+
           onClose();
         }
       };
@@ -63,12 +73,39 @@ const ColumnMenu = React.memo(
     }, [onClose]);
 
     const commitName = () => {
-      const cleanName = name.trim();
+      const cleanName = nameRef.current.trim();
 
       if (canWrite && cleanName !== column.name) {
         onRename(cleanName);
       }
     };
+
+    const commitPending = () => {
+      commitName();
+
+      const patches = new Map();
+
+      optionDraftsRef.current.forEach((draft, id) => {
+        const option = column.options.find((item) => item.id === id);
+        const cleanName = draft.trim();
+
+        if (option && cleanName && cleanName !== option.name) {
+          patches.set(id, cleanName);
+        }
+      });
+
+      optionDraftsRef.current.clear();
+
+      if (canWrite && patches.size > 0) {
+        onOptionsChange(
+          column.options.map((option) =>
+            patches.has(option.id) ? { ...option, name: patches.get(option.id) } : option,
+          ),
+        );
+      }
+    };
+
+    commitPendingRef.current = commitPending;
 
     const updateOption = (id, patch) => {
       onOptionsChange(
@@ -96,7 +133,10 @@ const ColumnMenu = React.memo(
             readOnly={!canWrite}
             maxLength={255}
             className={styles.menuInput}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              nameRef.current = event.target.value;
+              setName(event.target.value);
+            }}
             onBlur={commitName}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -146,7 +186,10 @@ const ColumnMenu = React.memo(
                   maxLength={255}
                   aria-label={t('common.optionName')}
                   className={styles.menuInput}
+                  onChange={(event) => optionDraftsRef.current.set(option.id, event.target.value)}
                   onBlur={(event) => {
+                    optionDraftsRef.current.delete(option.id);
+
                     const cleanName = event.target.value.trim();
 
                     if (cleanName && cleanName !== option.name) {

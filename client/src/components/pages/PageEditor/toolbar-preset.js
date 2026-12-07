@@ -46,6 +46,7 @@ items[ActionName.redo] = makeHistoryItem(fullPreset.items[ActionName.redo], REDO
 const orders = {
   ...fullPreset.orders,
   [ToolbarName.wysiwygMain]: [[ActionName.undo, ActionName.redo]],
+  [ToolbarName.wysiwygHidden]: [],
   [ToolbarName.wysiwygSelection]: [
     [ActionName.bold, ActionName.italic, ActionName.mark],
     [ActionName.text, ActionName.cut],

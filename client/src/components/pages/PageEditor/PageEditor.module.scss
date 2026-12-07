@@ -272,6 +272,10 @@ $cut-title-height: 38px;
     position: relative;
   }
 
+  .themeRoot {
+    background: transparent;
+  }
+
   .wrapper {
     --g-md-editor-padding: 0;
     --g-md-toolbar-padding: 0;

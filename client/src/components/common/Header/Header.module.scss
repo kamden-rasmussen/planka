@@ -7,7 +7,7 @@
 
 :global(#app) {
   /* The Pages app has a light (or, following the system, dark) top bar, see pages/theme.scss */
-  .wrapperPages {
+  .wrapper.wrapperPages {
     @include pages-tokens;
 
     background: var(--pg-chrome);

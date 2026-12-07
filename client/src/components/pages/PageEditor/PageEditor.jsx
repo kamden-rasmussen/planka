@@ -9,6 +9,8 @@ import { ThemeProvider } from '@gravity-ui/uikit';
 
 import Session from './Session';
 
+import styles from './PageEditor.module.scss';
+
 /*
  * Live (co-edited) page content: Gravity WYSIWYG editor bound to the page's Yjs document.
  * Read-only for users without write access. A session (document + provider + editor) is started
@@ -55,7 +57,7 @@ const PageEditor = React.forwardRef(({ pageId, content, canWrite, onCutsChange }
 
   // The editor chrome (its popups too) follows the system light/dark setting, like the page
   return (
-    <ThemeProvider theme="system">
+    <ThemeProvider theme="system" rootClassName={styles.themeRoot}>
       <Session
         key={`${pageId}:${sessionIndex}:${isWritable}`}
         ref={sessionRef}

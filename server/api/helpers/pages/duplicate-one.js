@@ -61,6 +61,7 @@ module.exports = {
     const page = await Page.qm.createOne({
       position,
       parentId,
+      boardId: parentId ? null : record.boardId || null,
       projectId: record.projectId,
       name: _.isUndefined(values.name) ? `${record.name} (copy)` : values.name,
       content: record.content,

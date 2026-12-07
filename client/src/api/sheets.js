@@ -23,6 +23,9 @@ const getSheetShareableUsers = (id, search, headers) =>
 
 const deleteSheet = (id, headers) => socket.delete(`/sheets/${id}`, undefined, headers);
 
+const applySheetOperations = (id, operations, headers) =>
+  socket.post(`/sheets/${id}/operations`, { operations }, headers);
+
 export default {
   getSheets,
   createSheet,
@@ -31,4 +34,5 @@ export default {
   updateSheet,
   duplicateSheet,
   deleteSheet,
+  applySheetOperations,
 };

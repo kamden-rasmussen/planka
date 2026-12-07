@@ -5,6 +5,7 @@
 
 import omit from 'lodash/omit';
 import pick from 'lodash/pick';
+import toast from 'react-hot-toast';
 import { call, put, select, take } from 'redux-saga/effects';
 
 import { goToSheet, goToSheets } from './router';
@@ -13,9 +14,10 @@ import selectors from '../../../selectors';
 import actions from '../../../actions';
 import api from '../../../api';
 import { createLocalId } from '../../../utils/local-id';
-import { setPendingImport } from '../../../utils/sheet-import';
+import { buildColumnOperations, buildRowBatches } from '../../../utils/sheet-import';
 import ActionTypes from '../../../constants/ActionTypes';
 import ErrorCodes from '../../../constants/ErrorCodes';
+import ToastTypes from '../../../constants/ToastTypes';
 
 export function* fetchSheets() {
   yield put(actions.fetchSheets());
@@ -115,8 +117,30 @@ export function* fetchSheetsForCurrentLocation(isReconnect = false) {
   }
 }
 
+// Writes a parsed CSV table into the new sheet through the operations endpoint: the columns first
+// (their ids are needed by the rows), then the rows in batches
+function* importCsv(sheetId, table) {
+  const columnOperations = buildColumnOperations(table);
+
+  if (columnOperations.length === 0) {
+    return;
+  }
+
+  const {
+    included: { results },
+  } = yield call(request, api.applySheetOperations, sheetId, columnOperations);
+
+  const columnIds = [...results].sort((a, b) => a.index - b.index).map((result) => result.columnId);
+
+  const rowBatches = buildRowBatches(table, columnIds);
+
+  for (let i = 0; i < rowBatches.length; i += 1) {
+    yield call(request, api.applySheetOperations, sheetId, rowBatches[i]);
+  }
+}
+
 // data: { name, boardId?, templateSheetId?, includeRows?, csv? }. `csv` (a parsed table) is not
-// sent: it builds the initial document of the new sheet on the client.
+// sent to the server: it is written into the new sheet through the operations endpoint.
 export function* createSheet(projectId, data) {
   const localId = yield call(createLocalId);
 
@@ -149,7 +173,13 @@ export function* createSheet(projectId, data) {
   }
 
   if (csv) {
-    setPendingImport(sheet.id, csv);
+    try {
+      yield call(importCsv, sheet.id, csv);
+    } catch (error) {
+      yield call(toast, {
+        type: ToastTypes.SHEET_IMPORT_FAILED,
+      });
+    }
   }
 
   yield put(actions.createSheet.success(localId, sheet));

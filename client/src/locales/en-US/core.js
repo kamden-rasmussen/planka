@@ -504,6 +504,7 @@ export default {
       sheetCount_other: '{{count}} sheets',
       sheetGrid: 'Sheet',
       sheetNotFound_title: 'Sheet Not Found',
+      sheetImportFailed: 'Could not import the CSV into the sheet.',
       sheetPermissions_title: 'Sheet Permissions',
       sheetsHomeSubtitle: 'Schedules, lists and trackers, organized by project and board.',
       sortBy: 'Sort by',

@@ -14,14 +14,12 @@ import { Awareness } from 'y-protocols/awareness';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import CollabProvider from '../../../utils/collab-provider';
-import { tableToSnapshot } from '../../../utils/sheet-csv';
 import {
   buildDocFromSnapshot,
   createBlankSnapshot,
   createUndoManager,
   docToSnapshot,
 } from '../../../utils/sheet-doc';
-import { takePendingImport } from '../../../utils/sheet-import';
 import { getUserColor } from '../../pages/PageEditor/user-color';
 import SheetGrid from './SheetGrid';
 
@@ -200,18 +198,9 @@ const SheetSession = React.memo(
           let isInitialized = false;
 
           if (needsInit && canWrite && doc.getArray('columns').length === 0) {
-            // First writer of a sheet without a document: build it from an imported CSV, the
-            // snapshot of the server, or a blank grid, and push it
-            const table = takePendingImport(sheetId);
-            let snapshot;
-
-            if (table) {
-              snapshot = tableToSnapshot(table);
-            } else if (hasColumns(dataRef.current)) {
-              snapshot = dataRef.current;
-            } else {
-              snapshot = createBlankSnapshot();
-            }
+            // First writer of a sheet without a document: build it from the snapshot of the server
+            // or a blank grid, and push it
+            const snapshot = hasColumns(dataRef.current) ? dataRef.current : createBlankSnapshot();
 
             buildDocFromSnapshot(doc, snapshot);
             undoManager.clear();

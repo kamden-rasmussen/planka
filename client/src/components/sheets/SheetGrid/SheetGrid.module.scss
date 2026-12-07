@@ -7,6 +7,9 @@
 
 $row-height: 40px;
 $row-height-touch: 44px;
+// Below 1024px every touch target is at least 44px tall. The 1px border on a cell's
+// bottom edge sits inside the box, so 45px leaves 44px of usable height.
+$row-height-wide: 45px;
 
 :global(#app) {
   .wrapper {
@@ -51,6 +54,10 @@ $row-height-touch: 44px;
     height: 36px;
     padding: 0 10px;
     width: 220px;
+
+    @media (max-width: 1023px) {
+      height: $row-height-wide;
+    }
   }
 
   .searchInput {
@@ -146,6 +153,10 @@ $row-height-touch: 44px;
     @media (pointer: coarse) {
       height: $row-height-touch;
     }
+
+    @media (max-width: 1023px) {
+      height: $row-height-wide;
+    }
   }
 
   .corner {
@@ -237,6 +248,10 @@ $row-height-touch: 44px;
     @media (pointer: coarse) {
       height: $row-height-touch;
     }
+
+    @media (max-width: 1023px) {
+      height: $row-height-wide;
+    }
   }
 
   .rowButton {
@@ -277,6 +292,10 @@ $row-height-touch: 44px;
 
     @media (pointer: coarse) {
       height: $row-height-touch;
+    }
+
+    @media (max-width: 1023px) {
+      height: $row-height-wide;
     }
   }
 
@@ -362,6 +381,21 @@ $row-height-touch: 44px;
     width: 18px;
   }
 
+  // Wraps the checkbox so that, below 1024px, tapping anywhere in the cell toggles it.
+  // On desktop the wrapper is transparent to layout.
+  .checkboxLabel {
+    display: contents;
+
+    @media (max-width: 1023px) {
+      align-items: center;
+      align-self: stretch;
+      display: flex;
+      flex: 1 1 auto;
+      justify-content: center;
+      min-width: 0;
+    }
+  }
+
   .editorInput {
     background: var(--pg-popover);
     border: 0;
@@ -438,6 +472,10 @@ $row-height-touch: 44px;
 
     @media (pointer: coarse) {
       height: $row-height-touch;
+    }
+
+    @media (max-width: 1023px) {
+      height: $row-height-wide;
     }
   }
 

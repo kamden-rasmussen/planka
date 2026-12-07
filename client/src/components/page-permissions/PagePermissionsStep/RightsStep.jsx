@@ -14,7 +14,7 @@ import RightsCheckboxes from './RightsCheckboxes';
 
 import styles from './RightsStep.module.scss';
 
-const RightsStep = React.memo(({ title, buttonContent, onSelect, onBack, onClose }) => {
+const RightsStep = React.memo(({ title, buttonContent, hint, onSelect, onBack, onClose }) => {
   const [t] = useTranslation();
 
   const [rights, setRights] = useState({
@@ -48,7 +48,7 @@ const RightsStep = React.memo(({ title, buttonContent, onSelect, onBack, onClose
           <div className={styles.rights}>
             <RightsCheckboxes rights={rights} onChange={handleChange} />
           </div>
-          <p className={styles.description}>{t('common.pageRightsAreInherited')}</p>
+          {hint && <p className={styles.description}>{t(hint)}</p>}
           <Button positive disabled={!rights.canRead} content={t(buttonContent)} />
         </Form>
       </Popup.Content>
@@ -59,6 +59,7 @@ const RightsStep = React.memo(({ title, buttonContent, onSelect, onBack, onClose
 RightsStep.propTypes = {
   title: PropTypes.string,
   buttonContent: PropTypes.string,
+  hint: PropTypes.string,
   onSelect: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -67,6 +68,7 @@ RightsStep.propTypes = {
 RightsStep.defaultProps = {
   title: 'common.selectPermissions',
   buttonContent: 'action.grantAccess',
+  hint: null,
 };
 
 export default RightsStep;

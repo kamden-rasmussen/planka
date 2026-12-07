@@ -444,6 +444,41 @@ describe('Sheets (controllers)', () => {
       expect(doc.getMap('cells').get('r1').get('c2')).to.equal(3);
     });
 
+    it('keeps the rows built from a template reset by a data PATCH', async () => {
+      const resetTemplate = await createSheet('owner', { name: 'Reset template' });
+
+      const response = await api.owner.patch(`/sheets/${resetTemplate.id}`, {
+        data: buildSnapshot(),
+      });
+
+      expect(response.status, JSON.stringify(response.body)).to.equal(200);
+
+      // An open but empty document is persisted as an empty state
+      await sails.sendNativeQuery('UPDATE sheet SET yjs_state = $1 WHERE id = $2', [
+        Buffer.from(Y.encodeStateAsUpdate(new Y.Doc())),
+        resetTemplate.id,
+      ]);
+
+      const sheet = await createSheet('owner', {
+        name: 'From reset template',
+        templateSheetId: resetTemplate.id,
+        includeRows: true,
+      });
+
+      const { rows } = await sails.sendNativeQuery(
+        'SELECT yjs_state, octet_length(yjs_state) AS size FROM sheet WHERE id = $1',
+        [sheet.id],
+      );
+
+      expect(rows[0].size).to.be.above(2);
+
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, new Uint8Array(rows[0].yjs_state));
+
+      expect(doc.getArray('rows').toArray()).to.deep.equal(['r1', 'r2']);
+      expect(doc.getMap('cells').get('r1').get('c2')).to.equal(3);
+    });
+
     it('answers 404 for a template the user cannot read', async () => {
       const response = await api.outsider.post(`/projects/${project.id}/sheets`, {
         position: 65536,

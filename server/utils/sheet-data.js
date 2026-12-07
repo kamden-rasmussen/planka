@@ -227,6 +227,15 @@ const buildState = (data, { includeRows = true } = {}) => {
   return Y.encodeStateAsUpdate(doc);
 };
 
+// Whether an encoded Yjs document has any column or row (an empty document has neither)
+const hasStateContent = (state) => {
+  const doc = new Y.Doc({ gc: false });
+
+  Y.applyUpdate(doc, new Uint8Array(state));
+
+  return doc.getArray('columns').length > 0 || doc.getArray('rows').length > 0;
+};
+
 // The snapshot without the rows (the columns of a template).
 const withoutRows = (data) => ({
   columns: (data && data.columns) || [],
@@ -287,6 +296,7 @@ module.exports = {
   isValidValue,
   validateSnapshot,
   buildState,
+  hasStateContent,
   withoutRows,
   buildCsv,
 };

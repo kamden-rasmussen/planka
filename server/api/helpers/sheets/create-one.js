@@ -6,6 +6,7 @@
 // The creator becomes the owner of the sheet. `values.template` (a readable sheet) makes the new
 // sheet start from its columns, and from its rows too when `values.includeRows` is set.
 
+const sheetCollab = require('../../../utils/sheet-collab');
 const sheetData = require('../../../utils/sheet-data');
 
 module.exports = {
@@ -52,8 +53,13 @@ module.exports = {
       }
 
       if (includeRows) {
-        // The live document of the template may be ahead of its snapshot
-        await sails.helpers.sheetCollab.copyState(template.id, sheet.id);
+        // The live document of the template may be ahead of its snapshot. An empty one (e.g. after
+        // a data reset) must not replace the state built above.
+        const templateState = await sheetCollab.getState(template.id);
+
+        if (templateState && sheetData.hasStateContent(templateState)) {
+          await sails.helpers.sheetCollab.copyState(template.id, sheet.id);
+        }
       }
     }
 

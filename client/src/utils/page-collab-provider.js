@@ -23,15 +23,23 @@ import socket from '../api/socket';
  * - Awareness (cursor, user) is pushed with POST .../collab/awareness.
  * - Socket events: pageDocUpdate, pageAwareness, pageDocReset (the document was replaced: the
  *   owner of the provider must start over with a new document).
- * - The socket rooms are lost on reconnect: the provider rejoins.
+ * - The socket rooms are lost on reconnect: the provider rejoins. A rejoin is also forced when the
+ *   browser comes back online and when a request is not answered in time or fails, because a
+ *   connection that dropped silently is only noticed by the socket after a long ping timeout.
+ *   Every rejoin pushes what the server misses (state vector diff), which covers all updates that
+ *   were not acknowledged, were made offline, or were dropped with a failed request.
  */
 
 const BATCH_DELAY = 50;
+const REQUEST_TIMEOUT = 8000;
+const RETRY_DELAY = 1000;
+const MAX_RETRY_DELAY = 8000;
 
 const ErrorCodes = {
   FORBIDDEN: 'E_FORBIDDEN',
   CONFLICT: 'E_CONFLICT',
   NOT_FOUND: 'E_NOT_FOUND',
+  TIMEOUT: 'E_TIMEOUT',
 };
 
 const encode = (bytes) => {
@@ -69,6 +77,10 @@ export default class PageCollabProvider {
     this.pendingUpdates = [];
     this.batchTimeout = null;
     this.joinPromise = null;
+    this.joinId = 0;
+    this.needsRejoin = false;
+    this.retryDelay = RETRY_DELAY;
+    this.retryTimeout = null;
 
     this.handleDocUpdate = this.handleDocUpdate.bind(this);
     this.handleAwarenessUpdate = this.handleAwarenessUpdate.bind(this);
@@ -77,6 +89,8 @@ export default class PageCollabProvider {
     this.handleRemoteReset = this.handleRemoteReset.bind(this);
     this.handleReconnect = this.handleReconnect.bind(this);
     this.handleDisconnect = this.handleDisconnect.bind(this);
+    this.handleConnect = this.handleConnect.bind(this);
+    this.handleOnline = this.handleOnline.bind(this);
   }
 
   start() {
@@ -87,7 +101,9 @@ export default class PageCollabProvider {
     socket.on('pageAwareness', this.handleRemoteAwareness);
     socket.on('pageDocReset', this.handleRemoteReset);
     socket.on('reconnect', this.handleReconnect);
+    socket.on('connect', this.handleConnect);
     socket.on('disconnect', this.handleDisconnect);
+    window.addEventListener('online', this.handleOnline);
 
     return this.join();
   }
@@ -101,6 +117,7 @@ export default class PageCollabProvider {
 
     this.flush();
     clearTimeout(this.batchTimeout);
+    clearTimeout(this.retryTimeout);
 
     this.doc.off('update', this.handleDocUpdate);
     this.awareness.off('update', this.handleAwarenessUpdate);
@@ -109,7 +126,9 @@ export default class PageCollabProvider {
     socket.off('pageAwareness', this.handleRemoteAwareness);
     socket.off('pageDocReset', this.handleRemoteReset);
     socket.off('reconnect', this.handleReconnect);
+    socket.off('connect', this.handleConnect);
     socket.off('disconnect', this.handleDisconnect);
+    window.removeEventListener('online', this.handleOnline);
 
     if (this.isJoined) {
       this.isJoined = false;
@@ -117,24 +136,40 @@ export default class PageCollabProvider {
     }
   }
 
-  request(action, data) {
-    return socket.post(`/pages/${this.pageId}/collab/${action}`, data, this.getHeaders());
+  // Rejects with { code: E_TIMEOUT } when unanswered (a dead connection never answers)
+  request(action, data, timeout = REQUEST_TIMEOUT) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject({ code: ErrorCodes.TIMEOUT }), timeout); // eslint-disable-line prefer-promise-reject-errors
+
+      socket
+        .post(`/pages/${this.pageId}/collab/${action}`, data, this.getHeaders())
+        .then(resolve, reject)
+        .finally(() => clearTimeout(timer));
+    });
   }
 
-  join() {
-    if (this.joinPromise) {
+  // `isForced`: join again even if a join is in flight (its answer may never come)
+  join(isForced = false) {
+    if (this.joinPromise && !isForced) {
       return this.joinPromise;
     }
 
-    this.isJoined = false;
+    this.joinId += 1;
+    const { joinId } = this;
 
-    this.joinPromise = this.request('join', {
+    this.isJoined = false;
+    this.needsRejoin = false;
+    clearTimeout(this.retryTimeout);
+
+    const promise = this.request('join', {
       stateVector: encode(Y.encodeStateVector(this.doc)),
     })
       .then(({ item }) => {
-        if (this.isDestroyed) {
+        if (this.isDestroyed || joinId !== this.joinId) {
           return;
         }
+
+        this.retryDelay = RETRY_DELAY;
 
         Y.applyUpdate(this.doc, decode(item.state), this);
 
@@ -146,7 +181,7 @@ export default class PageCollabProvider {
         this.canWrite = item.canWrite;
 
         if (this.canWrite && !item.needsInit) {
-          // Whatever was edited locally while disconnected
+          // Whatever the server misses: edited while disconnected, or sent but not acknowledged
           const update = Y.encodeStateAsUpdate(this.doc, decode(item.stateVector));
 
           if (!isEmptyUpdate(update)) {
@@ -163,15 +198,50 @@ export default class PageCollabProvider {
         });
       })
       .catch((error) => {
-        if (!this.isDestroyed && error && error.code === ErrorCodes.NOT_FOUND) {
+        if (this.isDestroyed || joinId !== this.joinId) {
+          return;
+        }
+
+        if (error && error.code === ErrorCodes.NOT_FOUND) {
           this.onReset(true); // no access any more, or the page is gone
+        } else {
+          this.scheduleRetry();
         }
       })
       .finally(() => {
-        this.joinPromise = null;
+        if (this.joinPromise === promise) {
+          this.joinPromise = null;
+        }
       });
 
-    return this.joinPromise;
+    this.joinPromise = promise;
+
+    return promise;
+  }
+
+  // Forced rejoin; while the socket is down it waits for the connection instead (requests made
+  // meanwhile would only pile up in the socket's queue)
+  rejoin() {
+    if (this.isDestroyed) {
+      return;
+    }
+
+    if (socket.isConnected()) {
+      this.join(true);
+    } else {
+      this.isJoined = false;
+      this.needsRejoin = true;
+    }
+  }
+
+  scheduleRetry() {
+    clearTimeout(this.retryTimeout);
+
+    this.retryTimeout = setTimeout(() => {
+      this.rejoin();
+    }, this.retryDelay);
+
+    this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_DELAY);
   }
 
   handleDocUpdate(update, origin) {
@@ -200,19 +270,24 @@ export default class PageCollabProvider {
     const update = Y.mergeUpdates(this.pendingUpdates);
     this.pendingUpdates = [];
 
+    const { joinId } = this;
+
     this.request('update', {
       update: encode(update),
     }).catch((error) => {
-      if (this.isDestroyed || !error) {
-        return;
+      if (this.isDestroyed || joinId !== this.joinId) {
+        return; // a rejoin has been started since: it pushes what the server misses
       }
 
-      if (error.code === ErrorCodes.FORBIDDEN) {
+      if (error && error.code === ErrorCodes.FORBIDDEN) {
         this.canWrite = false;
         this.onWriteDenied();
-      } else if (error.code === ErrorCodes.CONFLICT) {
-        // Not in the room any more (reset, reconnect): rejoining pushes what the server misses
-        this.join();
+      } else if (error && error.code === ErrorCodes.NOT_FOUND) {
+        this.onReset(true);
+      } else {
+        // Not joined any more (409), unanswered or failed: the update may be lost. Rejoining pushes
+        // everything the server misses.
+        this.rejoin();
       }
     });
   }
@@ -260,6 +335,11 @@ export default class PageCollabProvider {
 
   handleDisconnect() {
     this.isJoined = false;
+    this.needsRejoin = true;
+
+    // The answer of a join in flight, if any, is lost with the connection
+    this.joinId += 1;
+    this.joinPromise = null;
 
     // Covered by the state vector exchange of the rejoin
     this.pendingUpdates = [];
@@ -272,9 +352,18 @@ export default class PageCollabProvider {
     removeAwarenessStates(this.awareness, clientIds, this);
   }
 
-  handleReconnect() {
-    if (!this.isDestroyed) {
-      this.join();
+  handleConnect() {
+    if (this.needsRejoin) {
+      this.rejoin();
     }
+  }
+
+  handleReconnect() {
+    this.handleConnect();
+  }
+
+  handleOnline() {
+    // The connection may have dropped silently while offline
+    this.rejoin();
   }
 }

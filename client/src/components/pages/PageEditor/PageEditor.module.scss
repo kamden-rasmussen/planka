@@ -210,7 +210,7 @@ $cut-title-height: 38px;
 
             &:after {
               color: var(--pg-faint);
-              content: counter(cut-items) ' items';
+              content: counter(cut-items) ' ' var(--pg-item-other);
               display: block;
               font-size: 13px;
               font-weight: 400;
@@ -224,7 +224,7 @@ $cut-title-height: 38px;
             &:has(> p:only-child):after,
             &:has(> ul:only-child > li:only-child):after,
             &:has(> ol:only-child > li:only-child):after {
-              content: '1 item';
+              content: '1 ' var(--pg-item-one);
             }
           }
         }

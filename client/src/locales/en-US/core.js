@@ -225,6 +225,8 @@ export default {
       importBoard_title: 'Import Board',
       information: 'Information',
       invalidCurrentPassword: 'Invalid current password',
+      item: 'Item',
+      items: 'Items',
       kanban: 'Kanban',
       labels: 'Labels',
       language: 'Language',

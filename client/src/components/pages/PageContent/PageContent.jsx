@@ -137,7 +137,13 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
 
   return (
     <PageChromeContext.Provider value={chromeContextValue}>
-      <div className={styles.wrapper}>
+      <div
+        className={styles.wrapper}
+        style={{
+          '--pg-item-one': JSON.stringify(t('common.item')),
+          '--pg-item-other': JSON.stringify(t('common.items')),
+        }}
+      >
         <TopBar
           pageId={id}
           pageName={page.name}

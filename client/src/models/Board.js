@@ -124,6 +124,7 @@ export default class extends BaseModel {
 
         break;
       case ActionTypes.PAGES_FETCH__SUCCESS:
+      case ActionTypes.SHEETS_FETCH__SUCCESS:
         // Boards of the pages, and of the projects where pages can be created
         if (payload.boards) {
           payload.boards.forEach((board) => {

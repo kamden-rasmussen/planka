@@ -13,6 +13,8 @@ const BOARDS = `${Config.BASE_PATH}/boards/:id`;
 const CARDS = `${Config.BASE_PATH}/cards/:id`;
 const PAGES = `${Config.BASE_PATH}/pages`;
 const PAGE = `${Config.BASE_PATH}/pages/:id`;
+const SHEETS = `${Config.BASE_PATH}/sheets`;
+const SHEET = `${Config.BASE_PATH}/sheets/:id`;
 
 export default {
   ROOT,
@@ -23,4 +25,6 @@ export default {
   CARDS,
   PAGES,
   PAGE,
+  SHEETS,
+  SHEET,
 };

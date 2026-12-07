@@ -29,6 +29,8 @@ const initialState = {
   isHiddenProjectsVisible: false, // TODO: refactor?
   isPagesFetching: false,
   isPagesFetched: false,
+  isSheetsFetching: false,
+  isSheetsFetched: false,
 };
 
 // eslint-disable-next-line default-param-last
@@ -117,6 +119,28 @@ export default (state = initialState, { type, payload }) => {
         ...state,
         isPagesFetching: false,
         isPagesFetched: true,
+      };
+    case ActionTypes.SHEETS_FETCH:
+      return {
+        ...state,
+        isSheetsFetching: true,
+      };
+    case ActionTypes.SHEETS_FETCH__SUCCESS:
+      return {
+        ...state,
+        isSheetsFetching: false,
+        isSheetsFetched: true,
+        // The sheets endpoint may not report the (shared) setting: keep what pages told us
+        boardMembersCanReadPages:
+          payload.boardMembersCanReadSheets === undefined
+            ? state.boardMembersCanReadPages
+            : !!payload.boardMembersCanReadSheets,
+      };
+    case ActionTypes.SHEETS_FETCH__FAILURE:
+      return {
+        ...state,
+        isSheetsFetching: false,
+        isSheetsFetched: true,
       };
     case ActionTypes.FAVORITES_TOGGLE:
       return {

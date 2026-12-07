@@ -75,6 +75,12 @@ export default [
   'pagePermissionCreate',
   'pagePermissionUpdate',
   'pagePermissionDelete',
+  'sheetCreate',
+  'sheetUpdate',
+  'sheetDelete',
+  'sheetPermissionCreate',
+  'sheetPermissionUpdate',
+  'sheetPermissionDelete',
 
   'projectCreate',
   'projectUpdate',

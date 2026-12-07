@@ -7,7 +7,7 @@ import React, { useCallback } from 'react';
 import classNames from 'classnames';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
-import { Button, Icon, Menu, Popup } from 'semantic-ui-react';
+import { Button, Icon, Menu } from 'semantic-ui-react';
 import { useTranslation } from 'react-i18next';
 import { usePopup } from '../../../lib/popup';
 
@@ -32,7 +32,9 @@ const Header = React.memo(() => {
   const notificationIds = useSelector(selectors.selectNotificationIdsForCurrentUser);
   const isFavoritesEnabled = useSelector(selectors.selectIsFavoritesEnabled);
   const isEditModeEnabled = useSelector(selectors.selectIsEditModeEnabled);
-  const isPagesAppActive = useSelector(selectors.selectIsPagesAppActive);
+  const isPagesActive = useSelector(selectors.selectIsPagesAppActive);
+  const isSheetsAppActive = useSelector(selectors.selectIsSheetsAppActive);
+  const isPagesAppActive = isPagesActive || isSheetsAppActive; // a non-board app
 
   const withFavoritesToggler = useSelector(
     // TODO: use selector instead?
@@ -122,34 +124,33 @@ const Header = React.memo(() => {
           <Menu.Item
             as={Link}
             to={Paths.PAGES}
-            active={isPagesAppActive}
+            active={isPagesActive}
             title={t('common.pages')}
             className={classNames(
               styles.item,
               styles.itemHoverable,
               styles.app,
-              isPagesAppActive && styles.appActive,
+              isPagesActive && styles.appActive,
             )}
           >
             <Icon fitted name="file alternate outline" className={styles.appIcon} />
             <span className={styles.appName}>{t('common.pages')}</span>
           </Menu.Item>
-          <Popup
-            inverted
-            on={['hover', 'click']}
-            position="bottom center"
-            size="mini"
-            content={t('common.comingSoon')}
-            trigger={
-              <Menu.Item
-                aria-disabled
-                className={classNames(styles.item, styles.app, styles.appDisabled)}
-              >
-                <Icon fitted name="table" className={styles.appIcon} />
-                <span className={styles.appName}>{t('common.sheets')}</span>
-              </Menu.Item>
-            }
-          />
+          <Menu.Item
+            as={Link}
+            to={Paths.SHEETS}
+            active={isSheetsAppActive}
+            title={t('common.sheets')}
+            className={classNames(
+              styles.item,
+              styles.itemHoverable,
+              styles.app,
+              isSheetsAppActive && styles.appActive,
+            )}
+          >
+            <Icon fitted name="table" className={styles.appIcon} />
+            <span className={styles.appName}>{t('common.sheets')}</span>
+          </Menu.Item>
         </Menu.Menu>
         {project && !isPagesAppActive && (
           <Menu.Menu position="left">

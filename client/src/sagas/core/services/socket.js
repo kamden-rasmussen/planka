@@ -6,6 +6,7 @@
 import { call, put, select } from 'redux-saga/effects';
 
 import { fetchPagesForCurrentLocation } from './pages';
+import { fetchSheetsForCurrentLocation } from './sheets';
 import request from '../request';
 import requests from '../requests';
 import selectors from '../../../selectors';
@@ -118,6 +119,7 @@ export function* handleSocketReconnect() {
 
   // Socket rooms are lost on reconnect, so refetch pages (and rejoin the current page room).
   yield call(fetchPagesForCurrentLocation, true);
+  yield call(fetchSheetsForCurrentLocation, true);
 }
 
 export default {

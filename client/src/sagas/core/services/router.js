@@ -40,6 +40,14 @@ export function* goToPages() {
   yield call(goTo, Paths.PAGES);
 }
 
+export function* goToSheets() {
+  yield call(goTo, Paths.SHEETS);
+}
+
+export function* goToSheet(sheetId) {
+  yield call(goTo, Paths.SHEET.replace(':id', sheetId));
+}
+
 export function* goToPage(pageId) {
   yield call(goTo, Paths.PAGE.replace(':id', pageId));
 }
@@ -271,5 +279,7 @@ export default {
   goToCard,
   goToPages,
   goToPage,
+  goToSheets,
+  goToSheet,
   handleLocationChange,
 };

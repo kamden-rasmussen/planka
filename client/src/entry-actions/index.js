@@ -32,6 +32,8 @@ import notifications from './notifications';
 import notificationServices from './notification-services';
 import pages from './pages';
 import pagePermissions from './page-permissions';
+import sheets from './sheets';
+import sheetPermissions from './sheet-permissions';
 
 export default {
   ...socket,
@@ -63,4 +65,6 @@ export default {
   ...notificationServices,
   ...pages,
   ...pagePermissions,
+  ...sheets,
+  ...sheetPermissions,
 };

@@ -18,6 +18,7 @@ import GhostError from '../GhostError';
 import Board from '../../boards/Board';
 import AddBoardStep from '../../boards/AddBoardStep';
 import Pages from '../../pages/Pages';
+import Sheets from '../../sheets/Sheets';
 
 import styles from './Static.module.scss';
 
@@ -27,6 +28,7 @@ const Static = React.memo(() => {
   const isFetching = useSelector(selectors.selectIsContentFetching);
   const isFavoritesActive = useSelector(selectors.selectIsFavoritesActiveForCurrentUser);
   const isPagesAppActive = useSelector(selectors.selectIsPagesAppActive);
+  const isSheetsAppActive = useSelector(selectors.selectIsSheetsAppActive);
 
   const canAddBoard = useSelector((state) =>
     selectors.selectIsCurrentUserManagerForCurrentProject(state),
@@ -48,6 +50,9 @@ const Static = React.memo(() => {
   if (isPagesAppActive) {
     wrapperClassNames = [styles.wrapperPages];
     contentNode = <Pages />;
+  } else if (isSheetsAppActive) {
+    wrapperClassNames = [styles.wrapperPages];
+    contentNode = <Sheets />;
   } else if (isFetching) {
     wrapperClassNames = [styles.wrapperLoader];
     contentNode = <Loader active size="huge" />;

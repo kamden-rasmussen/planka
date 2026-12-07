@@ -23,6 +23,8 @@ import {
   NotificationService,
   Page,
   PagePermission,
+  Sheet,
+  SheetPermission,
   Project,
   ProjectManager,
   Task,
@@ -59,6 +61,8 @@ orm.register(
   NotificationService,
   Page,
   PagePermission,
+  Sheet,
+  SheetPermission,
 );
 
 export default orm;

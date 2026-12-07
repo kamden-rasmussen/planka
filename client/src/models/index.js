@@ -26,6 +26,8 @@ import Notification from './Notification';
 import NotificationService from './NotificationService';
 import Page from './Page';
 import PagePermission from './PagePermission';
+import Sheet from './Sheet';
+import SheetPermission from './SheetPermission';
 
 export {
   Webhook,
@@ -51,4 +53,6 @@ export {
   NotificationService,
   Page,
   PagePermission,
+  Sheet,
+  SheetPermission,
 };

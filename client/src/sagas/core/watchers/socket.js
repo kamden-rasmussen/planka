@@ -309,6 +309,30 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handlePageDelete(item));
     };
 
+    const handleSheetCreate = ({ item }) => {
+      emit(entryActions.handleSheetCreate(item));
+    };
+
+    const handleSheetUpdate = ({ item }) => {
+      emit(entryActions.handleSheetUpdate(item));
+    };
+
+    const handleSheetDelete = ({ item }) => {
+      emit(entryActions.handleSheetDelete(item));
+    };
+
+    const handleSheetPermissionCreate = ({ item, included: { users } = {} }) => {
+      emit(entryActions.handleSheetPermissionCreate(item, users));
+    };
+
+    const handleSheetPermissionUpdate = ({ item }) => {
+      emit(entryActions.handleSheetPermissionUpdate(item));
+    };
+
+    const handleSheetPermissionDelete = ({ item }) => {
+      emit(entryActions.handleSheetPermissionDelete(item));
+    };
+
     const handlePagePermissionCreate = ({ item, included: { users } = {} }) => {
       emit(entryActions.handlePagePermissionCreate(item, users));
     };
@@ -422,6 +446,13 @@ const createSocketEventsChannel = () =>
     socket.on('pageUpdate', handlePageUpdate);
     socket.on('pageDelete', handlePageDelete);
 
+    socket.on('sheetCreate', handleSheetCreate);
+    socket.on('sheetUpdate', handleSheetUpdate);
+    socket.on('sheetDelete', handleSheetDelete);
+    socket.on('sheetPermissionCreate', handleSheetPermissionCreate);
+    socket.on('sheetPermissionUpdate', handleSheetPermissionUpdate);
+    socket.on('sheetPermissionDelete', handleSheetPermissionDelete);
+
     socket.on('pagePermissionCreate', handlePagePermissionCreate);
     socket.on('pagePermissionUpdate', handlePagePermissionUpdate);
     socket.on('pagePermissionDelete', handlePagePermissionDelete);
@@ -527,6 +558,13 @@ const createSocketEventsChannel = () =>
       socket.off('pageCreate', handlePageCreate);
       socket.off('pageUpdate', handlePageUpdate);
       socket.off('pageDelete', handlePageDelete);
+
+      socket.off('sheetCreate', handleSheetCreate);
+      socket.off('sheetUpdate', handleSheetUpdate);
+      socket.off('sheetDelete', handleSheetDelete);
+      socket.off('sheetPermissionCreate', handleSheetPermissionCreate);
+      socket.off('sheetPermissionUpdate', handleSheetPermissionUpdate);
+      socket.off('sheetPermissionDelete', handleSheetPermissionDelete);
 
       socket.off('pagePermissionCreate', handlePagePermissionCreate);
       socket.off('pagePermissionUpdate', handlePagePermissionUpdate);

@@ -92,17 +92,19 @@ module.exports = {
             item: sheet,
           },
         })),
-        ..._.flatMap(gainedSheets, (sheet) => after.grantsBySheetId[sheet.id] || []).map((grant) => ({
-          event: 'sheetPermissionCreate',
-          data: {
-            item: grant,
-            included: {
-              users: grantUserById[grant.userId]
-                ? [sails.helpers.users.presentOne(grantUserById[grant.userId], {})]
-                : [],
+        ..._.flatMap(gainedSheets, (sheet) => after.grantsBySheetId[sheet.id] || []).map(
+          (grant) => ({
+            event: 'sheetPermissionCreate',
+            data: {
+              item: grant,
+              included: {
+                users: grantUserById[grant.userId]
+                  ? [sails.helpers.users.presentOne(grantUserById[grant.userId], {})]
+                  : [],
+              },
             },
-          },
-        })),
+          }),
+        ),
       ];
 
       // eslint-disable-next-line no-await-in-loop

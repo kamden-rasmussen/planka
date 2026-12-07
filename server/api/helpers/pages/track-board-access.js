@@ -44,9 +44,10 @@ module.exports = {
 
     // eslint-disable-next-line no-restricted-syntax
     for (const projectId of projectIds) {
-      // eslint-disable-next-line no-await-in-loop
       before.push({
+        // eslint-disable-next-line no-await-in-loop
         pages: await sails.helpers.pages.getAccessSnapshot(projectId),
+        // eslint-disable-next-line no-await-in-loop
         sheets: await sails.helpers.sheets.getAccessSnapshot(projectId),
       });
     }
@@ -59,8 +60,18 @@ module.exports = {
 
       // eslint-disable-next-line no-await-in-loop
       await sails.helpers.pages.broadcastAccessChanges.with({
-        before: before[i],
+        before: before[i].pages,
         after,
+      });
+
+      // Sheets are filed under boards too
+      // eslint-disable-next-line no-await-in-loop
+      const sheetsAfter = await sails.helpers.sheets.getAccessSnapshot(projectIds[i]);
+
+      // eslint-disable-next-line no-await-in-loop
+      await sails.helpers.sheets.broadcastAccessChanges.with({
+        before: before[i].sheets,
+        after: sheetsAfter,
       });
     }
 

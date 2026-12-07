@@ -91,7 +91,9 @@ module.exports = {
         (grant) => getGrantRights(grant).canRead,
       );
 
-      const grantedSheets = await Sheet.qm.getByIds(sails.helpers.utils.mapRecords(grants, 'sheetId'));
+      const grantedSheets = await Sheet.qm.getByIds(
+        sails.helpers.utils.mapRecords(grants, 'sheetId'),
+      );
 
       // Sheets filed under the user's boards, when board members can read sheets
       const boardIds = await sails.helpers.sheets.getReadableBoardIds(currentUser.id);
@@ -101,10 +103,7 @@ module.exports = {
         (sheet) => !managerProjectIds.includes(sheet.projectId),
       );
 
-      sheets = _.sortBy(_.uniqBy([...managerSheets, ...topSheets], 'id'), [
-        'position',
-        'id',
-      ]);
+      sheets = _.sortBy(_.uniqBy([...managerSheets, ...topSheets], 'id'), ['position', 'id']);
     }
 
     const sheetPermissions = await SheetPermission.qm.getBySheetIds(

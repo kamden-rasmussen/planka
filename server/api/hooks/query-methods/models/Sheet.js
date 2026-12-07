@@ -3,13 +3,19 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-const defaultFind = (criteria, { sort = 'id' } = {}) => Sheet.find(criteria).sort(sort);
+// The Yjs document and the JSON snapshot are not part of a sheet item (see `getDataById`)
+const omitContent = (record) => (record ? _.omit(record, ['data', 'yjs_state']) : record);
+
+const omitContents = (records) => records.map(omitContent);
+
+const defaultFind = async (criteria, { sort = 'id' } = {}) =>
+  omitContents(await Sheet.find(criteria).sort(sort));
 
 /* Query methods */
 
-const create = (arrayOfValues) => Sheet.createEach(arrayOfValues).fetch();
+const create = async (arrayOfValues) => omitContents(await Sheet.createEach(arrayOfValues).fetch());
 
-const createOne = (values) => Sheet.create({ ...values }).fetch();
+const createOne = async (values) => omitContent(await Sheet.create({ ...values }).fetch());
 
 const getByIds = (ids, { sort = ['position', 'id'] } = {}) => defaultFind(ids, { sort });
 
@@ -44,7 +50,7 @@ const getByBoardIds = (boardIds) =>
     boardId: boardIds,
   });
 
-const getOneById = (id, { projectId } = {}) => {
+const getOneById = async (id, { projectId } = {}) => {
   const criteria = {
     id,
   };
@@ -53,7 +59,7 @@ const getOneById = (id, { projectId } = {}) => {
     criteria.projectId = projectId;
   }
 
-  return Sheet.findOne(criteria);
+  return omitContent(await Sheet.findOne(criteria));
 };
 
 // The JSON snapshot of the sheet (see the swagger of `PATCH /sheets/:id`), null if there is none
@@ -73,14 +79,16 @@ const setDataById = (id, data) =>
 const setYjsStateById = (id, state) =>
   sails.sendNativeQuery('UPDATE sheet SET yjs_state = $1 WHERE id = $2', [Buffer.from(state), id]);
 
-const update = (criteria, values) => Sheet.update(criteria).set(values).fetch();
+const update = async (criteria, values) =>
+  omitContents(await Sheet.update(criteria).set(values).fetch());
 
-const updateOne = (criteria, values) => Sheet.updateOne(criteria).set({ ...values });
+const updateOne = async (criteria, values) =>
+  omitContent(await Sheet.updateOne(criteria).set({ ...values }));
 
 // eslint-disable-next-line no-underscore-dangle
-const delete_ = (criteria) => Sheet.destroy(criteria).fetch();
+const delete_ = async (criteria) => omitContents(await Sheet.destroy(criteria).fetch());
 
-const deleteOne = (criteria) => Sheet.destroyOne(criteria);
+const deleteOne = async (criteria) => omitContent(await Sheet.destroyOne(criteria));
 
 module.exports = {
   create,

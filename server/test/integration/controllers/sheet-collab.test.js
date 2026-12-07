@@ -2,7 +2,7 @@ const { expect } = require('chai');
 const socketIOClient = require('socket.io-client');
 const Y = require('yjs');
 
-const { createUser, createProject, createBoard, addBoardMember, makeApi } = require('../../fixtures');
+const { createUser, createProject, createBoard, makeApi } = require('../../fixtures');
 const sheetCollab = require('../../../utils/sheet-collab');
 
 const encode = (buffer) => Buffer.from(buffer).toString('base64');
@@ -170,8 +170,7 @@ describe('Sheet collab (controllers)', () => {
 
     project = await createProject(users.manager, { name: 'Sheet collab project' });
 
-    const board = await createBoard(project, users.manager);
-    await addBoardMember(board, users.manager);
+    await createBoard(project, users.manager);
   });
 
   afterEach(async () => {
@@ -215,7 +214,7 @@ describe('Sheet collab (controllers)', () => {
     // eslint-disable-next-line no-restricted-syntax
     for (const [action, data] of [
       ['join', {}],
-      ['update', { update: encode(new Y.Doc()) }],
+      ['update', { update: encode(Y.encodeStateAsUpdate(new Y.Doc())) }],
       ['awareness', { update: 'AA==' }],
     ]) {
       // eslint-disable-next-line no-await-in-loop

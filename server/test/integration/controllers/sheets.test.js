@@ -169,7 +169,11 @@ describe('Sheets (controllers)', () => {
       expect(item).to.not.have.property('data');
       expect(response.body.included.projects.map(({ id }) => id)).to.include(project.id);
       expect(response.body.included.boards.map(({ id }) => id)).to.include(board.id);
-      expect(response.body.included).to.include.keys('sheetPermissions', 'users', 'projectManagers');
+      expect(response.body.included).to.include.keys(
+        'sheetPermissions',
+        'users',
+        'projectManagers',
+      );
     });
 
     it('returns the data of a sheet', async () => {
@@ -324,8 +328,7 @@ describe('Sheets (controllers)', () => {
     it('lists the sheets by access: admins see all of them, outsiders none of them', async () => {
       const sheet = await makeSheet();
 
-      const idsOf = async (key) =>
-        (await api[key].get('/sheets')).body.items.map(({ id }) => id);
+      const idsOf = async (key) => (await api[key].get('/sheets')).body.items.map(({ id }) => id);
 
       expect(await idsOf('admin')).to.include(sheet.id);
       expect(await idsOf('manager')).to.include(sheet.id);
@@ -338,9 +341,7 @@ describe('Sheets (controllers)', () => {
       const sheet = await createSheet('manager', { name: 'Hidden' }, privateProject.id);
 
       expect((await api.admin.get(`/sheets/${sheet.id}`)).status).to.equal(200);
-      expect((await api.admin.get('/sheets')).body.items.map(({ id }) => id)).to.include(
-        sheet.id,
-      );
+      expect((await api.admin.get('/sheets')).body.items.map(({ id }) => id)).to.include(sheet.id);
     });
 
     it('requires being a manager or a board member to create a sheet', async () => {
@@ -389,9 +390,7 @@ describe('Sheets (controllers)', () => {
       expect(response.body.items[0]).to.not.have.property('email');
 
       expect((await api.reader.get(`/sheets/${sheet.id}/shareable-users`)).status).to.equal(403);
-      expect((await api.outsider.get(`/sheets/${sheet.id}/shareable-users`)).status).to.equal(
-        404,
-      );
+      expect((await api.outsider.get(`/sheets/${sheet.id}/shareable-users`)).status).to.equal(404);
     });
   });
 
@@ -495,12 +494,8 @@ describe('Sheets (controllers)', () => {
         projectId: project.id,
       });
       expect(ownerResponse.body.item.id).to.not.equal(template.id);
-      expect(await Sheet.qm.getDataById(ownerResponse.body.item.id)).to.deep.equal(
-        buildSnapshot(),
-      );
-      expect(await SheetPermission.qm.getBySheetId(ownerResponse.body.item.id)).to.have.lengthOf(
-        0,
-      );
+      expect(await Sheet.qm.getDataById(ownerResponse.body.item.id)).to.deep.equal(buildSnapshot());
+      expect(await SheetPermission.qm.getBySheetId(ownerResponse.body.item.id)).to.have.lengthOf(0);
     });
 
     it('duplicates a sheet without its rows', async () => {
@@ -640,7 +635,10 @@ describe('Sheets (controllers)', () => {
 
       // Serialized from the server's document
       const doc = new Y.Doc({ gc: false });
-      Y.applyUpdate(doc, buildState(data));
+      const { rows } = await sails.sendNativeQuery('SELECT yjs_state FROM sheet WHERE id = $1', [
+        sheet.id,
+      ]);
+      Y.applyUpdate(doc, new Uint8Array(rows[0].yjs_state));
       const currentSnapshot = encode(Y.encodeSnapshot(Y.snapshot(doc)));
 
       const currentResponse = await patchData(newData, {
@@ -678,7 +676,9 @@ describe('Sheets (controllers)', () => {
 
       expect(response.status).to.equal(200);
       expect(response.headers['content-type']).to.match(/^text\/csv/);
-      expect(response.headers['content-disposition']).to.match(/^attachment; filename="[^"]+\.csv"$/);
+      expect(response.headers['content-disposition']).to.match(
+        /^attachment; filename="[^"]+\.csv"$/,
+      );
 
       expect(response.text).to.equal(
         [

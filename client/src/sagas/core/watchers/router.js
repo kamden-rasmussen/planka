@@ -12,5 +12,6 @@ export default function* routerWatchers() {
   yield takeEvery(LOCATION_CHANGE_HANDLE, function* handleLocationChange() {
     yield call(services.handleLocationChange);
     yield call(services.fetchPagesForCurrentLocation);
+    yield call(services.fetchSheetsForCurrentLocation);
   });
 }

@@ -20,8 +20,9 @@ const Fixed = React.memo(() => {
   const { projectId } = useSelector(selectors.selectPath);
   const board = useSelector(selectors.selectCurrentBoard);
   const isPagesAppActive = useSelector(selectors.selectIsPagesAppActive);
+  const isSheetsAppActive = useSelector(selectors.selectIsSheetsAppActive);
 
-  if (isPagesAppActive) {
+  if (isPagesAppActive || isSheetsAppActive) {
     return (
       <div className={styles.wrapper}>
         <Header />

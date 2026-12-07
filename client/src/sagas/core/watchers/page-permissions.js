@@ -18,6 +18,9 @@ export default function* pagePermissionsWatchers() {
       ({ payload: { pagePermission, users } }) =>
         services.handlePagePermissionCreate(pagePermission, users),
     ),
+    takeEvery(EntryActionTypes.PAGE_SHAREABLE_USERS_FETCH_HANDLE, ({ payload: { users } }) =>
+      services.handlePageShareableUsersFetch(users),
+    ),
     takeEvery(EntryActionTypes.PAGE_PERMISSION_UPDATE, ({ payload: { id, data } }) =>
       services.updatePagePermission(id, data),
     ),

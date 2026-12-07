@@ -125,6 +125,7 @@ export default {
       contentExceedsLimit: 'Content exceeds {{limit}}',
       contentOfThisAttachmentIsTooBigToDisplay: 'Content of this attachment is too big to display.',
       copy_inline: 'copy',
+      couldNotLoadUsers: 'Could not load users.',
       createBoard_title: 'Create Board',
       createCustomFieldGroup_title: 'Create Custom Field Group',
       createLabel_title: 'Create Label',
@@ -258,6 +259,7 @@ export default {
       noLists: 'No lists',
       noProjects: 'No projects',
       noUnreadNotifications: 'No unread notifications.',
+      noUsersFound: 'No users found.',
       notifications: 'Notifications',
       oldestFirst: 'Oldest first',
       onlyOneManagerShouldRemainToMakeThisProjectPrivate:

@@ -3,89 +3,152 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback, useEffect, useMemo } from 'react';
+import debounce from 'lodash/debounce';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
+import { Loader } from 'semantic-ui-react';
 import { Input, Popup } from '../../../lib/custom-ui';
 
+import api from '../../../api';
 import selectors from '../../../selectors';
+import entryActions from '../../../entry-actions';
 import { useField, useNestedRef } from '../../../hooks';
 import User from '../../board-memberships/BoardMemberships/AddStep/User';
 
 import styles from './AddStep.module.scss';
 
-// Picks a user (used to grant access and to transfer the ownership).
-const AddStep = React.memo(({ title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
-  const users = useSelector(selectors.selectActiveUsers);
+const SEARCH_DEBOUNCE = 300;
 
-  const [t] = useTranslation();
-  const [search, handleSearchChange] = useField('');
-  const cleanSearch = useMemo(() => search.trim().toLowerCase(), [search]);
+// Picks a user (used to grant access and to transfer the ownership). The candidates are searched
+// on the server (only the users related to the page can be found, unless the user is an admin).
+const AddStep = React.memo(
+  ({ pageId, title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
+    const accessToken = useSelector(selectors.selectAccessToken);
 
-  const filteredUsers = useMemo(
-    () =>
-      users.filter(
-        (user) =>
-          !excludedUserIds.includes(user.id) &&
-          (user.name.toLowerCase().includes(cleanSearch) ||
-            (user.username && user.username.includes(cleanSearch))),
-      ),
-    [users, excludedUserIds, cleanSearch],
-  );
+    const dispatch = useDispatch();
+    const [t] = useTranslation();
+    const [search, handleSearchChange] = useField('');
+    const [foundUsers, setFoundUsers] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [hasFailed, setHasFailed] = useState(false);
+    const lastRequestIdRef = useRef(0);
 
-  const [searchFieldRef, handleSearchFieldRef] = useNestedRef('inputRef');
+    const fetchUsers = useMemo(
+      () =>
+        debounce(async (nextSearch) => {
+          lastRequestIdRef.current += 1;
+          const requestId = lastRequestIdRef.current;
 
-  const handleUserSelect = useCallback(
-    (userId) => {
-      onSelect(userId);
-    },
-    [onSelect],
-  );
+          let items;
+          try {
+            ({ items } = await api.getPageShareableUsers(pageId, nextSearch.trim(), {
+              Authorization: `Bearer ${accessToken}`,
+            }));
+          } catch {
+            if (requestId === lastRequestIdRef.current) {
+              setHasFailed(true);
+              setIsLoading(false);
+            }
 
-  useEffect(() => {
-    if (searchFieldRef.current) {
-      searchFieldRef.current.focus({
-        preventScroll: true,
-      });
-    }
-  }, [searchFieldRef]);
+            return;
+          }
 
-  return (
-    <>
-      <Popup.Header onBack={onBack}>
-        {t(title, {
-          context: 'title',
-        })}
-      </Popup.Header>
-      <Popup.Content>
-        <Input
-          fluid
-          ref={handleSearchFieldRef}
-          value={search}
-          placeholder={t('common.searchUsers')}
-          maxLength={128}
-          icon="search"
-          onChange={handleSearchChange}
-        />
-        {filteredUsers.length > 0 && (
-          <div className={styles.users}>
-            {filteredUsers.map((user) => (
-              <User
-                key={user.id}
-                id={user.id}
-                isActive={activeUserIds.includes(user.id)}
-                onSelect={handleUserSelect}
-              />
-            ))}
-          </div>
-        )}
-      </Popup.Content>
-    </>
-  );
-});
+          // Ignore the responses of outdated searches
+          if (requestId !== lastRequestIdRef.current) {
+            return;
+          }
+
+          dispatch(entryActions.handlePageShareableUsersFetch(items));
+
+          setFoundUsers(items);
+          setHasFailed(false);
+          setIsLoading(false);
+        }, SEARCH_DEBOUNCE),
+      [pageId, accessToken, dispatch],
+    );
+
+    useEffect(() => {
+      setIsLoading(true);
+      fetchUsers(search);
+    }, [fetchUsers, search]);
+
+    useEffect(
+      () => () => {
+        fetchUsers.cancel();
+        lastRequestIdRef.current += 1;
+      },
+      [fetchUsers],
+    );
+
+    const filteredUsers = useMemo(
+      () => foundUsers.filter((user) => !excludedUserIds.includes(user.id)),
+      [foundUsers, excludedUserIds],
+    );
+
+    const [searchFieldRef, handleSearchFieldRef] = useNestedRef('inputRef');
+
+    const handleUserSelect = useCallback(
+      (userId) => {
+        onSelect(userId);
+      },
+      [onSelect],
+    );
+
+    useEffect(() => {
+      if (searchFieldRef.current) {
+        searchFieldRef.current.focus({
+          preventScroll: true,
+        });
+      }
+    }, [searchFieldRef]);
+
+    return (
+      <>
+        <Popup.Header onBack={onBack}>
+          {t(title, {
+            context: 'title',
+          })}
+        </Popup.Header>
+        <Popup.Content>
+          <Input
+            fluid
+            ref={handleSearchFieldRef}
+            value={search}
+            placeholder={t('common.searchUsers')}
+            maxLength={128}
+            icon="search"
+            onChange={handleSearchChange}
+          />
+          {isLoading && filteredUsers.length === 0 && (
+            <Loader active inline="centered" size="small" />
+          )}
+          {!isLoading && filteredUsers.length === 0 && (
+            <div className={styles.empty}>
+              {hasFailed ? t('common.couldNotLoadUsers') : t('common.noUsersFound')}
+            </div>
+          )}
+          {filteredUsers.length > 0 && (
+            <div className={styles.users}>
+              {filteredUsers.map((user) => (
+                <User
+                  key={user.id}
+                  id={user.id}
+                  isActive={activeUserIds.includes(user.id)}
+                  onSelect={handleUserSelect}
+                />
+              ))}
+            </div>
+          )}
+        </Popup.Content>
+      </>
+    );
+  },
+);
 
 AddStep.propTypes = {
+  pageId: PropTypes.string.isRequired,
   title: PropTypes.string,
   excludedUserIds: PropTypes.arrayOf(PropTypes.string),
   activeUserIds: PropTypes.arrayOf(PropTypes.string),

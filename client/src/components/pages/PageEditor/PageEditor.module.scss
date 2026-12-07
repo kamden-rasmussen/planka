@@ -3,53 +3,263 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../theme' as *;
+
+$cut-title-height: 38px;
+
 :global(#app) {
   .editor {
+    /* The page's own tokens drive Gravity's (light chrome, dark theme) */
+    --g-color-text-primary: var(--pg-text);
+    --g-color-text-secondary: var(--pg-muted);
+    --g-color-base-background: var(--pg-bg);
+    --g-color-line-generic: var(--pg-border);
+    --g-color-base-simple-hover: var(--pg-hover);
+    --g-color-base-selection: var(--pg-select);
+
     min-height: 200px;
 
     :global {
       .g-md-wysiwyg-editor__editor {
-        background: #fff;
+        background: transparent;
+        overflow: visible;
       }
 
+      /* Undo/redo only, and only where there are no keyboard shortcuts (touch screens) */
       .g-md-wysiwyg-editor__toolbar {
-        background: #f5f6f7;
-        z-index: 2000;
+        background: var(--pg-bg);
+        border: 0;
+        display: none;
+        padding: 0 0 4px;
+        z-index: $z-editor-toolbar;
+
+        @media only screen and (width < $drawer-breakpoint) {
+          display: block;
+        }
+
+        .g-md-toolbar-button {
+          height: 44px;
+          min-width: 44px;
+        }
       }
 
       .yfm-editor {
-        height: 100%;
+        height: auto;
+        padding: 0;
       }
 
-      /* Remote cursors (y-prosemirror) */
-      .ProseMirror-yjs-cursor {
-        border-left: 1px solid;
-        border-right: 1px solid;
-        margin-left: -1px;
-        margin-right: -1px;
-        pointer-events: none;
-        position: relative;
-        word-break: normal;
-      }
+      .ProseMirror {
+        color: var(--pg-text);
+        font-family: $pages-font;
+        font-size: 16px;
+        line-height: 1.6;
+        outline: none;
+        min-height: 160px;
 
-      .ProseMirror-yjs-cursor > div {
-        border-radius: 3px 3px 3px 0;
-        color: #fff;
-        font-size: 12px;
-        font-style: normal;
-        font-weight: 600;
-        left: -1px;
-        line-height: normal;
-        padding: 0 3px;
-        position: absolute;
-        top: -1.3em;
-        user-select: none;
-        white-space: nowrap;
+        > :first-child {
+          margin-top: 0;
+        }
+
+        p {
+          margin: 0 0 6px;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+          color: var(--pg-text);
+          font-weight: 700;
+          letter-spacing: -0.01em;
+          line-height: 1.25;
+          margin: 28px 0 8px;
+        }
+
+        h1 {
+          font-size: 30px;
+        }
+
+        h2 {
+          font-size: 24px;
+        }
+
+        h3 {
+          font-size: 20px;
+        }
+
+        h4 {
+          font-size: 17px;
+        }
+
+        ul,
+        ol {
+          margin: 0 0 6px;
+          padding-left: 24px;
+
+          li {
+            margin: 2px 0;
+          }
+        }
+
+        hr {
+          background: var(--pg-border);
+          border: 0;
+          height: 1px;
+          margin: 20px 0;
+        }
+
+        mark {
+          background: var(--pg-mark);
+          border-radius: 3px;
+          color: var(--pg-mark-text);
+          padding: 1px 2px;
+        }
+
+        a {
+          color: var(--pg-accent);
+        }
+
+        ::selection {
+          background: var(--pg-select);
+        }
+
+        /* YFM cut blocks as toggles with a rotating triangle */
+        .yfm-cut {
+          border: 0;
+          margin: 6px 0;
+          position: relative;
+          transition: none;
+
+          &:hover,
+          &.yfm-cut-active {
+            border: 0;
+          }
+
+          > .yfm-cut-title {
+            align-items: center;
+            border-radius: 8px;
+            display: flex;
+            font-size: 20px;
+            font-weight: 600;
+            margin-left: -6px;
+            min-height: $cut-title-height;
+            padding: 4px 6px 4px 34px;
+
+            &:hover {
+              background: var(--pg-hover);
+            }
+
+            &:before {
+              background: var(--pg-faint);
+              background-image: none;
+              clip-path: polygon(8px 5px, 18px 12px, 8px 19px);
+              height: 24px;
+              left: 6px;
+              top: 50%;
+              transform: translateY(-50%) rotate(0deg);
+              transition: transform 0.15s;
+              width: 24px;
+            }
+          }
+
+          &.yfm-cut-open > .yfm-cut-title:before {
+            transform: translateY(-50%) rotate(90deg);
+          }
+
+          > .yfm-cut-content {
+            overflow: visible;
+            padding: 2px 0 12px 28px;
+          }
+
+          &.yfm-cut-open > .yfm-cut-content {
+            display: block;
+          }
+
+          /*
+           * "N items" next to a collapsed toggle: the hidden content stays laid out (as an
+           * empty strip) so that its blocks, and list items, can be counted with a CSS counter.
+           */
+          &:not(.yfm-cut-open) > .yfm-cut-content {
+            counter-reset: cut-items;
+            display: block;
+            height: $cut-title-height;
+            padding: 0;
+            pointer-events: none;
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 50%;
+
+            > * {
+              counter-increment: cut-items;
+              height: 0;
+              margin: 0;
+              overflow: hidden;
+              padding: 0;
+              visibility: hidden;
+            }
+
+            > ul,
+            > ol {
+              counter-increment: none;
+
+              > li {
+                counter-increment: cut-items;
+              }
+            }
+
+            &:after {
+              color: var(--pg-faint);
+              content: counter(cut-items) ' items';
+              display: block;
+              font-size: 13px;
+              font-weight: 400;
+              line-height: $cut-title-height;
+              position: absolute;
+              right: 6px;
+              text-align: right;
+              top: 0;
+            }
+
+            &:has(> p:only-child):after,
+            &:has(> ul:only-child > li:only-child):after,
+            &:has(> ol:only-child > li:only-child):after {
+              content: '1 item';
+            }
+          }
+        }
+
+        /* Remote cursors (y-prosemirror) with the name of their user */
+        .ProseMirror-yjs-cursor {
+          border-left: 2px solid;
+          border-right: 0;
+          margin-left: -1px;
+          margin-right: -1px;
+          pointer-events: none;
+          position: relative;
+          word-break: normal;
+        }
+
+        .ProseMirror-yjs-cursor > div {
+          border-radius: 4px 4px 4px 0;
+          color: #fff;
+          font-size: 11px;
+          font-style: normal;
+          font-weight: 600;
+          left: -2px;
+          line-height: normal;
+          padding: 1px 6px;
+          position: absolute;
+          top: -1.55em;
+          user-select: none;
+          white-space: nowrap;
+        }
       }
     }
   }
 
   .fallback {
+    color: var(--pg-text);
     overflow-wrap: anywhere;
   }
 
@@ -58,40 +268,14 @@
     position: relative;
   }
 
-  .presence {
-    display: flex;
-    gap: 4px;
-    justify-content: flex-end;
-    margin-bottom: 8px;
-    min-height: 26px;
-  }
-
-  .presenceUser {
-    align-items: center;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px rgba(9, 30, 66, 0.13);
-    color: #fff;
-    cursor: default;
-    display: inline-flex;
-    font-size: 11px;
-    font-weight: 700;
-    height: 26px;
-    justify-content: center;
-    width: 26px;
-  }
-
   .session {
     position: relative;
   }
 
   .wrapper {
-    --g-md-editor-padding: 6px 12px;
-    --g-md-toolbar-padding: 6px 12px;
-    --g-md-toolbar-sticky-offset: -21px;
-
-    border: 1px solid rgba(9, 30, 66, 0.13);
-    border-radius: 3px;
+    --g-md-editor-padding: 0;
+    --g-md-toolbar-padding: 0;
+    --g-md-toolbar-sticky-offset: 0;
   }
 
   .wrapperHidden {
@@ -99,8 +283,6 @@
   }
 
   .wrapperReadOnly {
-    border-color: transparent;
-
     .editor {
       min-height: 0;
     }

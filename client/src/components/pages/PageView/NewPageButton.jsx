@@ -3,54 +3,59 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'semantic-ui-react';
-import { usePopup } from '../../../lib/popup';
 
 import selectors from '../../../selectors';
-import entryActions from '../../../entry-actions';
-import PageNameStep from '../PageNameStep';
+import NewPageModal from '../NewPageModal';
 
 import styles from './NewPageButton.module.scss';
 
-// Creates a root page in the project (shown to those who can create one)
+// Opens the New page dialog of the Pages home (project preselected) for those who can create pages
 const NewPageButton = React.memo(({ projectId }) => {
-  const canCreateRoot = useSelector((state) =>
-    selectors.selectCanCurrentUserCreateRootPage(state, projectId),
-  );
+  const groups = useSelector(selectors.selectPagesHomeGroupsForCurrentUser);
 
-  const dispatch = useDispatch();
   const [t] = useTranslation();
+  const [isOpened, setIsOpened] = useState(false);
 
-  const handleCreate = useCallback(
-    (name) => {
-      dispatch(
-        entryActions.createPage(projectId, {
-          name,
-        }),
-      );
-    },
-    [projectId, dispatch],
+  const projects = useMemo(
+    () =>
+      groups
+        .filter((group) => group.canAdd)
+        .map((group) => ({
+          id: group.projectId,
+          name: group.projectName,
+          boards: group.boards,
+          templates: group.templates,
+        })),
+    [groups],
   );
 
-  const NewPagePopup = usePopup(PageNameStep, {
-    position: 'top left',
-  });
+  const handleClick = useCallback(() => {
+    setIsOpened(true);
+  }, []);
 
-  if (!canCreateRoot) {
+  const handleClose = useCallback(() => {
+    setIsOpened(false);
+  }, []);
+
+  if (projects.length === 0) {
     return null;
   }
 
   return (
-    <NewPagePopup title="common.newPage" buttonContent="action.createPage" onSubmit={handleCreate}>
-      <button type="button" className={styles.button}>
+    <>
+      <button type="button" className={styles.button} onClick={handleClick}>
         <Icon fitted name="plus" className={styles.icon} />
         {t('action.newPage')}
       </button>
-    </NewPagePopup>
+      {isOpened && (
+        <NewPageModal projects={projects} defaultProjectId={projectId} onClose={handleClose} />
+      )}
+    </>
   );
 });
 

@@ -75,10 +75,7 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
     shallowEqual,
   );
 
-  const boardNameById = useSelector(
-    (state) => selectBoardNameById(state, projectId),
-    shallowEqual,
-  );
+  const boardNameById = useSelector((state) => selectBoardNameById(state, projectId), shallowEqual);
 
   const grantedPageIds = useSelector(
     (state) => selectGrantedPageIds(state, projectId),

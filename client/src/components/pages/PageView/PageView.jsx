@@ -82,7 +82,11 @@ const PageView = React.memo(({ id }) => {
         />
       )}
       <main className={styles.main}>
-        <PageContent id={id} isDrawerOpened={isDrawerOpened} onDrawerToggle={handleDrawerToggleClick} />
+        <PageContent
+          id={id}
+          isDrawerOpened={isDrawerOpened}
+          onDrawerToggle={handleDrawerToggleClick}
+        />
       </main>
     </div>
   );

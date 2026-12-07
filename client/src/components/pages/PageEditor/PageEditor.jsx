@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import PropTypes from 'prop-types';
+import { ThemeProvider } from '@gravity-ui/uikit';
 
 import Session from './Session';
 
@@ -52,17 +53,20 @@ const PageEditor = React.forwardRef(({ pageId, content, canWrite, onCutsChange }
     return null;
   }
 
+  // The editor chrome (its popups too) follows the system light/dark setting, like the page
   return (
-    <Session
-      key={`${pageId}:${sessionIndex}:${isWritable}`}
-      ref={sessionRef}
-      pageId={pageId}
-      content={content}
-      canWrite={isWritable}
-      onCutsChange={onCutsChange}
-      onReset={handleReset}
-      onWriteDenied={handleWriteDenied}
-    />
+    <ThemeProvider theme="system">
+      <Session
+        key={`${pageId}:${sessionIndex}:${isWritable}`}
+        ref={sessionRef}
+        pageId={pageId}
+        content={content}
+        canWrite={isWritable}
+        onCutsChange={onCutsChange}
+        onReset={handleReset}
+        onWriteDenied={handleWriteDenied}
+      />
+    </ThemeProvider>
   );
 });
 

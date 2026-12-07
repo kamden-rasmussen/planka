@@ -96,7 +96,7 @@ const Header = React.memo(() => {
   const UserActionsPopup = usePopup(UserActionsStep, POPUP_PROPS);
 
   return (
-    <div className={styles.wrapper}>
+    <div className={classNames(styles.wrapper, isPagesAppActive && styles.wrapperPages)}>
       {(!project || isPagesAppActive) && (
         <Link to={Paths.ROOT} className={classNames(styles.logo, styles.title)}>
           PLANKA

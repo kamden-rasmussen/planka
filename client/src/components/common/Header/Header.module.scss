@@ -3,7 +3,58 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../pages/theme' as *;
+
 :global(#app) {
+  /* The Pages app has a light (or, following the system, dark) top bar, see pages/theme.scss */
+  .wrapperPages {
+    @include pages-tokens;
+
+    background: var(--pg-chrome);
+    border-bottom: 1px solid var(--pg-border);
+    color: var(--pg-text);
+    font-family: $pages-font;
+
+    .logo,
+    .menu,
+    .title {
+      color: var(--pg-text);
+    }
+
+    .item {
+      color: var(--pg-muted);
+
+      &:active,
+      &:hover {
+        color: var(--pg-text);
+      }
+    }
+
+    .itemHoverable:hover {
+      background: var(--pg-hover);
+    }
+
+    .apps {
+      border-right: 0;
+    }
+
+    .app {
+      border-radius: 8px;
+      margin: 8px 2px;
+      min-height: 0;
+    }
+
+    .appActive {
+      background: var(--pg-hover) !important;
+      color: var(--pg-text) !important;
+      font-weight: 600;
+    }
+
+    .appDisabled {
+      color: var(--pg-faint) !important;
+    }
+  }
+
   .app {
     font-size: 14px !important;
     padding: 0 12px !important;

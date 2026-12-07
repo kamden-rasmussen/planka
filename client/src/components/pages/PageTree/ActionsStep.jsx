@@ -15,6 +15,7 @@ import entryActions from '../../../entry-actions';
 import { useSteps } from '../../../hooks';
 import ConfirmationStep from '../../common/ConfirmationStep';
 import PageNameStep from '../PageNameStep';
+import MovePageToBoardStep from '../MovePageToBoardStep';
 
 import styles from './ActionsStep.module.scss';
 
@@ -23,6 +24,7 @@ const StepTypes = {
   ADD_SUBPAGE: 'ADD_SUBPAGE',
   DELETE: 'DELETE',
   LEAVE: 'LEAVE',
+  MOVE_TO_BOARD: 'MOVE_TO_BOARD',
 };
 
 const ActionsStep = React.memo(({ pageId, onChildCreate, onClose }) => {
@@ -118,6 +120,10 @@ const ActionsStep = React.memo(({ pageId, onChildCreate, onClose }) => {
     openStep(StepTypes.ADD_SUBPAGE);
   }, [openStep]);
 
+  const handleMoveToBoardClick = useCallback(() => {
+    openStep(StepTypes.MOVE_TO_BOARD);
+  }, [openStep]);
+
   const handleDeleteClick = useCallback(() => {
     openStep(StepTypes.DELETE);
   }, [openStep]);
@@ -145,6 +151,8 @@ const ActionsStep = React.memo(({ pageId, onChildCreate, onClose }) => {
             onClose={onClose}
           />
         );
+      case StepTypes.MOVE_TO_BOARD:
+        return <MovePageToBoardStep pageId={pageId} onBack={handleBack} onClose={onClose} />;
       case StepTypes.DELETE:
         return (
           <ConfirmationStep
@@ -197,6 +205,12 @@ const ActionsStep = React.memo(({ pageId, onChildCreate, onClose }) => {
             <Menu.Item className={styles.menuItem} onClick={handleDuplicateClick}>
               <Icon name="copy outline" className={styles.menuItemIcon} />
               {t('action.duplicate')}
+            </Menu.Item>
+          )}
+          {!page.parentId && permissions.canManage && (
+            <Menu.Item className={styles.menuItem} onClick={handleMoveToBoardClick}>
+              <Icon name="columns" className={styles.menuItemIcon} />
+              {t('action.moveToBoard')}
             </Menu.Item>
           )}
           {permissions.canDelete && (

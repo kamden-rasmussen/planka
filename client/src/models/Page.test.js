@@ -146,4 +146,28 @@ describe('Page model', () => {
     expect(session.Page.all().count()).toBe(0);
     expect(session.PagePermission.all().count()).toBe(0);
   });
+
+  test('keeps the board of the pages and upserts the fetched boards', () => {
+    const session = createSession();
+
+    reduce(session, {
+      type: ActionTypes.PAGES_FETCH__SUCCESS,
+      payload: {
+        pages: [
+          { id: '100', projectId: '10', parentId: null, position: 1, name: 'Root', boardId: '7' },
+        ],
+        boards: [{ id: '7', projectId: '10', position: 1, name: 'Sacrament' }],
+      },
+    });
+
+    expect(session.Page.withId('100').boardId).toBe('7');
+    expect(session.Board.withId('7').name).toBe('Sacrament');
+
+    reduce(session, {
+      type: ActionTypes.PAGE_UPDATE_HANDLE,
+      payload: { page: { id: '100', boardId: null } },
+    });
+
+    expect(session.Page.withId('100').boardId).toBe(null);
+  });
 });

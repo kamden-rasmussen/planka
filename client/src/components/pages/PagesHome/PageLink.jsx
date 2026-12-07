@@ -6,8 +6,8 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Icon } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
 import Paths from '../../../constants/Paths';
@@ -19,14 +19,27 @@ const PageLink = React.memo(({ id }) => {
 
   const page = useSelector((state) => selectPageById(state, id));
 
+  const [t, i18n] = useTranslation();
+
   if (!page) {
     return null;
   }
 
+  const editedAt = page.updatedAt || page.createdAt;
+
+  const meta = editedAt
+    ? t('common.editedOn', {
+        date: new Date(editedAt).toLocaleDateString(i18n.language, {
+          month: 'short',
+          day: 'numeric',
+        }),
+      })
+    : null;
+
   const contentNode = (
     <>
-      <Icon name="file alternate outline" className={styles.icon} />
-      <span className={styles.name}>{page.name}</span>
+      <div className={styles.name}>{page.name || t('common.untitledPage')}</div>
+      {meta && <div className={styles.meta}>{meta}</div>}
     </>
   );
 

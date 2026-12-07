@@ -4,29 +4,32 @@
  */
 
 :global(#app) {
-  .icon {
-    color: rgba(255, 255, 255, 0.6);
-    flex: 0 0 auto;
-    margin-right: 10px;
-  }
-
   .link {
-    align-items: center;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 6px;
-    color: #fff;
-    display: flex;
+    background: #ffffff;
+    border: 1px solid #f0f0ee;
+    border-radius: 8px;
+    color: #1f2328;
+    display: block;
+    margin-top: 6px;
     min-height: 44px;
-    padding: 10px 14px;
-    transition: background 0.15s ease;
+    padding: 10px;
+    transition: border-color 0.15s ease;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.14);
-      color: #fff;
+      border-color: #3b5bdb;
+      color: #1f2328;
     }
   }
 
+  .meta {
+    color: #9aa0a6;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
   .name {
+    font-size: 14px;
+    font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

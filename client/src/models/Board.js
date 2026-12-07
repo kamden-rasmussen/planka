@@ -123,6 +123,15 @@ export default class extends BaseModel {
           });
 
         break;
+      case ActionTypes.PAGES_FETCH__SUCCESS:
+        // Boards of the pages, and of the projects where pages can be created
+        if (payload.boards) {
+          payload.boards.forEach((board) => {
+            Board.upsert(board);
+          });
+        }
+
+        break;
       case ActionTypes.CORE_INITIALIZE:
         if (payload.board) {
           Board.upsert(prepareFetchedBoard(payload.board));

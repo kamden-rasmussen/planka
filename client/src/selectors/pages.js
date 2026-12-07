@@ -10,6 +10,7 @@ import { selectPath } from './router';
 import { selectCurrentUserId } from './users';
 import { isLocalId } from '../utils/local-id';
 import { comparePages } from '../utils/page-tree';
+import { groupRootPagesByBoard } from '../utils/pages-home';
 import { EMPTY_PAGE_PERMISSIONS } from '../utils/page-permissions';
 import { UserRoles } from '../constants/Enums';
 
@@ -94,12 +95,28 @@ const canUserCreateRootPage = (userModel, projectModel) => {
 export const selectPagesHomeGroupsForCurrentUser = createSelector(
   orm,
   (state) => selectCurrentUserId(state),
-  ({ User, Project, Page }, currentUserId) => {
+  ({ User, Project, Page, Board }, currentUserId) => {
     const userModel = User.withId(currentUserId);
 
     if (!userModel) {
       return [];
     }
+
+    const boardsByProjectId = {};
+
+    Board.all()
+      .toRefArray()
+      .forEach((board) => {
+        if (!boardsByProjectId[board.projectId]) {
+          boardsByProjectId[board.projectId] = [];
+        }
+
+        boardsByProjectId[board.projectId].push({
+          id: board.id,
+          name: board.name,
+          position: board.position,
+        });
+      });
 
     const pagesByProjectId = {};
 
@@ -127,20 +144,55 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
         const pages = pagesByProjectId[projectId] || [];
         const pageIds = new Set(pages.map((page) => page.id));
 
+        const rootPages = pages
+          .filter((page) => !page.parentId || !pageIds.has(page.parentId))
+          .sort(comparePages);
+
+        const boards = (boardsByProjectId[projectId] || []).sort(
+          (a, b) => a.position - b.position || comparePages(a, b),
+        );
+
+        const { boards: boardGroups, generalPageIds } = groupRootPagesByBoard(rootPages, boards);
+
         return {
           projectId,
+          boards,
+          boardGroups,
+          generalPageIds,
           projectName: projectModel ? projectModel.name : null,
           canAdd: !!projectModel && canUserCreateRootPage(userModel, projectModel),
-          rootPageIds: pages
-            .filter((page) => !page.parentId || !pageIds.has(page.parentId))
-            .sort(comparePages)
-            .map((page) => page.id),
+          rootPageIds: rootPages.map((page) => page.id),
+          // Root pages that can be copied into a new page
+          templates: rootPages.map((page) => ({
+            id: page.id,
+            name: page.name,
+            boardId: page.boardId || null,
+          })),
           pagesTotal: pages.length,
         };
       })
       .sort((a, b) => (a.projectName || '').localeCompare(b.projectName || ''));
   },
 );
+
+// The boards of a project a root page can be filed under: [{ id, name }]
+export const makeSelectBoardsForProjectId = () =>
+  createSelector(
+    orm,
+    (_, projectId) => projectId,
+    ({ Board }, projectId) =>
+      Board.filter({
+        projectId,
+      })
+        .toRefArray()
+        .sort((a, b) => a.position - b.position || comparePages(a, b))
+        .map((board) => ({
+          id: board.id,
+          name: board.name,
+        })),
+  );
+
+export const selectBoardsForProjectId = makeSelectBoardsForProjectId();
 
 // { canRead, canWrite, canDelete, canManage, isOwner } of the current user on the page
 export const makeSelectCurrentUserPermissionsForPage = () =>
@@ -322,6 +374,8 @@ export default {
   makeSelectPagesForTreeByProjectId,
   selectPagesForTreeByProjectId,
   selectPagesHomeGroupsForCurrentUser,
+  makeSelectBoardsForProjectId,
+  selectBoardsForProjectId,
   makeSelectCurrentUserPermissionsForPage,
   selectCurrentUserPermissionsForPage,
   makeSelectIsCurrentUserManagerForPage,

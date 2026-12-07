@@ -10,7 +10,7 @@ const fetchPages = () => ({
   payload: {},
 });
 
-fetchPages.success = (pages, pagePermissions, projects, projectManagers, users) => ({
+fetchPages.success = (pages, pagePermissions, projects, projectManagers, users, boards) => ({
   type: ActionTypes.PAGES_FETCH__SUCCESS,
   payload: {
     pages,
@@ -18,6 +18,7 @@ fetchPages.success = (pages, pagePermissions, projects, projectManagers, users) 
     projects,
     projectManagers,
     users,
+    boards,
   },
 });
 

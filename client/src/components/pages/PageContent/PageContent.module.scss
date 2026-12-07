@@ -9,7 +9,8 @@
   .article {
     box-sizing: border-box;
     margin: 0 auto;
-    max-width: 760px;
+    /* 760px content box at desktop: 760px + 2 x 32px side padding. */
+    max-width: 824px;
     padding: 48px 32px 96px;
     width: 100%;
 

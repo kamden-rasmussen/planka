@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+import { createElement } from 'react';
+
 /* eslint-disable import/no-unresolved */
 import { full as fullPreset } from '@gravity-ui/markdown-editor/_/modules/toolbars/presets';
 import { ActionName } from '@gravity-ui/markdown-editor/_/bundle/config/action-names';
@@ -37,6 +39,31 @@ const items = Object.fromEntries(
 items[ActionName.undo] = makeHistoryItem(fullPreset.items[ActionName.undo], UNDO_ACTION);
 items[ActionName.redo] = makeHistoryItem(fullPreset.items[ActionName.redo], REDO_ACTION);
 
+// The cut action inserts a collapsible block, so it is labelled "Toggle" with a disclosure arrow
+// instead of scissors. Inline SVG, because @gravity-ui/icons is not a direct dependency of the client.
+function ToggleIcon(props) {
+  return createElement(
+    'svg',
+    {
+      width: 16,
+      height: 16,
+      viewBox: '0 0 16 16',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.5,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      ...props,
+    },
+    createElement('path', { d: 'M6 3.5 10.5 8 6 12.5' }),
+  );
+}
+
+items[ActionName.cut] = {
+  ...fullPreset.items[ActionName.cut],
+  view: { ...fullPreset.items[ActionName.cut].view, icon: { data: ToggleIcon } },
+};
+
 /*
  * Light editor chrome: no heavy toolbar. Formatting is in the floating toolbar shown on a text
  * selection, blocks are inserted with the "/" menu. The main toolbar only keeps undo and redo (the
@@ -49,7 +76,7 @@ const orders = {
   [ToolbarName.wysiwygHidden]: [],
   [ToolbarName.wysiwygSelection]: [
     [ActionName.bold, ActionName.italic, ActionName.mark],
-    [ActionName.text, ActionName.cut],
+    [ActionName.text, ActionName.heading2, ActionName.cut],
     [ActionName.link],
   ],
   [ToolbarName.wysiwygSlash]: [

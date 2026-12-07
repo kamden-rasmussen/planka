@@ -43,6 +43,10 @@ export function* handlePagePermissionCreate(pagePermission, users) {
   yield put(actions.handlePagePermissionCreate(pagePermission, users));
 }
 
+export function* handlePageShareableUsersFetch(users) {
+  yield put(actions.handlePageShareableUsersFetch(users));
+}
+
 export function* updatePagePermission(id, data) {
   const prevPagePermission = yield select(selectors.selectPagePermissionById, id);
   const nextData = normalizeGrantRights(data);
@@ -87,6 +91,7 @@ export function* handlePagePermissionDelete(pagePermission) {
 export default {
   createPagePermission,
   handlePagePermissionCreate,
+  handlePageShareableUsersFetch,
   updatePagePermission,
   handlePagePermissionUpdate,
   deletePagePermission,

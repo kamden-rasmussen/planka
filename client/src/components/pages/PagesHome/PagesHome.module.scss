@@ -6,27 +6,64 @@
 :global(#app) {
   .content {
     margin: 0 auto;
-    max-width: 1080px;
-    padding: 24px 20px 40px;
+    max-width: 1120px;
+    padding: 40px 32px 80px;
+
+    @media (width < 600px) {
+      padding: 24px 16px 60px;
+    }
   }
 
   .empty {
-    color: rgba(255, 255, 255, 0.64);
+    color: #6b6f76;
     font-size: 16px;
+    margin-top: 40px;
+  }
+
+  .header {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: space-between;
+  }
+
+  .newButton {
+    background: #3b5bdb;
+    border: 0;
+    border-radius: 8px;
+    color: #ffffff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 16px;
+
+    &:hover {
+      background: #2f4ac0;
+    }
+  }
+
+  .subtitle {
+    color: #6b6f76;
+    font-size: 15px;
+    margin: 6px 0 0;
   }
 
   .title {
-    color: #fff;
-    font-size: 24px;
-    margin: 0 0 24px;
-  }
-
-  .titleIcon {
-    margin-right: 8px;
+    color: #1f2328;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
   }
 
   .wrapper {
+    background: #ffffff;
+    color: #1f2328;
     flex: 1 1 auto;
+    font-family: Inter, system-ui, sans-serif;
     -webkit-overflow-scrolling: touch;
     overflow-y: auto;
   }

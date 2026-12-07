@@ -4,6 +4,12 @@
  */
 
 :global(#app) {
+  .empty {
+    color: #6b808c;
+    padding: 12px 4px;
+    text-align: center;
+  }
+
   .users {
     margin-top: 8px;
     max-height: 60vh;

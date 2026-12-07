@@ -135,6 +135,7 @@ const PagePermissionsStep = React.memo(({ pageId, onClose }) => {
       case StepTypes.ADD:
         return (
           <AddStep
+            pageId={pageId}
             excludedUserIds={page.ownerUserId ? [page.ownerUserId] : []}
             activeUserIds={ownPagePermissions.map((pagePermission) => pagePermission.userId)}
             onSelect={handleUserSelect}
@@ -159,6 +160,7 @@ const PagePermissionsStep = React.memo(({ pageId, onClose }) => {
       case StepTypes.TRANSFER:
         return (
           <AddStep
+            pageId={pageId}
             title="common.transferOwnership"
             excludedUserIds={page.ownerUserId ? [page.ownerUserId] : []}
             onSelect={handleTransferUserSelect}

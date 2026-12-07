@@ -36,6 +36,13 @@ const handlePagePermissionCreate = (pagePermission, users) => ({
   },
 });
 
+const handlePageShareableUsersFetch = (users) => ({
+  type: ActionTypes.PAGE_SHAREABLE_USERS_FETCH_HANDLE,
+  payload: {
+    users,
+  },
+});
+
 const updatePagePermission = (id, data) => ({
   type: ActionTypes.PAGE_PERMISSION_UPDATE,
   payload: {
@@ -99,6 +106,7 @@ const handlePagePermissionDelete = (pagePermission) => ({
 export default {
   createPagePermission,
   handlePagePermissionCreate,
+  handlePageShareableUsersFetch,
   updatePagePermission,
   handlePagePermissionUpdate,
   deletePagePermission,

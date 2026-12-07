@@ -51,6 +51,11 @@
  *                 maxLength: 1048576
  *                 description: Markdown content of the page
  *                 example: "# Agenda"
+ *               boardId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: ID of a board of the project to file a root page under (not allowed for sub-pages)
+ *                 example: "1357158568008091268"
  *     responses:
  *       200:
  *         description: Page created successfully
@@ -71,6 +76,8 @@
  *         $ref: '#/components/responses/Forbidden'
  *       404:
  *         $ref: '#/components/responses/NotFound'
+ *       422:
+ *         $ref: '#/components/responses/UnprocessableEntity'
  */
 
 const { idInput } = require('../../../utils/inputs');
@@ -84,6 +91,9 @@ const Errors = {
   },
   PARENT_PAGE_NOT_FOUND: {
     parentPageNotFound: 'Parent page not found',
+  },
+  BOARD_MUST_BE_IN_PROJECT: {
+    boardMustBeInProject: 'Board must be a board of the project, and only root pages can have one',
   },
 };
 
@@ -113,6 +123,10 @@ module.exports = {
       maxLength: 1048576,
       allowNull: true,
     },
+    boardId: {
+      ...idInput,
+      allowNull: true,
+    },
   },
 
   exits: {
@@ -124,6 +138,9 @@ module.exports = {
     },
     parentPageNotFound: {
       responseType: 'notFound',
+    },
+    boardMustBeInProject: {
+      responseType: 'unprocessableEntity',
     },
   },
 
@@ -168,6 +185,20 @@ module.exports = {
     }
 
     const values = _.pick(inputs, ['position', 'name', 'content']);
+
+    if (inputs.boardId) {
+      if (parent) {
+        throw Errors.BOARD_MUST_BE_IN_PROJECT;
+      }
+
+      const board = await Board.qm.getOneById(inputs.boardId);
+
+      if (!board || board.projectId !== project.id) {
+        throw Errors.BOARD_MUST_BE_IN_PROJECT;
+      }
+
+      values.boardId = board.id;
+    }
 
     const page = await sails.helpers.pages.createOne.with({
       project,

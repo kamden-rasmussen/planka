@@ -175,6 +175,7 @@ module.exports.routes = {
   'PATCH /api/pages/:id': 'pages/update',
   'DELETE /api/pages/:id': 'pages/delete',
   'POST /api/pages/:id/duplicate': 'pages/duplicate',
+  'GET /api/pages/:id/shareable-users': 'pages/shareable-users',
 
   'POST /api/pages/:id/collab/join': 'page-collab/join',
   'POST /api/pages/:id/collab/update': 'page-collab/update',

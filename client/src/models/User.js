@@ -109,6 +109,7 @@ export default class extends BaseModel {
       case ActionTypes.PAGES_FETCH__SUCCESS:
       case ActionTypes.PAGE_FETCH__SUCCESS:
       case ActionTypes.PAGE_PERMISSION_CREATE_HANDLE:
+      case ActionTypes.PAGE_SHAREABLE_USERS_FETCH_HANDLE:
         if (payload.users) {
           payload.users.forEach((user) => {
             User.upsert(user);

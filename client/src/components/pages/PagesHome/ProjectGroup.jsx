@@ -3,99 +3,56 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import PropTypes from 'prop-types';
-import classNames from 'classnames';
-import { useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon } from 'semantic-ui-react';
-import { usePopup } from '../../../lib/popup';
 
-import entryActions from '../../../entry-actions';
-import { readCollapsedProjectIds, writeCollapsedProjectIds } from './collapsed-storage';
-import PageLink from './PageLink';
-import PageNameStep from '../PageNameStep';
+import { getProjectColor, getProjectInitial } from '../../../utils/pages-home';
+import BoardCard from './BoardCard';
 
 import styles from './ProjectGroup.module.scss';
 
-const ProjectGroup = React.memo(({ projectId, projectName, rootPageIds, canAdd }) => {
-  const dispatch = useDispatch();
+const ProjectGroup = React.memo(({ projectId, projectName, boardGroups, generalPageIds }) => {
   const [t] = useTranslation();
 
-  const [isCollapsed, setIsCollapsed] = useState(() =>
-    readCollapsedProjectIds().includes(projectId),
-  );
-
-  const handleToggleClick = useCallback(() => {
-    setIsCollapsed((prevIsCollapsed) => {
-      const nextIsCollapsed = !prevIsCollapsed;
-      const collapsedIds = readCollapsedProjectIds().filter((id) => id !== projectId);
-
-      writeCollapsedProjectIds(nextIsCollapsed ? [...collapsedIds, projectId] : collapsedIds);
-      return nextIsCollapsed;
-    });
-  }, [projectId]);
-
-  const handleCreate = useCallback(
-    (name) => {
-      dispatch(
-        entryActions.createPage(projectId, {
-          name,
-        }),
-      );
-    },
-    [projectId, dispatch],
-  );
-
-  const NewPagePopup = usePopup(PageNameStep);
+  const name = projectName || t('common.unknownProject');
+  const isEmpty = boardGroups.length === 0 && generalPageIds.length === 0;
 
   return (
-    <div className={styles.wrapper}>
-      <div className={styles.header}>
-        <button
-          type="button"
-          aria-expanded={!isCollapsed}
-          className={styles.toggleButton}
-          onClick={handleToggleClick}
-        >
-          <Icon
-            name="caret right"
-            className={classNames(styles.toggleIcon, !isCollapsed && styles.toggleIconExpanded)}
-          />
-          <span className={styles.name}>{projectName || t('common.unknownProject')}</span>
-          <span className={styles.counter}>{rootPageIds.length}</span>
-        </button>
-        {canAdd && (
-          <NewPagePopup
-            title="common.newPage"
-            buttonContent="action.createPage"
-            onSubmit={handleCreate}
-          >
-            <Button size="small" className={styles.addButton}>
-              <Icon name="plus" />
-              {t('action.newPage')}
-            </Button>
-          </NewPagePopup>
-        )}
-      </div>
-      {!isCollapsed && (
-        <div className={styles.pages}>
-          {rootPageIds.length > 0 ? (
-            rootPageIds.map((pageId) => <PageLink key={pageId} id={pageId} />)
-          ) : (
-            <div className={styles.empty}>{t('common.noPagesYet')}</div>
+    <section className={styles.wrapper}>
+      <h2 className={styles.header}>
+        <span className={styles.badge} style={{ background: getProjectColor(projectId) }}>
+          {getProjectInitial(name)}
+        </span>
+        {name}
+      </h2>
+      {isEmpty ? (
+        <div className={styles.empty}>{t('common.noPagesYet')}</div>
+      ) : (
+        <div className={styles.grid}>
+          {boardGroups.map((boardGroup) => (
+            <BoardCard key={boardGroup.id} name={boardGroup.name} pageIds={boardGroup.pageIds} />
+          ))}
+          {generalPageIds.length > 0 && (
+            <BoardCard name={t('common.general')} pageIds={generalPageIds} />
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 });
 
 ProjectGroup.propTypes = {
   projectId: PropTypes.string.isRequired,
   projectName: PropTypes.string,
-  rootPageIds: PropTypes.arrayOf(PropTypes.string).isRequired,
-  canAdd: PropTypes.bool.isRequired,
+  boardGroups: PropTypes.arrayOf(
+    PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      name: PropTypes.string.isRequired,
+      pageIds: PropTypes.arrayOf(PropTypes.string).isRequired,
+    }),
+  ).isRequired,
+  generalPageIds: PropTypes.arrayOf(PropTypes.string).isRequired,
 };
 
 ProjectGroup.defaultProps = {

@@ -20,6 +20,7 @@
  *         - id
  *         - projectId
  *         - parentId
+ *         - boardId
  *         - position
  *         - name
  *         - content
@@ -42,6 +43,11 @@
  *           nullable: true
  *           description: ID of the parent page (null for a root page)
  *           example: "1357158568008091266"
+ *         boardId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the board a root page is filed under (null for pages without a board and for sub-pages, which follow their root page)
+ *           example: "1357158568008091268"
  *         position:
  *           type: number
  *           description: Position of the page among its siblings
@@ -119,6 +125,10 @@ module.exports = {
     parentId: {
       model: 'Page',
       columnName: 'parent_id',
+    },
+    boardId: {
+      model: 'Board',
+      columnName: 'board_id',
     },
     ownerUserId: {
       model: 'User',

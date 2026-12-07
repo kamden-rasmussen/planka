@@ -33,6 +33,7 @@
  *                     - pagePermissions
  *                     - projects
  *                     - projectManagers
+ *                     - boards
  *                     - users
  *                   properties:
  *                     pagePermissions:
@@ -50,6 +51,11 @@
  *                       description: Managers of the included projects
  *                       items:
  *                         $ref: '#/components/schemas/ProjectManager'
+ *                     boards:
+ *                       type: array
+ *                       description: Boards referenced by the pages, plus the boards of the projects where the current user can create root pages, limited to the boards the user can see
+ *                       items:
+ *                         $ref: '#/components/schemas/Board'
  *                     users:
  *                       type: array
  *                       description: Users referenced by the page permissions, page owners/creators/updaters and project managers
@@ -116,6 +122,31 @@ module.exports = {
     const projects = await Project.qm.getByIds(projectIds);
     const projectManagers = await ProjectManager.qm.getByProjectIds(projectIds);
 
+    // Boards the user can see, as in the projects list: every board of managed (and, for admins,
+    // shared) projects and the boards the user is a member of
+    const fullyVisibleProjectIds = [...managerProjectIds];
+
+    if (isAdmin) {
+      const sharedProjects = await Project.qm.getShared();
+      fullyVisibleProjectIds.push(...sails.helpers.utils.mapRecords(sharedProjects));
+    }
+
+    const visibleBoards = await Board.qm.getByProjectIds(fullyVisibleProjectIds);
+
+    const membershipBoards = await Board.qm.getByIds(
+      sails.helpers.utils.mapRecords(boardMemberships, 'boardId'),
+    );
+
+    // The board of a readable page is included even when the user cannot see the board itself
+    const pageBoards = await Board.qm.getByIds(
+      sails.helpers.utils.mapRecords(pages, 'boardId', true, true),
+    );
+
+    const boards = _.sortBy(
+      _.uniqBy([...visibleBoards, ...membershipBoards, ...pageBoards], 'id'),
+      ['position', 'id'],
+    );
+
     const userIds = _.union(
       sails.helpers.utils.mapRecords(pagePermissions, 'userId'),
       sails.helpers.utils.mapRecords(projectManagers, 'userId'),
@@ -132,6 +163,7 @@ module.exports = {
         pagePermissions,
         projects,
         projectManagers,
+        boards,
         users: sails.helpers.users.presentMany(users, currentUser),
       },
     };

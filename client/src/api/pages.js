@@ -18,12 +18,16 @@ const updatePage = (id, data, headers) => socket.patch(`/pages/${id}`, data, hea
 
 const duplicatePage = (id, data, headers) => socket.post(`/pages/${id}/duplicate`, data, headers);
 
+const getPageShareableUsers = (id, search, headers) =>
+  socket.get(`/pages/${id}/shareable-users`, search ? { search } : undefined, headers);
+
 const deletePage = (id, headers) => socket.delete(`/pages/${id}`, undefined, headers);
 
 export default {
   getPages,
   createPage,
   getPage,
+  getPageShareableUsers,
   updatePage,
   duplicatePage,
   deletePage,

@@ -48,6 +48,11 @@
  *                 nullable: true
  *                 description: ID of the new parent page (null to make it a root page)
  *                 example: "1357158568008091265"
+ *               boardId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: ID of a board of the project to file a root page under (null for none). Requires managing the page, and the page must be (or become) a root page. Moving a page under another page clears it.
+ *                 example: "1357158568008091268"
  *               ownerUserId:
  *                 type: string
  *                 description: ID of the user to transfer the ownership to
@@ -95,6 +100,9 @@ const Errors = {
   USER_NOT_FOUND: {
     userNotFound: 'User not found',
   },
+  BOARD_MUST_BE_IN_PROJECT: {
+    boardMustBeInProject: 'Board must be a board of the project, and only root pages can have one',
+  },
   PARENT_PAGE_MUST_NOT_BE_PAGE_ITSELF_OR_DESCENDANT: {
     parentPageMustNotBePageItselfOrDescendant:
       'Parent page must not be the page itself or one of its descendants',
@@ -125,6 +133,10 @@ module.exports = {
       ...idInput,
       allowNull: true,
     },
+    boardId: {
+      ...idInput,
+      allowNull: true,
+    },
     ownerUserId: idInput,
     fromCollab: {
       type: 'boolean',
@@ -143,6 +155,9 @@ module.exports = {
     },
     userNotFound: {
       responseType: 'notFound',
+    },
+    boardMustBeInProject: {
+      responseType: 'unprocessableEntity',
     },
     parentPageMustNotBePageItselfOrDescendant: {
       responseType: 'unprocessableEntity',
@@ -171,7 +186,7 @@ module.exports = {
 
     const values = _.pick(inputs, ['position', 'name', 'content']);
 
-    if (!_.isEmpty(values) || !_.isUndefined(inputs.parentId)) {
+    if (!_.isEmpty(values) || !_.isUndefined(inputs.parentId) || !_.isUndefined(inputs.boardId)) {
       if (!permissions.canWrite) {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
@@ -247,6 +262,35 @@ module.exports = {
       // Another page tree means other inherited permissions
       if (nextRootPageId !== rootPage.id && !permissions.canManage) {
         throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+    }
+
+    // A page that is (or becomes) a sub-page follows its root page and has no board
+    const willBeRoot = _.isUndefined(inputs.parentId) ? !page.parentId : inputs.parentId === null;
+
+    if (!willBeRoot) {
+      if (inputs.boardId) {
+        throw Errors.BOARD_MUST_BE_IN_PROJECT;
+      }
+
+      if (page.boardId) {
+        values.boardId = null;
+      }
+    } else if (!_.isUndefined(inputs.boardId)) {
+      if (!permissions.canManage) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+
+      if (inputs.boardId === null) {
+        values.boardId = null;
+      } else {
+        const board = await Board.qm.getOneById(inputs.boardId);
+
+        if (!board || board.projectId !== project.id) {
+          throw Errors.BOARD_MUST_BE_IN_PROJECT;
+        }
+
+        values.boardId = board.id;
       }
     }
 

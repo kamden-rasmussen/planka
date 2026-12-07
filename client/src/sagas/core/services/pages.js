@@ -22,19 +22,22 @@ export function* fetchPages() {
   let pagePermissions;
   let projects;
   let projectManagers;
+  let boards;
   let users;
 
   try {
     ({
       items: pages,
-      included: { pagePermissions, projects, projectManagers, users },
+      included: { pagePermissions, projects, projectManagers, boards, users },
     } = yield call(request, api.getPages));
   } catch (error) {
     yield put(actions.fetchPages.failure(error));
     return;
   }
 
-  yield put(actions.fetchPages.success(pages, pagePermissions, projects, projectManagers, users));
+  yield put(
+    actions.fetchPages.success(pages, pagePermissions, projects, projectManagers, users, boards),
+  );
 }
 
 export function* fetchPage(id) {
@@ -93,7 +96,47 @@ export function* fetchPagesForCurrentLocation(isReconnect = false) {
   }
 }
 
+// Copies an existing root page (and its sub-pages) of the project into a new page, then files
+// the copy under the wanted board.
+function* createPageFromTemplate(projectId, { templatePageId, boardId, name }) {
+  yield put(actions.duplicatePage(templatePageId));
+
+  let page;
+  let pages;
+
+  try {
+    ({
+      item: page,
+      included: { pages },
+    } = yield call(request, api.duplicatePage, templatePageId, { name }));
+  } catch (error) {
+    yield put(actions.duplicatePage.failure(templatePageId, error));
+    return;
+  }
+
+  yield put(actions.duplicatePage.success(page, pages));
+
+  if ((boardId || null) !== (page.boardId || null)) {
+    try {
+      const { item: updatedPage } = yield call(request, api.updatePage, page.id, {
+        boardId: boardId || null,
+      });
+
+      yield put(actions.updatePage.success(updatedPage));
+    } catch (error) {
+      yield put(actions.updatePage.failure(page.id, error));
+    }
+  }
+
+  yield call(goToPage, page.id);
+}
+
 export function* createPage(projectId, data) {
+  if (data.templatePageId) {
+    yield call(createPageFromTemplate, projectId, data);
+    return;
+  }
+
   const localId = yield call(createLocalId);
   const parentId = data.parentId || null;
 

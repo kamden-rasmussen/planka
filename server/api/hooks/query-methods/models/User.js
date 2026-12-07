@@ -66,6 +66,57 @@ const getAll = ({ roleOrRoles, isDeactivated } = {}) =>
     role: roleOrRoles,
   });
 
+// Active users matching the search (case-insensitive prefix of name, username and, optionally,
+// email), restricted to `userIds` unless it is null (all active users).
+const getActiveBySearch = async ({
+  userIds = null,
+  search = '',
+  includeEmail = false,
+  limit = 20,
+} = {}) => {
+  if (userIds && userIds.length === 0) {
+    return [];
+  }
+
+  const queryValues = [];
+  let query = 'SELECT id FROM user_account WHERE is_deactivated = FALSE';
+
+  if (userIds) {
+    const inValues = userIds.map((userId) => {
+      queryValues.push(userId);
+      return `$${queryValues.length}`;
+    });
+
+    query += ` AND id IN (${inValues.join(', ')})`;
+  }
+
+  const term = search.trim();
+
+  if (term) {
+    queryValues.push(`${term.replace(/[\\%_]/g, '\\$&')}%`);
+    const param = `$${queryValues.length}`;
+    const columns = ['name', 'username'];
+
+    if (includeEmail) {
+      columns.push('email');
+    }
+
+    query += ` AND (${columns.map((column) => `${column} ILIKE ${param}`).join(' OR ')})`;
+  }
+
+  queryValues.push(limit);
+  query += ` ORDER BY name, id LIMIT $${queryValues.length}`;
+
+  const queryResult = await sails.sendNativeQuery(query, queryValues);
+  const users = await getByIds(
+    queryResult.rows.map((row) => row.id),
+    { withDeactivated: false },
+  );
+
+  const order = queryResult.rows.map((row) => row.id);
+  return _.sortBy(users, (user) => order.indexOf(user.id));
+};
+
 const getOneById = (id, { withDeactivated = true } = {}) => {
   const criteria = {
     id,
@@ -196,6 +247,7 @@ module.exports = {
   createOne,
   getByIds,
   getAll,
+  getActiveBySearch,
   getOneById,
   getOneByEmail,
   getOneActiveByEmailOrUsername,

@@ -44,6 +44,16 @@ module.exports = {
       },
     );
 
+    // The pages filed under the board are kept, without a board
+    await Page.qm.update(
+      {
+        boardId: boardIdOrIds,
+      },
+      {
+        boardId: null,
+      },
+    );
+
     await NotificationService.qm.delete({
       boardId: boardIdOrIds,
     });

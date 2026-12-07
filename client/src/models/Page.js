@@ -19,6 +19,7 @@ export default class extends BaseModel {
     position: attr(),
     name: attr(),
     content: attr(),
+    boardId: attr(),
     ownerUserId: attr(),
     createdById: attr(),
     updatedById: attr(),

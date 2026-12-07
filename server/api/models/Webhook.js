@@ -144,6 +144,14 @@ const Events = {
   PAGE_PERMISSION_UPDATE: 'pagePermissionUpdate',
   PAGE_PERMISSION_DELETE: 'pagePermissionDelete',
 
+  SHEET_CREATE: 'sheetCreate',
+  SHEET_UPDATE: 'sheetUpdate',
+  SHEET_DELETE: 'sheetDelete',
+
+  SHEET_PERMISSION_CREATE: 'sheetPermissionCreate',
+  SHEET_PERMISSION_UPDATE: 'sheetPermissionUpdate',
+  SHEET_PERMISSION_DELETE: 'sheetPermissionDelete',
+
   PROJECT_CREATE: 'projectCreate',
   PROJECT_UPDATE: 'projectUpdate',
   PROJECT_DELETE: 'projectDelete',

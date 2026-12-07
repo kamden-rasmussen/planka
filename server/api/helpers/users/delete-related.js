@@ -80,6 +80,37 @@ module.exports = {
       },
     );
 
+    await SheetPermission.qm.delete({
+      userId: userIdOrIds,
+    });
+
+    await Sheet.qm.update(
+      {
+        ownerUserId: userIdOrIds,
+      },
+      {
+        ownerUserId: null,
+      },
+    );
+
+    await Sheet.qm.update(
+      {
+        createdById: userIdOrIds,
+      },
+      {
+        createdById: null,
+      },
+    );
+
+    await Sheet.qm.update(
+      {
+        updatedById: userIdOrIds,
+      },
+      {
+        updatedById: null,
+      },
+    );
+
     await Card.qm.update(
       {
         creatorUserId: userIdOrIds,

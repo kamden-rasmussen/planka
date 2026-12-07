@@ -186,6 +186,24 @@ module.exports.routes = {
   'PATCH /api/page-permissions/:id': 'page-permissions/update',
   'DELETE /api/page-permissions/:id': 'page-permissions/delete',
 
+  'GET /api/sheets': 'sheets/index',
+  'POST /api/projects/:projectId/sheets': 'sheets/create',
+  'GET /api/sheets/:id': 'sheets/show',
+  'PATCH /api/sheets/:id': 'sheets/update',
+  'DELETE /api/sheets/:id': 'sheets/delete',
+  'POST /api/sheets/:id/duplicate': 'sheets/duplicate',
+  'GET /api/sheets/:id/shareable-users': 'sheets/shareable-users',
+  'GET /api/sheets/:id/export.csv': 'sheets/export-csv',
+
+  'POST /api/sheets/:id/collab/join': 'sheet-collab/join',
+  'POST /api/sheets/:id/collab/update': 'sheet-collab/update',
+  'POST /api/sheets/:id/collab/awareness': 'sheet-collab/awareness',
+  'POST /api/sheets/:id/collab/leave': 'sheet-collab/leave',
+
+  'POST /api/sheets/:sheetId/permissions': 'sheet-permissions/create',
+  'PATCH /api/sheet-permissions/:id': 'sheet-permissions/update',
+  'DELETE /api/sheet-permissions/:id': 'sheet-permissions/delete',
+
   'POST /api/boards/:boardId/labels': 'labels/create',
   'PATCH /api/labels/:id': 'labels/update',
   'DELETE /api/labels/:id': 'labels/delete',

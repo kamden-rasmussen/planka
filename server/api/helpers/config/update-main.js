@@ -33,7 +33,10 @@ module.exports = {
       // Toggling changes who can read the pages filed under boards: users who gain or lose access
       // get `pageCreate` or `pageDelete` for them (per-user diffs of the projects with such pages)
       const pages = await Page.qm.getAll();
-      const projectIds = _.uniq(pages.filter((page) => page.boardId).map((page) => page.projectId));
+      const sheets = await Sheet.qm.getAll();
+      const projectIds = _.uniq(
+        [...pages, ...sheets].filter((record) => record.boardId).map((record) => record.projectId),
+      );
 
       config = await sails.helpers.pages.trackBoardAccess.with({
         projectIds,

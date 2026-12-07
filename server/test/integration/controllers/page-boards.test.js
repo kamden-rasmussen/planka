@@ -239,7 +239,7 @@ describe('Page boards (controllers)', () => {
       expect(boardIds).to.not.include(otherBoard.id);
     });
 
-    it('includes the board of a readable page', async () => {
+    it('lists a readable page filed under a board the reader cannot see, without that board', async () => {
       const page = await createPage('manager', { name: 'Shared', boardId: hiddenBoard.id });
 
       await PagePermission.qm.createOne({
@@ -251,7 +251,12 @@ describe('Page boards (controllers)', () => {
       const response = await api.stranger.get('/pages');
 
       expect(response.status).to.equal(200);
-      expect(response.body.included.boards.map(({ id }) => id)).to.deep.equal([hiddenBoard.id]);
+
+      const { items, included } = response.body;
+
+      expect(items.map(({ id }) => id)).to.include(page.id);
+      expect(items.find(({ id }) => id === page.id).boardId).to.equal(hiddenBoard.id);
+      expect(included.boards.map(({ id }) => id)).to.not.include(hiddenBoard.id);
     });
   });
 

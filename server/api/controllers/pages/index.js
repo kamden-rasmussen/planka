@@ -53,7 +53,7 @@
  *                         $ref: '#/components/schemas/ProjectManager'
  *                     boards:
  *                       type: array
- *                       description: Boards referenced by the pages, plus the boards of the projects where the current user can create root pages, limited to the boards the user can see
+ *                       description: Boards the user can see (boards of managed and, for admins, shared projects, and boards the user is a member of), including the boards of the projects where the current user can create root pages
  *                       items:
  *                         $ref: '#/components/schemas/Board'
  *                     users:
@@ -137,15 +137,12 @@ module.exports = {
       sails.helpers.utils.mapRecords(boardMemberships, 'boardId'),
     );
 
-    // The board of a readable page is included even when the user cannot see the board itself
-    const pageBoards = await Board.qm.getByIds(
-      sails.helpers.utils.mapRecords(pages, 'boardId', true, true),
-    );
-
-    const boards = _.sortBy(
-      _.uniqBy([...visibleBoards, ...membershipBoards, ...pageBoards], 'id'),
-      ['position', 'id'],
-    );
+    // Only the boards the user can see. A page filed under any other board is listed without it
+    // (the client groups it under "General").
+    const boards = _.sortBy(_.uniqBy([...visibleBoards, ...membershipBoards], 'id'), [
+      'position',
+      'id',
+    ]);
 
     const userIds = _.union(
       sails.helpers.utils.mapRecords(pagePermissions, 'userId'),

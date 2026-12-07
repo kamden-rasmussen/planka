@@ -5,8 +5,32 @@
 
 :global(#app) {
   .empty {
-    color: rgba(255, 255, 255, 0.56);
+    color: var(--pg-faint);
     padding: 8px;
+  }
+
+  .groupHeader {
+    align-items: center;
+    color: var(--pg-faint);
+    display: flex;
+    font-size: 11px;
+    font-weight: 600;
+    gap: 6px;
+    letter-spacing: 0.06em;
+    margin-top: 12px;
+    padding: 0 8px 4px;
+    text-transform: uppercase;
+  }
+
+  .groupIcon {
+    font-size: 11px;
+    margin: 0 !important;
+  }
+
+  .groupName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .items {

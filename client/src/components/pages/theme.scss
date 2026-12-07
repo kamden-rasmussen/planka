@@ -1,0 +1,71 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+/*
+ * Shared look of the Pages app (see the Claude Design canvas): colour tokens (light, and dark
+ * following the system setting, as Planka has no theme setting of its own) and the z-index scale.
+ *
+ * Z-index scale, from the bottom: the editor's sticky toolbar lives inside the document and must
+ * stay below everything that is part of the page chrome, which in turn is below Planka's popups
+ * (lib/popup, z-index 2000), so a popup is never painted under the toolbar, the drawer or its
+ * backdrop. The page view isolates its own stacking context so these values never fight with the
+ * rest of the app.
+ */
+
+$z-editor-toolbar: 1;
+$z-topbar: 4;
+$z-drawer-backdrop: 20;
+$z-drawer: 21;
+$z-menu: 30;
+
+$drawer-breakpoint: 1024px;
+
+@mixin pages-tokens-light {
+  --pg-accent: #3b5bdb;
+  --pg-accent-hover: #2f4ac0;
+  --pg-accent-soft: #f3f5ff;
+  --pg-bg: #fff;
+  --pg-border: #ebebe8;
+  --pg-chrome: #fff;
+  --pg-faint: #9aa0a6;
+  --pg-hover: #efefed;
+  --pg-mark: #fff1a8;
+  --pg-mark-text: #1f2328;
+  --pg-muted: #6b6f76;
+  --pg-popover: #fff;
+  --pg-select: rgba(59, 91, 219, 0.16);
+  --pg-shadow: rgba(0, 0, 0, 0.14);
+  --pg-sidebar: #f7f7f5;
+  --pg-text: #1f2328;
+}
+
+@mixin pages-tokens-dark {
+  --pg-accent: #5c7cfa;
+  --pg-accent-hover: #4c6ef5;
+  --pg-accent-soft: rgba(92, 124, 250, 0.16);
+  --pg-bg: #191919;
+  --pg-border: #2f2f2f;
+  --pg-chrome: #1f1f1f;
+  --pg-faint: #6e6e6b;
+  --pg-hover: #2b2b2b;
+  --pg-mark: #6b5600;
+  --pg-mark-text: #ffe58a;
+  --pg-muted: #a3a3a0;
+  --pg-popover: #262626;
+  --pg-select: rgba(59, 91, 219, 0.35);
+  --pg-shadow: rgba(0, 0, 0, 0.5);
+  --pg-sidebar: #202020;
+  --pg-text: #e9e9e7;
+}
+
+@mixin pages-tokens {
+  @include pages-tokens-light;
+
+  @media (prefers-color-scheme: dark) {
+    @include pages-tokens-dark;
+  }
+}
+
+$pages-font: Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;

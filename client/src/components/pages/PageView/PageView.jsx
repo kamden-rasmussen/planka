@@ -8,13 +8,13 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { Button, Icon } from 'semantic-ui-react';
+import { Button } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
-import Paths from '../../../constants/Paths';
 import PageTree from '../PageTree';
 import PageContent from '../PageContent';
+import ProjectSwitcher from './ProjectSwitcher';
+import NewPageButton from './NewPageButton';
 
 import styles from './PageView.module.scss';
 
@@ -51,14 +51,14 @@ const PageView = React.memo(({ id }) => {
 
   return (
     <div className={styles.wrapper}>
-      <aside className={classNames(styles.sidebar, isDrawerOpened && styles.sidebarOpened)}>
+      <aside
+        id="pages-sidebar"
+        className={classNames(styles.sidebar, isDrawerOpened && styles.sidebarOpened)}
+      >
         <div className={styles.sidebarHeader}>
-          <Link to={Paths.PAGES} className={styles.backLink} title={t('common.pages')}>
-            <Icon name="arrow left" />
-          </Link>
-          <span className={styles.projectName}>
-            {project ? project.name : t('common.unknownProject')}
-          </span>
+          <div className={styles.switcher}>
+            <ProjectSwitcher projectId={page.projectId} projectName={project && project.name} />
+          </div>
           <Button
             icon="close"
             aria-label={t('action.hidePageTree')}
@@ -68,6 +68,9 @@ const PageView = React.memo(({ id }) => {
         </div>
         <div className={styles.sidebarContent}>
           <PageTree projectId={page.projectId} currentPageId={id} onNavigate={handleDrawerClose} />
+        </div>
+        <div className={styles.sidebarFooter}>
+          <NewPageButton projectId={page.projectId} />
         </div>
       </aside>
       {isDrawerOpened && (
@@ -79,16 +82,7 @@ const PageView = React.memo(({ id }) => {
         />
       )}
       <main className={styles.main}>
-        <Button
-          basic
-          inverted
-          size="small"
-          icon="sidebar"
-          content={t('action.showPageTree')}
-          className={styles.drawerToggleButton}
-          onClick={handleDrawerToggleClick}
-        />
-        <PageContent id={id} />
+        <PageContent id={id} isDrawerOpened={isDrawerOpened} onDrawerToggle={handleDrawerToggleClick} />
       </main>
     </div>
   );

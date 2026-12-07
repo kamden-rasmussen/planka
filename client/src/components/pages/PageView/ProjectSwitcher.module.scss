@@ -1,0 +1,112 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../theme' as *;
+
+:global(#app) {
+  .badge {
+    align-items: center;
+    border-radius: 6px;
+    color: #fff;
+    display: flex;
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 600;
+    height: 22px;
+    justify-content: center;
+    width: 22px;
+  }
+
+  .button {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--pg-text);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 8px;
+    text-align: left;
+    width: 100%;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--pg-hover);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      min-height: 44px;
+    }
+  }
+
+  .chevron {
+    color: var(--pg-faint);
+    flex: 0 0 auto;
+    margin: 0 !important;
+  }
+
+  .menu {
+    background: var(--pg-popover);
+    border: 1px solid var(--pg-border);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px var(--pg-shadow);
+    left: 0;
+    padding: 4px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: $z-menu;
+  }
+
+  .menuIcon {
+    color: var(--pg-muted);
+    flex: 0 0 auto;
+    margin: 0 !important;
+    text-align: center;
+    width: 22px;
+  }
+
+  .menuItem {
+    align-items: center;
+    border-radius: 6px;
+    color: var(--pg-text);
+    display: flex;
+    font-size: 14px;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 8px;
+    text-decoration: none;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      min-height: 44px;
+    }
+  }
+
+  .menuItemActive {
+    font-weight: 600;
+  }
+
+  .name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wrapper {
+    position: relative;
+  }
+}

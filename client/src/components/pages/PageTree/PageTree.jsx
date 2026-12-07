@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { DragDropContext, Droppable } from 'react-beautiful-dnd';
+import { Icon } from 'semantic-ui-react';
 import { closePopup } from '../../../lib/popup';
 
 import selectors from '../../../selectors';
@@ -21,7 +22,9 @@ import {
   resolvePageDrop,
 } from '../../../utils/page-tree';
 import { EMPTY_PAGE_PERMISSIONS } from '../../../utils/page-permissions';
+import { groupRootIdsByBoard, resolveRootDropIndex } from '../../../utils/page-board-groups';
 import DroppableTypes from '../../../constants/DroppableTypes';
+import { makeSelectBoardIdByRootPageId, makeSelectBoardNameById } from '../selectors';
 import Item from './Item';
 
 import styles from './PageTree.module.scss';
@@ -62,7 +65,20 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
     [],
   );
 
+  const selectBoardIdByRootPageId = useMemo(() => makeSelectBoardIdByRootPageId(), []);
+  const selectBoardNameById = useMemo(() => makeSelectBoardNameById(), []);
+
   const pages = useSelector((state) => selectPagesForTree(state, projectId), shallowEqual);
+
+  const boardIdByPageId = useSelector(
+    (state) => selectBoardIdByRootPageId(state, projectId),
+    shallowEqual,
+  );
+
+  const boardNameById = useSelector(
+    (state) => selectBoardNameById(state, projectId),
+    shallowEqual,
+  );
 
   const grantedPageIds = useSelector(
     (state) => selectGrantedPageIds(state, projectId),
@@ -83,7 +99,38 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
   const [expandedIds, setExpandedIds] = useState(() => readExpandedIds(projectId));
   const [draggingId, setDraggingId] = useState(null);
 
-  const tree = useMemo(() => buildPageTree(pages), [pages]);
+  const positionTree = useMemo(() => buildPageTree(pages), [pages]);
+
+  // Root pages are listed under their board (General when there is none)
+  const groups = useMemo(
+    () => groupRootIdsByBoard(positionTree.rootIds, boardIdByPageId, boardNameById),
+    [positionTree, boardIdByPageId, boardNameById],
+  );
+
+  const tree = useMemo(
+    () => ({
+      ...positionTree,
+      rootIds: groups.flatMap((group) => group.rootIds),
+    }),
+    [positionTree, groups],
+  );
+
+  const groupNameByFirstRootId = useMemo(
+    () => Object.fromEntries(groups.map((group) => [group.rootIds[0], group.name])),
+    [groups],
+  );
+
+  const groupKeyByRootId = useMemo(() => {
+    const result = {};
+
+    groups.forEach((group) => {
+      group.rootIds.forEach((id) => {
+        result[id] = group.key;
+      });
+    });
+
+    return result;
+  }, [groups]);
 
   const grantedPageIdsSet = useMemo(() => new Set(grantedPageIds), [grantedPageIds]);
 
@@ -214,13 +261,36 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
         return;
       }
 
-      const { parentId, index } = resolvePageDrop(dragItems, source.index, destination.index);
+      const resolved = resolvePageDrop(dragItems, source.index, destination.index);
+      const { parentId } = resolved;
+      let { index } = resolved;
+
+      if (parentId === null) {
+        // The displayed order of root pages is grouped by board: translate the drop into the
+        // position order, and keep root pages inside their group (the board is not changed here).
+        const movedPage = positionTree.pageById[draggableId];
+        const isMovedRoot = !movedPage.parentId || !positionTree.pageById[movedPage.parentId];
+
+        const rootIndex = resolveRootDropIndex({
+          displayRootIds: tree.rootIds.filter((id) => id !== draggableId),
+          displayIndex: index,
+          positionRootIds: positionTree.rootIds.filter((id) => id !== draggableId),
+          groupKeyById: groupKeyByRootId,
+          movedGroupKey: isMovedRoot ? groupKeyByRootId[draggableId] : null,
+        });
+
+        if (rootIndex === null) {
+          return;
+        }
+
+        index = rootIndex;
+      }
 
       if (canMoveTo(draggableId, parentId)) {
         dispatch(entryActions.movePage(draggableId, parentId, index));
       }
     },
-    [canMoveTo, updateExpandedIds, dispatch],
+    [canMoveTo, updateExpandedIds, positionTree, tree, groupKeyByRootId, dispatch],
   );
 
   if (items.length === 0) {
@@ -238,26 +308,35 @@ const PageTree = React.memo(({ projectId, currentPageId, onNavigate }) => {
           // eslint-disable-next-line react/jsx-props-no-spreading
           <div {...droppableProps} ref={innerRef} className={styles.items}>
             {items.map((item, index) => (
-              <Item
-                key={item.id}
-                id={item.id}
-                index={index}
-                name={tree.pageById[item.id].name}
-                depth={item.depth}
-                hasChildren={item.hasChildren}
-                isExpanded={item.isExpanded}
-                isActive={item.id === currentPageId}
-                isPersisted={tree.pageById[item.id].isPersisted}
-                canEdit={
-                  getPermissions(item.id).canWrite ||
-                  getPermissions(item.id).canDelete ||
-                  grantedPageIdsSet.has(item.id)
-                }
-                canDrag={getPermissions(item.id).canWrite}
-                onToggle={handleToggle}
-                onChildCreate={handleChildCreate}
-                onNavigate={onNavigate}
-              />
+              <React.Fragment key={item.id}>
+                {groupNameByFirstRootId[item.id] !== undefined && (
+                  <div className={styles.groupHeader}>
+                    <Icon fitted name="columns" className={styles.groupIcon} />
+                    <span className={styles.groupName}>
+                      {groupNameByFirstRootId[item.id] || t('common.general')}
+                    </span>
+                  </div>
+                )}
+                <Item
+                  id={item.id}
+                  index={index}
+                  name={tree.pageById[item.id].name}
+                  depth={item.depth}
+                  hasChildren={item.hasChildren}
+                  isExpanded={item.isExpanded}
+                  isActive={item.id === currentPageId}
+                  isPersisted={tree.pageById[item.id].isPersisted}
+                  canEdit={
+                    getPermissions(item.id).canWrite ||
+                    getPermissions(item.id).canDelete ||
+                    grantedPageIdsSet.has(item.id)
+                  }
+                  canDrag={getPermissions(item.id).canWrite}
+                  onToggle={handleToggle}
+                  onChildCreate={handleChildCreate}
+                  onNavigate={onNavigate}
+                />
+              </React.Fragment>
             ))}
             {placeholder}
           </div>

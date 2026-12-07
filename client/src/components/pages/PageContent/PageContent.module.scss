@@ -3,64 +3,65 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../theme' as *;
+
 :global(#app) {
+  .article {
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 760px;
+    padding: 48px 32px 96px;
+    width: 100%;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      padding: 40px 48px 96px;
+    }
+
+    @media only screen and (width < 768px) {
+      padding: 24px 16px 64px;
+    }
+  }
+
   .body {
     min-height: 120px;
   }
 
-  .header {
-    align-items: flex-start;
-    border-bottom: 1px solid rgba(9, 30, 66, 0.1);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
+  .divider {
+    background: var(--pg-border);
+    height: 1px;
+    margin: 28px 0 12px;
   }
 
   .loaderWrapper {
+    flex: 1 1 auto;
     min-height: 200px;
     position: relative;
   }
 
-  .title {
-    flex: 1 1 320px;
-    min-width: 0;
-    padding: 5px 5px 0;
-  }
-
-  .titleText {
-    color: #17394d;
-    font-size: 28px;
-    line-height: 34px;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .toolbar {
+  .meta {
+    color: var(--pg-muted);
     display: flex;
-    flex: 0 1 auto;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-left: auto;
+    font-size: 13px;
+    gap: 4px 16px;
+    margin-top: 10px;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      font-size: 14px;
+    }
   }
 
-  .toolbarButton {
-    margin: 0 !important;
-    min-height: 36px;
-    white-space: nowrap;
+  .scroll {
+    flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .wrapper {
-    background: #f5f6f7;
-    border-radius: 6px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    margin: 0 auto;
-    max-width: 960px;
-    padding: 20px 24px 28px;
-
-    @media only screen and (width < 768px) {
-      padding: 14px 12px 20px;
-    }
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
   }
 }

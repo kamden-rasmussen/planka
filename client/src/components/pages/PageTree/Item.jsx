@@ -16,7 +16,7 @@ import ActionsStep from './ActionsStep';
 
 import styles from './Item.module.scss';
 
-const INDENT = 16;
+const INDENT = 18;
 
 const Item = React.memo(
   ({
@@ -65,7 +65,7 @@ const Item = React.memo(
                 isDragging && styles.rowDragging,
                 combineTargetFor && styles.rowCombineTarget,
               )}
-              style={{ paddingLeft: depth * INDENT + 4 }}
+              style={{ paddingLeft: depth * INDENT + 2 }}
             >
               {hasChildren ? (
                 <button
@@ -94,10 +94,14 @@ const Item = React.memo(
                   className={styles.link}
                   onClick={onNavigate}
                 >
-                  {name}
+                  <Icon fitted name="file alternate outline" className={styles.pageIcon} />
+                  <span className={styles.linkName}>{name}</span>
                 </Link>
               ) : (
-                <span className={classNames(styles.link, styles.linkPending)}>{name}</span>
+                <span className={classNames(styles.link, styles.linkPending)}>
+                  <Icon fitted name="file alternate outline" className={styles.pageIcon} />
+                  <span className={styles.linkName}>{name}</span>
+                </span>
               )}
               {isPersisted && canEdit && (
                 <ActionsPopup pageId={id} onChildCreate={handleChildCreate}>

@@ -1,0 +1,193 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../theme' as *;
+
+:global(#app) {
+  .breadcrumb {
+    align-items: center;
+    color: var(--pg-muted);
+    display: flex;
+    font-size: 14px;
+    gap: 6px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      font-size: 15px;
+    }
+  }
+
+  .button {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 8px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 13px;
+    height: 32px;
+    padding: 0 10px;
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      height: 44px;
+      padding: 0 14px;
+    }
+  }
+
+  .crumb {
+    color: inherit;
+    min-width: 0;
+    overflow: hidden;
+    text-decoration: none;
+    text-overflow: ellipsis;
+
+    &:hover {
+      color: var(--pg-text);
+    }
+  }
+
+  .crumbCurrent {
+    color: var(--pg-text);
+    flex: 0 1 auto;
+    font-weight: 500;
+  }
+
+  .crumbProject {
+    @media only screen and (width < $drawer-breakpoint) {
+      display: none;
+    }
+  }
+
+  .drawerButton {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    display: none;
+    flex: 0 0 auto;
+    font-size: 20px;
+    height: 44px;
+    justify-content: center;
+    margin-left: -4px;
+    padding: 0;
+    width: 44px;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      display: flex;
+    }
+  }
+
+  .moreButton {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    display: flex;
+    flex: 0 0 auto;
+    font-size: 18px;
+    height: 32px;
+    justify-content: center;
+    padding: 0;
+    width: 32px;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      height: 44px;
+      width: 44px;
+    }
+  }
+
+  .presence {
+    align-items: center;
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .saveState {
+    color: var(--pg-faint);
+    flex: 0 0 auto;
+    font-size: 12px;
+  }
+
+  .separator {
+    color: var(--pg-faint);
+    flex: 0 0 auto;
+  }
+
+  .shareButton {
+    align-items: center;
+    background: var(--pg-accent);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+
+    &:hover {
+      background: var(--pg-accent-hover);
+    }
+
+    @media only screen and (width < $drawer-breakpoint) {
+      border-radius: 10px;
+      font-size: 15px;
+      height: 44px;
+      padding: 0 16px;
+    }
+  }
+
+  .spacer {
+    flex: 1 1 0;
+  }
+
+  .wrapper {
+    align-items: center;
+    background: var(--pg-bg);
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 12px;
+    height: 52px;
+    padding: 0 20px;
+    position: relative;
+    z-index: $z-topbar;
+
+    @media only screen and (width < $drawer-breakpoint) {
+      border-bottom: 1px solid var(--pg-border);
+      gap: 10px;
+      height: 60px;
+      padding: 0 16px;
+    }
+  }
+}

@@ -419,6 +419,14 @@ export default {
       transferOwnership_title: 'Transfer Ownership',
       unknownProject: 'Unknown project',
       untitledPage: 'Untitled page',
+
+      /* Pages view (editor chrome) */
+      allPages: 'All pages',
+      edited: 'Edited {{when}}',
+      editedBy: 'Edited {{when}} by {{name}}',
+      justNow: 'just now',
+      saved: 'Saved',
+      saving: 'Saving…',
     },
 
     action: {
@@ -561,6 +569,7 @@ export default {
       grantAccess: 'Grant access',
       hidePageTree: 'Hide pages',
       leavePage: 'Leave page',
+      more: 'More',
       newPage: 'New page',
       removeAccess: 'Remove access',
       rename: 'Rename',

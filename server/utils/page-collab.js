@@ -396,11 +396,23 @@ const getMember = (pageId, req) => {
   };
 };
 
-// Throws 'notJoined' | 'notEnoughRights' | 'invalidUpdate'
+// Users without read access must not learn anything about the page: not even that they have not
+// joined its room
+const throwIfCannotRead = async (pageId, req) => {
+  const userId = req.currentUser && req.currentUser.id;
+  const { canRead } = userId ? await checkPermissions(pageId, userId) : { canRead: false };
+
+  if (!canRead) {
+    throw 'notFound';
+  }
+};
+
+// Throws 'notFound' | 'notJoined' | 'notEnoughRights' | 'invalidUpdate'
 const update = async ({ pageId, req, update: base64Update }) => {
   const { room, socketId, member } = getMember(pageId, req);
 
   if (!member) {
+    await throwIfCannotRead(pageId, req);
     throw 'notJoined';
   }
 
@@ -445,6 +457,7 @@ const updateAwareness = async ({ pageId, req, update: base64Update }) => {
   const { member, room, socketId } = getMember(pageId, req);
 
   if (!member) {
+    await throwIfCannotRead(pageId, req);
     throw 'notJoined';
   }
 
@@ -574,6 +587,62 @@ const copyState = async (fromPageId, toPageId) => {
   }
 };
 
+const isRangeCovered = (items, clock, length) =>
+  items.some((item) => item.clock <= clock && item.clock + item.len >= clock + length);
+
+// Whether `snapshot` (base64 Yjs snapshot of a client's document: state vector and delete set)
+// includes everything the page's current document has: every struct and every deletion. The
+// client's markdown snapshot of an older document must not replace the content of a newer one.
+// Pages without an open room are compared with their stored state.
+const isSnapshotCurrent = async (pageId, base64Snapshot) => {
+  let clientSnapshot;
+
+  try {
+    clientSnapshot = Y.decodeSnapshot(decode(base64Snapshot));
+  } catch (error) {
+    return false;
+  }
+
+  const room = rooms.get(pageId);
+  let doc = room && !room.isClosed ? room.doc : null;
+  let isTemporary = false;
+
+  if (!doc) {
+    const state = await loadState(pageId);
+
+    if (state) {
+      doc = new Y.Doc({ gc: false });
+      isTemporary = true;
+      Y.applyUpdate(doc, new Uint8Array(state));
+    }
+  }
+
+  if (!doc) {
+    return true;
+  }
+
+  try {
+    const serverSnapshot = Y.snapshot(doc);
+
+    const hasAllStructs = [...serverSnapshot.sv.entries()].every(
+      ([clientId, clock]) => (clientSnapshot.sv.get(clientId) || 0) >= clock,
+    );
+
+    return (
+      hasAllStructs &&
+      [...serverSnapshot.ds.clients.entries()].every(([clientId, items]) => {
+        const clientItems = [...(clientSnapshot.ds.clients.get(clientId) || [])];
+
+        return items.every((item) => isRangeCovered(clientItems, item.clock, item.len));
+      })
+    );
+  } finally {
+    if (isTemporary) {
+      doc.destroy();
+    }
+  }
+};
+
 const flushAll = () => Promise.all([...rooms.values()].map((room) => flush(room)));
 
 module.exports = {
@@ -587,6 +656,7 @@ module.exports = {
   drop,
   reset,
   getState,
+  isSnapshotCurrent,
   copyState,
   flushAll,
   // for tests

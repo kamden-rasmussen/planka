@@ -37,6 +37,17 @@ const FRAGMENT_NAME = 'prosemirror';
 const SNAPSHOT_DELAY = 3000;
 const MAX_CONTENT_LENGTH = 1048576;
 
+const encodeSnapshot = (doc) => {
+  const bytes = Y.encodeSnapshot(Y.snapshot(doc));
+  let binary = '';
+
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+
+  return window.btoa(binary);
+};
+
 const fileToBase64Data = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -147,28 +158,36 @@ const Session = React.forwardRef(
       });
     }, [awareness, currentUser.id, currentUser.name]);
 
-    // Markdown snapshot of the document (`content`, used by search, webhooks, API readers),
-    // sent by writers who changed something, once idle
+    // Markdown snapshot of the document (`content`, used by search, webhooks, API readers), sent
+    // by writers once idle after any change of the document: their own, or one received from
+    // others (the merged document is what `content` must follow). The snapshot carries the state
+    // of the document it was serialized from, the server drops it if it has a newer one.
     useEffect(() => {
       if (!canWrite) {
         return undefined;
       }
 
-      let hasLocalChanges = false;
+      let isReady = false; // after the first sync: opening a page changes nothing
+      let hasChanges = false;
       let timeout = null;
 
       const sendSnapshot = () => {
         timeout = null;
 
-        if (!hasLocalChanges) {
+        if (!hasChanges || !isReady) {
           return;
         }
 
-        hasLocalChanges = false;
+        hasChanges = false;
 
         const markdown = editor.getValue().trim() || null;
+        const docSnapshot = encodeSnapshot(doc);
 
         if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
+          return;
+        }
+
+        if (markdown === (contentRef.current || null)) {
           return;
         }
 
@@ -176,29 +195,45 @@ const Session = React.forwardRef(
           entryActions.updatePage(pageId, {
             content: markdown,
             fromCollab: true,
+            docSnapshot,
           }),
         );
       };
 
-      const handleUpdate = (_, origin) => {
-        if (!(origin instanceof PageCollabProvider)) {
-          hasLocalChanges = true;
-        }
+      const scheduleSnapshot = () => {
+        hasChanges = true;
 
         clearTimeout(timeout);
         timeout = setTimeout(sendSnapshot, SNAPSHOT_DELAY);
       };
 
+      const handleUpdate = () => {
+        if (isReady) {
+          scheduleSnapshot();
+        }
+      };
+
       const handleInit = () => {
-        hasLocalChanges = false;
+        hasChanges = false;
+      };
+
+      const handleSynced = () => {
+        if (isReady) {
+          // Rejoined: whatever was sent while disconnected may not have reached the server
+          scheduleSnapshot();
+        }
+
+        isReady = true;
       };
 
       doc.on('update', handleUpdate);
       doc.on('pageInit', handleInit);
+      doc.on('pageSynced', handleSynced);
 
       return () => {
         doc.off('update', handleUpdate);
         doc.off('pageInit', handleInit);
+        doc.off('pageSynced', handleSynced);
 
         clearTimeout(timeout);
         sendSnapshot();
@@ -239,6 +274,8 @@ const Session = React.forwardRef(
               undoState.undoManager.clear();
             }
           }
+
+          doc.emit('pageSynced', []);
 
           isEditableRef.current = canWrite;
 

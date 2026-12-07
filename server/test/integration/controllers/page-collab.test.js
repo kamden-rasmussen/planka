@@ -388,6 +388,95 @@ describe('Page collab (controllers)', () => {
     expect(response.status).to.equal(409);
   });
 
+  it('answers 404, not 409, to unjoined users without read access', async () => {
+    const page = await createPage({ name: 'Not joined stranger' });
+    const stranger = await connectAs('stranger');
+    const update = encode(makeParagraphUpdate(new Y.Doc(), 'Nope'));
+
+    const updateResponse = await stranger.post(`/pages/${page.id}/collab/update`, { update });
+    expect(updateResponse.status).to.equal(404);
+
+    const awarenessResponse = await stranger.post(`/pages/${page.id}/collab/awareness`, {
+      update,
+    });
+    expect(awarenessResponse.status).to.equal(404);
+  });
+
+  describe('markdown snapshots', () => {
+    const snapshotOf = (doc) => encode(Y.encodeSnapshot(Y.snapshot(doc)));
+
+    const patchSnapshot = (page, content, doc) =>
+      api.manager.patch(`/pages/${page.id}`, {
+        content,
+        fromCollab: true,
+        docSnapshot: snapshotOf(doc),
+      });
+
+    it('rejects snapshots of a document older than the server one', async () => {
+      const page = await createPage({ name: 'Stale', content: 'initial' });
+      const manager = await connectAs('manager');
+      await manager.post(`/pages/${page.id}/collab/join`);
+
+      const docA = new Y.Doc();
+      const updateA = makeParagraphUpdate(docA, 'A');
+      await manager.post(`/pages/${page.id}/collab/update`, { update: encode(updateA) });
+
+      // A second client edited too, the server has both
+      const docB = new Y.Doc();
+      Y.applyUpdate(docB, updateA);
+      await manager.post(`/pages/${page.id}/collab/update`, {
+        update: encode(makeParagraphUpdate(docB, 'B')),
+      });
+
+      const stale = await patchSnapshot(page, 'only A', docA);
+      expect(stale.status, JSON.stringify(stale.body)).to.equal(200);
+      expect(stale.body.item.content).to.equal('initial');
+
+      const check = await api.manager.get(`/pages/${page.id}`);
+      expect(check.body.item.content).to.equal('initial');
+
+      const current = await patchSnapshot(page, 'A and B', docB);
+      expect(current.status).to.equal(200);
+      expect(current.body.item.content).to.equal('A and B');
+    });
+
+    it('rejects snapshots that miss deletions', async () => {
+      const page = await createPage({ name: 'Stale deletes', content: 'initial' });
+      const manager = await connectAs('manager');
+      await manager.post(`/pages/${page.id}/collab/join`);
+
+      const doc = new Y.Doc();
+      const update = makeParagraphUpdate(doc, 'Text');
+      await manager.post(`/pages/${page.id}/collab/update`, { update: encode(update) });
+
+      const before = new Y.Doc();
+      Y.applyUpdate(before, update);
+
+      const beforeVector = Y.encodeStateVector(doc);
+      doc.getXmlFragment(FRAGMENT_NAME).delete(0, 1);
+      await manager.post(`/pages/${page.id}/collab/update`, {
+        update: encode(Y.encodeStateAsUpdate(doc, beforeVector)),
+      });
+
+      const stale = await patchSnapshot(page, 'still there', before);
+      expect(stale.body.item.content).to.equal('initial');
+
+      const current = await patchSnapshot(page, 'deleted', doc);
+      expect(current.body.item.content).to.equal('deleted');
+    });
+
+    it('accepts snapshots without a document snapshot', async () => {
+      const page = await createPage({ name: 'Legacy', content: 'initial' });
+
+      const response = await api.manager.patch(`/pages/${page.id}`, {
+        content: 'legacy',
+        fromCollab: true,
+      });
+
+      expect(response.body.item.content).to.equal('legacy');
+    });
+  });
+
   it('rejects updates of a writer who lost write access with 403', async () => {
     const page = await createPage({ name: 'Downgrade' });
     const editorGrant = await share(page, 'editor', 'editor');

@@ -117,6 +117,9 @@ module.exports.custom = {
 
   internalAccessToken: process.env.INTERNAL_ACCESS_TOKEN,
   termsType: process.env.TERMS_TYPE || 'custom',
+  // Fork default: users go straight in without the Terms of Service screen.
+  // Set SKIP_TERMS_ACCEPTANCE=false to restore the upstream acceptance flow.
+  skipTermsAcceptance: process.env.SKIP_TERMS_ACCEPTANCE !== 'false',
   customerPanelUrl: process.env.CUSTOMER_PANEL_URL,
   demoMode: process.env.DEMO_MODE === 'true',
 };

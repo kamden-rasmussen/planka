@@ -54,6 +54,16 @@ module.exports = {
       },
     );
 
+    // The sheets filed under the board are kept, without a board
+    await Sheet.qm.update(
+      {
+        boardId: boardIdOrIds,
+      },
+      {
+        boardId: null,
+      },
+    );
+
     await NotificationService.qm.delete({
       boardId: boardIdOrIds,
     });

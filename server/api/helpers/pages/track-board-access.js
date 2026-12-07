@@ -45,7 +45,10 @@ module.exports = {
     // eslint-disable-next-line no-restricted-syntax
     for (const projectId of projectIds) {
       // eslint-disable-next-line no-await-in-loop
-      before.push(await sails.helpers.pages.getAccessSnapshot(projectId));
+      before.push({
+        pages: await sails.helpers.pages.getAccessSnapshot(projectId),
+        sheets: await sails.helpers.sheets.getAccessSnapshot(projectId),
+      });
     }
 
     const result = await inputs.run();

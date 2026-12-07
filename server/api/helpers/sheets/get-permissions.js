@@ -1,0 +1,48 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+// Resolves to { canRead, canWrite, canDelete, canManage, isOwner } of the user on the sheet: the
+// owner rights and the grants on the sheet. Instance admins and managers of the sheet's project
+// have every right. When the instance setting `boardMembersCanReadPages` is on, members of the
+// board the sheet is filed under can read it. See utils/object-permissions.js.
+
+const { computePermissions } = require('../../../utils/object-permissions');
+
+module.exports = {
+  inputs: {
+    sheet: {
+      type: 'ref',
+      required: true,
+    },
+    user: {
+      type: 'ref',
+      required: true,
+    },
+  },
+
+  async fn(inputs) {
+    const { sheet, user } = inputs;
+
+    const isOverride = await sails.helpers.sheets.isManager(user, sheet.projectId);
+
+    let grantByObjectId = {};
+    let boardIds = null;
+
+    if (!isOverride) {
+      boardIds = await sails.helpers.sheets.getReadableBoardIds(user.id);
+
+      const grants = await SheetPermission.qm.getBySheetIdsAndUserId([sheet.id], user.id);
+      grantByObjectId = _.keyBy(grants, 'sheetId');
+    }
+
+    return computePermissions({
+      path: [sheet],
+      grantByObjectId,
+      isOverride,
+      boardIds,
+      userId: user.id,
+    });
+  },
+};

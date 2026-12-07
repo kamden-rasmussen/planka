@@ -147,6 +147,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
       case StepTypes.SELECT_RIGHTS:
         return (
           <RightsStep
+            hint={labels.rightsHint}
             onSelect={(rights) => {
               dispatch(
                 adapter.createGrant(objectId, {

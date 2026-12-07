@@ -50,6 +50,7 @@ const pageAdapter = {
     leaveContent: 'common.areYouSureYouWantToLeavePage',
     leaveButton: 'action.leavePage',
     inherited: 'common.inheritedFromParentPages',
+    rightsHint: 'common.pageRightsAreInherited',
   },
 };
 

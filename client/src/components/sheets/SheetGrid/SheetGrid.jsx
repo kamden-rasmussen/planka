@@ -554,7 +554,6 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
         onUndo={handleUndo}
         onRedo={handleRedo}
       />
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div
         ref={scrollerRef}
         role="grid"
@@ -571,7 +570,6 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
           <div role="row" className={styles.contents}>
             <div className={classNames(styles.headerCell, styles.corner)} />
             {columns.map((column, index) => (
-              // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 key={column.id}
                 role="columnheader"
@@ -629,7 +627,6 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                   )}
                 </button>
                 {canWrite && (
-                  // eslint-disable-next-line jsx-a11y/no-static-element-interactions
                   <div
                     className={styles.resizeHandle}
                     draggable
@@ -744,18 +741,21 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                     onDoubleClick={() => startEditing()}
                   >
                     {column.type === 'checkbox' ? (
-                      <input
-                        type="checkbox"
-                        checked={value === true}
-                        disabled={!canWrite}
-                        aria-label={column.name}
-                        className={styles.checkbox}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(event) => {
-                          select(row.id, column.id);
-                          setCell(doc, row.id, column.id, event.target.checked);
-                        }}
-                      />
+                      <label className={styles.checkboxLabel} htmlFor={`cell-checkbox-${key}`}>
+                        <input
+                          id={`cell-checkbox-${key}`}
+                          type="checkbox"
+                          checked={value === true}
+                          disabled={!canWrite}
+                          aria-label={column.name}
+                          className={styles.checkbox}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(event) => {
+                            select(row.id, column.id);
+                            setCell(doc, row.id, column.id, event.target.checked);
+                          }}
+                        />
+                      </label>
                     ) : (
                       !isEditing && (
                         <CellValue

@@ -173,6 +173,7 @@ module.exports.routes = {
   'POST /api/projects/:projectId/pages': 'pages/create',
   'GET /api/pages/:id': 'pages/show',
   'PATCH /api/pages/:id': 'pages/update',
+  'PUT /api/pages/:id/open-cuts': 'pages/update-open-cuts',
   'DELETE /api/pages/:id': 'pages/delete',
   'POST /api/pages/:id/duplicate': 'pages/duplicate',
   'GET /api/pages/:id/shareable-users': 'pages/shareable-users',

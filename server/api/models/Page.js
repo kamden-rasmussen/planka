@@ -24,6 +24,7 @@
  *         - position
  *         - name
  *         - content
+ *         - openCuts
  *         - ownerUserId
  *         - createdById
  *         - updatedById
@@ -61,6 +62,12 @@
  *           nullable: true
  *           description: Markdown content of the page
  *           example: "# Agenda"
+ *         openCuts:
+ *           type: array
+ *           items:
+ *             type: string
+ *           description: Keys of the open toggles of the page, shared by everyone viewing it. A key is the path of the toggle titles from the root joined by "/", each with "#n" appended (n >= 1) when an earlier sibling has the same title
+ *           example: ["Ward Business/Ordinations"]
  *         ownerUserId:
  *           type: string
  *           nullable: true
@@ -107,6 +114,12 @@ module.exports = {
     content: {
       type: 'string',
       allowNull: true,
+    },
+    // Keys of the open toggles ({% cut %}) of the page, shared by everyone (see openCuts)
+    openCuts: {
+      type: 'json',
+      defaultsTo: [],
+      columnName: 'open_cuts',
     },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗

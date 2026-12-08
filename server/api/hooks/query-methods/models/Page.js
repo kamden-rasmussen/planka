@@ -5,15 +5,23 @@
 
 const { makeRowToModelTransformer } = require('../helpers');
 
-const transformRowToModel = makeRowToModelTransformer(Page);
+// The Yjs document is not part of a page item (see utils/page-collab.js)
+const omitInternal = (record) =>
+  record ? _.omit(record, ['yjs_state', 'yjsState', 'undefined']) : record;
 
-const defaultFind = (criteria, { sort = 'id' } = {}) => Page.find(criteria).sort(sort);
+const omitInternalFromMany = (records) => records.map(omitInternal);
+
+const transformRowToModel = (row) => omitInternal(makeRowToModelTransformer(Page)(row));
+
+const defaultFind = async (criteria, { sort = 'id' } = {}) =>
+  omitInternalFromMany(await Page.find(criteria).sort(sort));
 
 /* Query methods */
 
-const create = (arrayOfValues) => Page.createEach(arrayOfValues).fetch();
+const create = async (arrayOfValues) =>
+  omitInternalFromMany(await Page.createEach(arrayOfValues).fetch());
 
-const createOne = (values) => Page.create({ ...values }).fetch();
+const createOne = async (values) => omitInternal(await Page.create({ ...values }).fetch());
 
 const getByIds = (ids, { sort = ['position', 'id'] } = {}) => defaultFind(ids, { sort });
 
@@ -106,7 +114,7 @@ const getAncestorsById = async (id) => {
   return queryResult.rows.map((row) => transformRowToModel(_.omit(row, 'depth')));
 };
 
-const getOneById = (id, { projectId } = {}) => {
+const getOneById = async (id, { projectId } = {}) => {
   const criteria = {
     id,
   };
@@ -115,17 +123,19 @@ const getOneById = (id, { projectId } = {}) => {
     criteria.projectId = projectId;
   }
 
-  return Page.findOne(criteria);
+  return omitInternal(await Page.findOne(criteria));
 };
 
-const update = (criteria, values) => Page.update(criteria).set(values).fetch();
+const update = async (criteria, values) =>
+  omitInternalFromMany(await Page.update(criteria).set(values).fetch());
 
-const updateOne = (criteria, values) => Page.updateOne(criteria).set({ ...values });
+const updateOne = async (criteria, values) =>
+  omitInternal(await Page.updateOne(criteria).set({ ...values }));
 
 // eslint-disable-next-line no-underscore-dangle
-const delete_ = (criteria) => Page.destroy(criteria).fetch();
+const delete_ = async (criteria) => omitInternalFromMany(await Page.destroy(criteria).fetch());
 
-const deleteOne = (criteria) => Page.destroyOne(criteria);
+const deleteOne = async (criteria) => omitInternal(await Page.destroyOne(criteria));
 
 module.exports = {
   create,

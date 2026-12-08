@@ -64,6 +64,7 @@ const makeApi = (accessToken) => {
     get: (url) => authorize(request().get(`/api${url}`)),
     post: (url, body = {}) => authorize(request().post(`/api${url}`)).send(body),
     patch: (url, body = {}) => authorize(request().patch(`/api${url}`)).send(body),
+    put: (url, body = {}) => authorize(request().put(`/api${url}`)).send(body),
     delete: (url) => authorize(request().delete(`/api${url}`)),
   };
 };

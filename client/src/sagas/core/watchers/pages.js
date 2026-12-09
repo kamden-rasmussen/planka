@@ -23,6 +23,9 @@ export default function* pagesWatchers() {
     takeEvery(EntryActionTypes.PAGE_UPDATE, ({ payload: { id, data } }) =>
       services.updatePage(id, data),
     ),
+    takeEvery(EntryActionTypes.PAGE_OPEN_CUTS_UPDATE, ({ payload: { id, openCuts } }) =>
+      services.updatePageOpenCuts(id, openCuts),
+    ),
     takeEvery(EntryActionTypes.PAGE_UPDATE_HANDLE, ({ payload: { page } }) =>
       services.handlePageUpdate(page),
     ),

@@ -23,11 +23,10 @@ import { MarkdownEditorView, useMarkdownEditor } from '@gravity-ui/markdown-edit
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import PageCollabProvider from '../../../utils/page-collab-provider';
-import { readCutState, writeCutState } from '../../../utils/page-cut-state';
 import Markdown from '../../common/Markdown';
 import Presence from './Presence';
 import { createCollabExtension, historyOptions, refreshEditable } from './collab-extension';
-import { setAllEditorCutsOpen } from './cut-state-plugin';
+import { applyEditorOpenCuts, isSameCuts, setAllEditorCutsOpen } from './cut-state-plugin';
 import { commandMenuActions, toolbarsPreset } from './toolbar-preset';
 import { getUserColor } from './user-color';
 
@@ -76,6 +75,32 @@ const Session = React.forwardRef(
     const onCutsChangeRef = useRef(onCutsChange);
     onCutsChangeRef.current = onCutsChange;
 
+    // Shared open toggles of the page: writers set them, everyone follows them
+    const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
+    const openCuts = useSelector((state) => {
+      const page = selectPageById(state, pageId);
+      return page ? page.openCuts : undefined;
+    });
+
+    const openCutsRef = useRef(openCuts);
+    openCutsRef.current = openCuts;
+
+    const canWriteRef = useRef(canWrite);
+    canWriteRef.current = canWrite;
+
+    const shareOpenCuts = useCallback(
+      (nextOpenCuts) => {
+        if (canWriteRef.current && !isSameCuts(nextOpenCuts, openCutsRef.current || [])) {
+          openCutsRef.current = nextOpenCuts;
+          dispatch(entryActions.updatePageOpenCuts(pageId, nextOpenCuts));
+        }
+      },
+      [pageId, dispatch],
+    );
+
+    const shareOpenCutsRef = useRef(shareOpenCuts);
+    shareOpenCutsRef.current = shareOpenCuts;
+
     const isEditableRef = useRef(false);
     const providerRef = useRef(null);
 
@@ -101,12 +126,12 @@ const Session = React.forwardRef(
           awareness,
           isEditable: () => isEditableRef.current,
           cutState: {
-            readState: () => readCutState(pageId),
-            writeState: (state) => writeCutState(pageId, state),
+            getOpenCuts: () => openCutsRef.current,
+            onOpenCutsChange: (nextOpenCuts) => shareOpenCutsRef.current(nextOpenCuts),
             onCutsChange: (total) => onCutsChangeRef.current(total),
           },
         }),
-      [pageId, fragment, awareness],
+      [fragment, awareness],
     );
 
     const editor = useMarkdownEditor({
@@ -149,12 +174,21 @@ const Session = React.forwardRef(
           const view = getView();
 
           if (view) {
-            writeCutState(pageId, setAllEditorCutsOpen(view.dom, isOpen));
+            shareOpenCuts(setAllEditorCutsOpen(view.dom, isOpen));
           }
         },
       }),
-      [pageId, getView],
+      [getView, shareOpenCuts],
     );
+
+    // Follow changes of the shared state (from others, or our own once applied)
+    useEffect(() => {
+      const view = getView();
+
+      if (view && openCuts) {
+        applyEditorOpenCuts(view.dom, openCuts);
+      }
+    }, [openCuts, getView]);
 
     useEffect(() => {
       awareness.setLocalStateField('user', {

@@ -215,6 +215,21 @@ export function* updatePage(id, data) {
   yield put(actions.updatePage.success(page));
 }
 
+// Shared toggle state: applied locally right away. The response is not merged back, a later toggle
+// may already be in flight (requests go in order over the socket, the last one wins on the server).
+export function* updatePageOpenCuts(id, openCuts) {
+  const prevPage = yield select(selectors.selectPageById, id);
+  const prevData = prevPage ? { openCuts: prevPage.openCuts } : undefined;
+
+  yield put(actions.updatePage(id, { openCuts }));
+
+  try {
+    yield call(request, api.updatePageOpenCuts, id, openCuts);
+  } catch (error) {
+    yield put(actions.updatePage.failure(id, error, prevData));
+  }
+}
+
 export function* handlePageUpdate(page) {
   yield put(actions.handlePageUpdate(page));
 }
@@ -298,6 +313,7 @@ export default {
   handlePagesSettingUpdate,
   handlePageCreate,
   updatePage,
+  updatePageOpenCuts,
   handlePageUpdate,
   movePage,
   duplicatePage,

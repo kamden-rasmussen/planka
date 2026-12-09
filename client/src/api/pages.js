@@ -16,6 +16,9 @@ const getPage = (id, headers) => socket.get(`/pages/${id}`, undefined, headers);
 
 const updatePage = (id, data, headers) => socket.patch(`/pages/${id}`, data, headers);
 
+const updatePageOpenCuts = (id, openCuts, headers) =>
+  socket.put(`/pages/${id}/open-cuts`, { openCuts }, headers);
+
 const duplicatePage = (id, data, headers) => socket.post(`/pages/${id}/duplicate`, data, headers);
 
 const getPageShareableUsers = (id, search, headers) =>
@@ -29,6 +32,7 @@ export default {
   getPage,
   getPageShareableUsers,
   updatePage,
+  updatePageOpenCuts,
   duplicatePage,
   deletePage,
 };

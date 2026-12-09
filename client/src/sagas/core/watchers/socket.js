@@ -444,6 +444,7 @@ const createSocketEventsChannel = () =>
     socket.on('pagesSettingUpdate', handlePagesSettingUpdate);
     socket.on('pageCreate', handlePageCreate);
     socket.on('pageUpdate', handlePageUpdate);
+    socket.on('pageOpenCutsUpdate', handlePageUpdate); // partial item { id, openCuts }, upsert merges
     socket.on('pageDelete', handlePageDelete);
 
     socket.on('sheetCreate', handleSheetCreate);
@@ -557,6 +558,7 @@ const createSocketEventsChannel = () =>
       socket.off('pagesSettingUpdate', handlePagesSettingUpdate);
       socket.off('pageCreate', handlePageCreate);
       socket.off('pageUpdate', handlePageUpdate);
+      socket.off('pageOpenCutsUpdate', handlePageUpdate);
       socket.off('pageDelete', handlePageDelete);
 
       socket.off('sheetCreate', handleSheetCreate);

@@ -40,6 +40,14 @@ const updatePage = (id, data) => ({
   },
 });
 
+const updatePageOpenCuts = (id, openCuts) => ({
+  type: EntryActionTypes.PAGE_OPEN_CUTS_UPDATE,
+  payload: {
+    id,
+    openCuts,
+  },
+});
+
 const handlePageUpdate = (page) => ({
   type: EntryActionTypes.PAGE_UPDATE_HANDLE,
   payload: {
@@ -83,6 +91,7 @@ export default {
   handlePagesSettingUpdate,
   handlePageCreate,
   updatePage,
+  updatePageOpenCuts,
   handlePageUpdate,
   movePage,
   duplicatePage,

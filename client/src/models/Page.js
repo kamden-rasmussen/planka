@@ -19,6 +19,7 @@ export default class extends BaseModel {
     position: attr(),
     name: attr(),
     content: attr(),
+    openCuts: attr(), // keys of the open toggles, shared by everyone reading the page
     boardId: attr(),
     ownerUserId: attr(),
     createdById: attr(),

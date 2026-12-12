@@ -103,7 +103,15 @@ module.exports = {
         (sheet) => !managerProjectIds.includes(sheet.projectId),
       );
 
-      sheets = _.sortBy(_.uniqBy([...managerSheets, ...topSheets], 'id'), ['position', 'id']);
+      // And their tabs
+      const tabs = await Sheet.qm.getByParentIds(
+        sails.helpers.utils.mapRecords(topSheets.filter((sheet) => !sheet.isTab)),
+      );
+
+      sheets = _.sortBy(_.uniqBy([...managerSheets, ...topSheets, ...tabs], 'id'), [
+        'position',
+        'id',
+      ]);
     }
 
     const sheetPermissions = await SheetPermission.qm.getBySheetIds(

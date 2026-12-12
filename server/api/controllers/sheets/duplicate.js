@@ -117,7 +117,7 @@ module.exports = {
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.SHEET_NOT_FOUND);
 
-    const { canRead } = await sails.helpers.sheets.getPermissions.with({
+    const { canRead, canWrite } = await sails.helpers.sheets.getPermissions.with({
       sheet,
       user: currentUser,
     });
@@ -126,9 +126,12 @@ module.exports = {
       throw Errors.SHEET_NOT_FOUND; // Forbidden
     }
 
-    const canCreateRoot = await sails.helpers.sheets.canCreateRoot(currentUser, project.id);
+    // The copy of a tab is another tab of the same sheet
+    const canCreate = sheet.isTab
+      ? canWrite
+      : await sails.helpers.sheets.canCreateRoot(currentUser, project.id);
 
-    if (!canCreateRoot) {
+    if (!canCreate) {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 

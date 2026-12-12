@@ -3,8 +3,9 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// Copies a sheet (columns, and rows when `includeRows`) right after the original, unless a
-// position is given. The duplicator owns the copy, and the permissions are not copied.
+// Copies a sheet (columns, and rows when `includeRows`) with its tabs right after the original,
+// unless a position is given. A tab is copied as another tab of the same sheet. The duplicator
+// owns the copy, and the permissions are not copied.
 
 const sheetData = require('../../../utils/sheet-data');
 
@@ -40,7 +41,10 @@ module.exports = {
     let { position } = values;
 
     if (_.isUndefined(position)) {
-      const siblings = await Sheet.qm.getByProjectId(record.projectId);
+      // A tab goes among the tabs of its sheet
+      const siblings = record.isTab
+        ? await Sheet.qm.getByParentIds([record.parentId])
+        : (await Sheet.qm.getByProjectId(record.projectId)).filter((sibling) => !sibling.isTab);
 
       const nextSibling = siblings.find(
         (sibling) =>
@@ -54,9 +58,26 @@ module.exports = {
         : record.position + POSITION_GAP;
     }
 
+    const copyContent = async (source, target) => {
+      const data = await Sheet.qm.getDataById(source.id);
+
+      if (data) {
+        await Sheet.qm.setDataById(target.id, includeRows ? data : sheetData.withoutRows(data));
+        await Sheet.qm.setYjsStateById(target.id, sheetData.buildState(data, { includeRows }));
+      }
+
+      if (includeRows) {
+        // The live document may be ahead of the snapshot
+        await sails.helpers.sheetCollab.copyState(source.id, target.id);
+      }
+    };
+
     const sheet = await Sheet.qm.createOne({
       position,
-      boardId: record.boardId || null,
+      boardId: record.isTab ? null : record.boardId || null,
+      parentId: record.isTab ? record.parentId : null,
+      isTab: record.isTab,
+      tabName: record.tabName,
       projectId: record.projectId,
       name: _.isUndefined(values.name) ? `${record.name} (copy)` : values.name,
       ownerUserId: inputs.actorUser.id,
@@ -64,16 +85,29 @@ module.exports = {
       updatedById: inputs.actorUser.id,
     });
 
-    const data = await Sheet.qm.getDataById(record.id);
+    await copyContent(record, sheet);
 
-    if (data) {
-      await Sheet.qm.setDataById(sheet.id, includeRows ? data : sheetData.withoutRows(data));
-      await Sheet.qm.setYjsStateById(sheet.id, sheetData.buildState(data, { includeRows }));
-    }
+    // The tabs of a sheet are copied with it
+    const tabs = record.isTab ? [] : await Sheet.qm.getByParentIds([record.id]);
+    const tabCopies = [];
 
-    if (includeRows) {
-      // The live document may be ahead of the snapshot
-      await sails.helpers.sheetCollab.copyState(record.id, sheet.id);
+    // eslint-disable-next-line no-restricted-syntax
+    for (const tab of tabs) {
+      // eslint-disable-next-line no-await-in-loop
+      const tabCopy = await Sheet.qm.createOne({
+        position: tab.position,
+        parentId: sheet.id,
+        isTab: true,
+        projectId: record.projectId,
+        name: tab.name,
+        ownerUserId: inputs.actorUser.id,
+        createdById: inputs.actorUser.id,
+        updatedById: inputs.actorUser.id,
+      });
+
+      // eslint-disable-next-line no-await-in-loop
+      await copyContent(tab, tabCopy);
+      tabCopies.push(tabCopy);
     }
 
     const { readerUserIdsBySheetId } = await sails.helpers.sheets.getAccessSnapshot(
@@ -82,15 +116,13 @@ module.exports = {
 
     await sails.helpers.sheets.broadcastToReaders.with({
       readerUserIdsBySheetId,
-      messages: [
-        {
-          sheetId: sheet.id,
-          event: 'sheetCreate',
-          data: {
-            item: sheet,
-          },
+      messages: [sheet, ...tabCopies].map((createdSheet) => ({
+        sheetId: createdSheet.id,
+        event: 'sheetCreate',
+        data: {
+          item: createdSheet,
         },
-      ],
+      })),
       request: inputs.request,
     });
 

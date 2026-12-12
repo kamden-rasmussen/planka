@@ -101,7 +101,8 @@ module.exports = {
     }
 
     const { cards, lists, boards, cardLinks } = await sails.helpers.cardLinks.getLinkedCards.with({
-      cardLinks: await CardLink.qm.getByPageId(page.id),
+      // A tab shows the links of the page it belongs to
+      cardLinks: await CardLink.qm.getByPageId(page.isTab ? page.parentId : page.id),
       projectId: page.projectId,
       user: currentUser,
     });

@@ -21,8 +21,11 @@
  *         - projectId
  *         - boardId
  *         - ownerUserId
+ *         - parentId
  *         - name
  *         - position
+ *         - isTab
+ *         - tabName
  *         - createdById
  *         - updatedById
  *         - createdAt
@@ -41,6 +44,11 @@
  *           nullable: true
  *           description: ID of the board the sheet is filed under (null for sheets without a board)
  *           example: "1357158568008091268"
+ *         parentId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the sheet this sheet is a tab of (null for a sheet that is not a tab)
+ *           example: "1357158568008091269"
  *         ownerUserId:
  *           type: string
  *           nullable: true
@@ -54,6 +62,15 @@
  *           type: number
  *           description: Position of the sheet among the sheets of the project
  *           example: 65536
+ *         isTab:
+ *           type: boolean
+ *           description: Whether the sheet is a tab of its parent sheet (shown in the parent's tab bar, not in the sheet list)
+ *           example: false
+ *         tabName:
+ *           type: string
+ *           nullable: true
+ *           description: Label of the sheet's own (first) tab, null for the default. Tabs are labelled by their name
+ *           example: Budget
  *         createdById:
  *           type: string
  *           nullable: true
@@ -96,6 +113,19 @@ module.exports = {
       type: 'string',
       required: true,
     },
+    // A tab of the parent sheet: the sheet itself is the first tab (labelled by `tabName`), its tab
+    // sheets follow it, ordered by position
+    isTab: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'is_tab',
+    },
+    tabName: {
+      type: 'string',
+      isNotEmptyString: true,
+      allowNull: true,
+      columnName: 'tab_name',
+    },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗
     //  ║╣ ║║║╠╩╗║╣  ║║╚═╗
@@ -109,6 +139,10 @@ module.exports = {
       model: 'Project',
       required: true,
       columnName: 'project_id',
+    },
+    parentId: {
+      model: 'Sheet',
+      columnName: 'parent_id',
     },
     boardId: {
       model: 'Board',

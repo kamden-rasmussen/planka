@@ -140,7 +140,16 @@ module.exports = {
     const access = await sails.helpers.cardLinks.getAccess(project.id);
 
     // The target must be in the card's project and readable by the user
-    const values = inputs.pageId ? { pageId: inputs.pageId } : { sheetId: inputs.sheetId };
+    let values = inputs.pageId ? { pageId: inputs.pageId } : { sheetId: inputs.sheetId };
+
+    // A tab stands for the page or sheet it belongs to
+    const target = inputs.pageId
+      ? access.pageById[inputs.pageId]
+      : access.sheetById[inputs.sheetId];
+
+    if (target && target.isTab) {
+      values = inputs.pageId ? { pageId: target.parentId } : { sheetId: target.parentId };
+    }
 
     if (!sails.helpers.cardLinks.getReaderUserIds(values, access).has(currentUser.id)) {
       throw inputs.pageId ? Errors.PAGE_NOT_FOUND : Errors.SHEET_NOT_FOUND;

@@ -98,6 +98,15 @@ const Errors = {
   BOARD_MUST_BE_IN_PROJECT: {
     boardMustBeInProject: 'Board must be a board of the project',
   },
+  NOT_ENOUGH_RIGHTS: {
+    notEnoughRights: 'Not enough rights',
+  },
+  PARENT_SHEET_NOT_FOUND: {
+    parentSheetNotFound: 'Parent sheet not found',
+  },
+  INVALID_TAB: {
+    invalidTab: 'A tab needs the sheet it belongs to (not a tab), and has no board or template',
+  },
 };
 
 module.exports = {
@@ -128,6 +137,14 @@ module.exports = {
     includeRows: {
       type: 'boolean',
     },
+    // A tab of the sheet `parentId`
+    isTab: {
+      type: 'boolean',
+    },
+    parentId: {
+      ...idInput,
+      allowNull: true,
+    },
   },
 
   exits: {
@@ -138,6 +155,15 @@ module.exports = {
       responseType: 'notFound',
     },
     boardMustBeInProject: {
+      responseType: 'unprocessableEntity',
+    },
+    notEnoughRights: {
+      responseType: 'forbidden',
+    },
+    parentSheetNotFound: {
+      responseType: 'notFound',
+    },
+    invalidTab: {
       responseType: 'unprocessableEntity',
     },
   },
@@ -151,13 +177,47 @@ module.exports = {
       throw Errors.PROJECT_NOT_FOUND;
     }
 
-    const canCreateRoot = await sails.helpers.sheets.canCreateRoot(currentUser, project.id);
-
-    if (!canCreateRoot) {
-      throw Errors.PROJECT_NOT_FOUND; // Forbidden
-    }
-
     const values = _.pick(inputs, ['position', 'name']);
+
+    if (inputs.isTab || inputs.parentId) {
+      if (!inputs.isTab || !inputs.parentId || inputs.boardId || inputs.templateSheetId) {
+        throw Errors.INVALID_TAB;
+      }
+
+      const parent = await Sheet.qm.getOneById(inputs.parentId, {
+        projectId: project.id,
+      });
+
+      if (!parent) {
+        throw Errors.PARENT_SHEET_NOT_FOUND;
+      }
+
+      const permissions = await sails.helpers.sheets.getPermissions.with({
+        sheet: parent,
+        user: currentUser,
+      });
+
+      if (!permissions.canRead) {
+        throw Errors.PARENT_SHEET_NOT_FOUND; // Forbidden
+      }
+
+      if (!permissions.canWrite) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+
+      if (parent.isTab) {
+        throw Errors.INVALID_TAB;
+      }
+
+      values.parentId = parent.id;
+      values.isTab = true;
+    } else {
+      const canCreateRoot = await sails.helpers.sheets.canCreateRoot(currentUser, project.id);
+
+      if (!canCreateRoot) {
+        throw Errors.PROJECT_NOT_FOUND; // Forbidden
+      }
+    }
 
     if (inputs.boardId) {
       const board = await Board.qm.getOneById(inputs.boardId);

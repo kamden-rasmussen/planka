@@ -50,6 +50,15 @@ const getByBoardIds = (boardIds) =>
     boardId: boardIds,
   });
 
+// The tabs of the sheets
+const getByParentIds = (parentIds, { sort = ['position', 'id'] } = {}) =>
+  defaultFind(
+    {
+      parentId: parentIds,
+    },
+    { sort },
+  );
+
 const getOneById = async (id, { projectId } = {}) => {
   const criteria = {
     id,
@@ -99,6 +108,7 @@ module.exports = {
   getByProjectIds,
   getByOwnerUserId,
   getByBoardIds,
+  getByParentIds,
   getOneById,
   getDataById,
   setDataById,

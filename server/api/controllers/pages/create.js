@@ -83,6 +83,9 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
+  INVALID_TAB: {
+    invalidTab: 'A tab needs the page it belongs to, which must not be a tab',
+  },
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
   },
@@ -127,6 +130,10 @@ module.exports = {
       ...idInput,
       allowNull: true,
     },
+    // A tab of the page `parentId`
+    isTab: {
+      type: 'boolean',
+    },
   },
 
   exits: {
@@ -140,6 +147,9 @@ module.exports = {
       responseType: 'notFound',
     },
     boardMustBeInProject: {
+      responseType: 'unprocessableEntity',
+    },
+    invalidTab: {
       responseType: 'unprocessableEntity',
     },
   },
@@ -176,7 +186,16 @@ module.exports = {
       if (!permissions.canWrite) {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
+
+      // Tabs have no tabs and no sub-pages
+      if (parent.isTab) {
+        throw Errors.INVALID_TAB;
+      }
     } else {
+      if (inputs.isTab) {
+        throw Errors.INVALID_TAB;
+      }
+
       const canCreateRoot = await sails.helpers.pages.canCreateRoot(currentUser, project.id);
 
       if (!canCreateRoot) {
@@ -185,6 +204,10 @@ module.exports = {
     }
 
     const values = _.pick(inputs, ['position', 'name', 'content']);
+
+    if (inputs.isTab) {
+      values.isTab = true;
+    }
 
     if (inputs.boardId) {
       if (parent) {

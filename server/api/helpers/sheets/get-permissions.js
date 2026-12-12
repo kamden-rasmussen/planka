@@ -4,7 +4,7 @@
  */
 
 // Resolves to { canRead, canWrite, canDelete, canManage, isOwner } of the user on the sheet: the
-// owner rights and the grants on the sheet. Instance admins and managers of the sheet's project
+// owner rights and the grants on the sheet (and on the sheet it is a tab of). Instance admins and managers of the sheet's project
 // have every right. When the instance setting `boardMembersCanReadPages` is on, members of the
 // board the sheet is filed under can read it. See utils/object-permissions.js.
 
@@ -27,18 +27,25 @@ module.exports = {
 
     const isOverride = await sails.helpers.sheets.isManager(user, sheet.projectId);
 
+    // A tab follows the sheet it belongs to
+    const parent = sheet.parentId ? await Sheet.qm.getOneById(sheet.parentId) : null;
+    const path = parent ? [sheet, parent] : [sheet];
+
     let grantByObjectId = {};
     let boardIds = null;
 
     if (!isOverride) {
       boardIds = await sails.helpers.sheets.getReadableBoardIds(user.id);
 
-      const grants = await SheetPermission.qm.getBySheetIdsAndUserId([sheet.id], user.id);
+      const grants = await SheetPermission.qm.getBySheetIdsAndUserId(
+        sails.helpers.utils.mapRecords(path),
+        user.id,
+      );
       grantByObjectId = _.keyBy(grants, 'sheetId');
     }
 
     return computePermissions({
-      path: [sheet],
+      path,
       grantByObjectId,
       isOverride,
       boardIds,

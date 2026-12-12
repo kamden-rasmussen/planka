@@ -28,22 +28,26 @@ module.exports = {
       inputs.record.projectId,
     );
 
-    await sails.helpers.sheets.deleteRelated(inputs.record);
+    // The tabs of the sheet go with it
+    const tabs = inputs.record.isTab ? [] : await Sheet.qm.getByParentIds([inputs.record.id]);
+
+    await sails.helpers.sheets.deleteRelated([inputs.record, ...tabs]);
+
+    const deletedTabs =
+      tabs.length > 0 ? await Sheet.qm.delete({ id: sails.helpers.utils.mapRecords(tabs) }) : [];
 
     const sheet = await Sheet.qm.deleteOne(inputs.record.id);
 
     if (sheet) {
       await sails.helpers.sheets.broadcastToReaders.with({
         readerUserIdsBySheetId,
-        messages: [
-          {
-            sheetId: sheet.id,
-            event: 'sheetDelete',
-            data: {
-              item: sheet,
-            },
+        messages: [...deletedTabs, sheet].map((deletedSheet) => ({
+          sheetId: deletedSheet.id,
+          event: 'sheetDelete',
+          data: {
+            item: deletedSheet,
           },
-        ],
+        })),
         request: inputs.request,
       });
 

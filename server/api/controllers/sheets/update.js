@@ -116,6 +116,9 @@ const sheetCollab = require('../../../utils/sheet-collab');
 const { validateSnapshot } = require('../../../utils/sheet-data');
 
 const Errors = {
+  INVALID_TAB: {
+    invalidTab: 'A tab has no tab name and no board of its own',
+  },
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
   },
@@ -147,6 +150,13 @@ module.exports = {
       type: 'string',
       isNotEmptyString: true,
       maxLength: 1024,
+    },
+    // Label of the sheet's own (first) tab, not for a tab
+    tabName: {
+      type: 'string',
+      isNotEmptyString: true,
+      maxLength: 1024,
+      allowNull: true,
     },
     boardId: {
       ...idInput,
@@ -183,6 +193,9 @@ module.exports = {
     invalidData: {
       responseType: 'unprocessableEntity',
     },
+    invalidTab: {
+      responseType: 'unprocessableEntity',
+    },
   },
 
   async fn(inputs) {
@@ -204,7 +217,12 @@ module.exports = {
       throw Errors.SHEET_NOT_FOUND; // Forbidden
     }
 
-    const values = _.pick(inputs, ['position', 'name', 'data']);
+    const values = _.pick(inputs, ['position', 'name', 'tabName', 'data']);
+
+    // A tab is labelled by its name and follows the board of its sheet
+    if (sheet.isTab && (!_.isUndefined(values.tabName) || !_.isUndefined(inputs.boardId))) {
+      throw Errors.INVALID_TAB;
+    }
 
     if (!_.isEmpty(values)) {
       if (!permissions.canWrite) {

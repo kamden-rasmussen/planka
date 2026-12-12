@@ -89,6 +89,9 @@ const { idInput } = require('../../../utils/inputs');
 const pageCollab = require('../../../utils/page-collab');
 
 const Errors = {
+  INVALID_TAB: {
+    invalidTab: 'A tab stays with its page, has no tab name and no sub-pages',
+  },
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
   },
@@ -138,6 +141,13 @@ module.exports = {
       ...idInput,
       allowNull: true,
     },
+    // Label of the page's own (first) tab, not for a tab
+    tabName: {
+      type: 'string',
+      isNotEmptyString: true,
+      maxLength: 1024,
+      allowNull: true,
+    },
     ownerUserId: idInput,
     fromCollab: {
       type: 'boolean',
@@ -169,6 +179,9 @@ module.exports = {
     parentPageMustNotBePageItselfOrDescendant: {
       responseType: 'unprocessableEntity',
     },
+    invalidTab: {
+      responseType: 'unprocessableEntity',
+    },
   },
 
   async fn(inputs) {
@@ -191,7 +204,16 @@ module.exports = {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
     }
 
-    const values = _.pick(inputs, ['position', 'name', 'content']);
+    const values = _.pick(inputs, ['position', 'name', 'tabName', 'content']);
+
+    // A tab stays with its page and is labelled by its name
+    if (
+      page.isTab &&
+      (!_.isUndefined(values.tabName) ||
+        (!_.isUndefined(inputs.parentId) && inputs.parentId !== page.parentId))
+    ) {
+      throw Errors.INVALID_TAB;
+    }
 
     if (!_.isEmpty(values) || !_.isUndefined(inputs.parentId) || !_.isUndefined(inputs.boardId)) {
       if (!permissions.canWrite) {
@@ -263,6 +285,11 @@ module.exports = {
 
         if (!parent) {
           throw Errors.PARENT_PAGE_NOT_FOUND;
+        }
+
+        // Tabs have no sub-pages
+        if (parent.isTab) {
+          throw Errors.INVALID_TAB;
         }
 
         const parentAncestors = await Page.qm.getAncestorsById(parent.id);

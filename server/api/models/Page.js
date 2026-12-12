@@ -25,6 +25,8 @@
  *         - name
  *         - content
  *         - openCuts
+ *         - isTab
+ *         - tabName
  *         - ownerUserId
  *         - createdById
  *         - updatedById
@@ -62,6 +64,15 @@
  *           nullable: true
  *           description: Markdown content of the page
  *           example: "# Agenda"
+ *         isTab:
+ *           type: boolean
+ *           description: Whether the page is a tab of its parent page (shown in the parent's tab bar, not in the page tree)
+ *           example: false
+ *         tabName:
+ *           type: string
+ *           nullable: true
+ *           description: Label of the page's own (first) tab, null for the default. Tabs are labelled by their name
+ *           example: Agenda
  *         openCuts:
  *           type: array
  *           items:
@@ -114,6 +125,19 @@ module.exports = {
     content: {
       type: 'string',
       allowNull: true,
+    },
+    // A tab of the parent page: the page itself is the first tab (labelled by `tabName`), its tab
+    // pages follow it, ordered by position
+    isTab: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'is_tab',
+    },
+    tabName: {
+      type: 'string',
+      isNotEmptyString: true,
+      allowNull: true,
+      columnName: 'tab_name',
     },
     // Keys of the open toggles ({% cut %}) of the page, shared by everyone (see openCuts)
     openCuts: {

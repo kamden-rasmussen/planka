@@ -20,9 +20,15 @@ import styles from './PageView.module.scss';
 
 const PageView = React.memo(({ id }) => {
   const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
+  const selectOwnerPageById = useMemo(() => selectors.makeSelectPageById(), []);
   const selectProjectById = useMemo(() => selectors.makeSelectProjectById(), []);
 
   const page = useSelector((state) => selectPageById(state, id));
+
+  // A tab is shown as the page it belongs to (in the tree and the window title)
+  const ownerId = page.isTab && page.parentId ? page.parentId : id;
+  const ownerPage = useSelector((state) => selectOwnerPageById(state, ownerId)) || page;
+
   const project = useSelector((state) => selectProjectById(state, page.projectId));
 
   const [t] = useTranslation();
@@ -42,12 +48,12 @@ const PageView = React.memo(({ id }) => {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = project ? `${page.name} | ${project.name}` : page.name;
+    document.title = project ? `${ownerPage.name} | ${project.name}` : ownerPage.name;
 
     return () => {
       document.title = prevTitle;
     };
-  }, [page.name, project]);
+  }, [ownerPage.name, project]);
 
   return (
     <div className={styles.wrapper}>
@@ -67,7 +73,11 @@ const PageView = React.memo(({ id }) => {
           />
         </div>
         <div className={styles.sidebarContent}>
-          <PageTree projectId={page.projectId} currentPageId={id} onNavigate={handleDrawerClose} />
+          <PageTree
+            projectId={page.projectId}
+            currentPageId={ownerId}
+            onNavigate={handleDrawerClose}
+          />
         </div>
         <div className={styles.sidebarFooter}>
           <NewPageButton projectId={page.projectId} />

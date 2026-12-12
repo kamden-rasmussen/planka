@@ -384,6 +384,18 @@ export default {
       withoutBaseGroup: 'Without base group',
       writeComment: 'Write a comment...',
 
+      /* Tabs */
+      areYouSureYouWantToDeletePageTab:
+        "This tab and everything on it will be deleted. This can't be undone.",
+      areYouSureYouWantToDeleteSheetTab:
+        "This tab and all of its data will be deleted. This can't be undone.",
+      deleteTab_title: 'Delete Tab',
+      mainTab: 'Main',
+      sheetTabNumber: 'Sheet {{number}}',
+      tabActions: 'Tab actions',
+      tabActions_title: 'Tab Actions',
+      tabNumber: 'Tab {{number}}',
+
       /* Pages */
       addSubpage_title: 'Add Sub-page',
       areYouSureYouWantToDeleteThisPage:
@@ -657,9 +669,11 @@ export default {
 
       /* Pages */
       addSubpage: 'Add sub-page',
+      addTab: 'Add tab',
       collapseAll: 'Collapse all',
       createPage: 'Create page',
       deletePage: 'Delete page',
+      deleteTab: 'Delete tab',
       duplicate: 'Duplicate',
       expandAll: 'Expand all',
       grantAccess: 'Grant access',

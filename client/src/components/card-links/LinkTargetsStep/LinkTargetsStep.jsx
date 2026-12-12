@@ -26,7 +26,9 @@ const LinkTargetsStep = React.memo(({ cardId, onBack }) => {
   const card = useSelector((state) => selectCardById(state, cardId));
   const board = useSelector(selectors.selectCurrentBoard);
   const cardLinks = useSelector((state) => selectCardLinksByCardId(state, cardId));
-  const targets = useSelector((state) => selectors.selectLinkTargetsByProjectId(state, board.projectId));
+  const targets = useSelector((state) =>
+    selectors.selectLinkTargetsByProjectId(state, board.projectId),
+  );
   const isPagesFetched = useSelector(selectors.selectIsPagesFetched);
   const isSheetsFetched = useSelector(selectors.selectIsSheetsFetched);
 

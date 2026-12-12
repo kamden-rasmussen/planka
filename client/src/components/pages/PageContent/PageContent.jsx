@@ -5,12 +5,16 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import classNames from 'classnames';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Loader } from 'semantic-ui-react';
 
+import { push } from '../../../lib/redux-router';
+
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
+import Paths from '../../../constants/Paths';
 import PageChromeContext from '../PageChromeContext';
 import PageEditor from '../PageEditor';
 import { makeSelectPageChromeById } from '../selectors';
@@ -19,6 +23,7 @@ import TopBar from './TopBar';
 
 import '@diplodoc/cut-extension/runtime/styles.css'; // eslint-disable-line import/no-unresolved
 import LinkedCards from '../../card-links/LinkedCards';
+import TabBar from '../../tabs/TabBar';
 
 import styles from './PageContent.module.scss';
 
@@ -43,8 +48,12 @@ const formatRelativeTime = (date, language, t) => {
   return formatter.format(Math.round(seconds / size), unit);
 };
 
+// `id` is the open tab: the page itself, or one of its tab pages. The title, the meta, sharing and
+// the actions are the page's, the body is the tab's.
 const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
+  const selectOwnerPageById = useMemo(() => selectors.makeSelectPageById(), []);
+  const selectTabs = useMemo(() => selectors.makeSelectTabsByPageId(), []);
   const selectPageChrome = useMemo(() => makeSelectPageChromeById(), []);
   const selectPermissions = useMemo(() => selectors.makeSelectCurrentUserPermissionsForPage(), []);
 
@@ -54,11 +63,15 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   );
 
   const page = useSelector((state) => selectPageById(state, id));
-  const chrome = useSelector((state) => selectPageChrome(state, id));
-  const permissions = useSelector((state) => selectPermissions(state, id));
+  const tabsInfo = useSelector((state) => selectTabs(state, id));
+  const ownerId = tabsInfo ? tabsInfo.ownerId : id;
+
+  const ownerPage = useSelector((state) => selectOwnerPageById(state, ownerId));
+  const chrome = useSelector((state) => selectPageChrome(state, ownerId));
+  const permissions = useSelector((state) => selectPermissions(state, ownerId));
 
   const isGranted = useSelector((state) =>
-    page ? selectGrantedPageIds(state, page.projectId).includes(id) : false,
+    page ? selectGrantedPageIds(state, page.projectId).includes(ownerId) : false,
   );
 
   const { canWrite: canEdit, canDelete, canManage } = permissions;
@@ -88,12 +101,68 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   const handleNameUpdate = useCallback(
     (name) => {
       dispatch(
-        entryActions.updatePage(id, {
+        entryActions.updatePage(ownerId, {
           name,
         }),
       );
     },
+    [ownerId, dispatch],
+  );
+
+  const handleTabSelect = useCallback(
+    (tabId) => {
+      if (tabId !== id) {
+        dispatch(push(Paths.PAGE.replace(':id', tabId)));
+      }
+    },
     [id, dispatch],
+  );
+
+  const handleTabAdd = useCallback(
+    ({ name, position }) => {
+      dispatch(
+        entryActions.createPage(page.projectId, {
+          name,
+          position,
+          parentId: ownerId,
+          isTab: true,
+        }),
+      );
+    },
+    [page, ownerId, dispatch],
+  );
+
+  const handleTabRename = useCallback(
+    (tab, name) => {
+      dispatch(entryActions.updatePage(tab.id, tab.isOwner ? { tabName: name } : { name }));
+    },
+    [dispatch],
+  );
+
+  const handleTabMove = useCallback(
+    (tab, position) => {
+      dispatch(
+        entryActions.updatePage(tab.id, {
+          position,
+        }),
+      );
+    },
+    [dispatch],
+  );
+
+  const handleTabDelete = useCallback(
+    (tab) => {
+      dispatch(entryActions.deletePage(tab.id));
+    },
+    [dispatch],
+  );
+
+  const makeNewTabName = useCallback(
+    (number) =>
+      t('common.tabNumber', {
+        number,
+      }),
+    [t],
   );
 
   const handleExpandAllClick = useCallback(() => {
@@ -117,7 +186,7 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     [presenceNode],
   );
 
-  if (!page) {
+  if (!page || !ownerPage) {
     return null;
   }
 
@@ -128,6 +197,8 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
       </div>
     );
   }
+
+  const isTabbed = !!tabsInfo && tabsInfo.tabs.length > 1;
 
   const editedAt = page.updatedAt ? new Date(page.updatedAt) : null;
 
@@ -157,8 +228,8 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
         }}
       >
         <TopBar
-          pageId={id}
-          pageName={page.name}
+          pageId={ownerId}
+          pageName={ownerPage.name}
           projectName={chrome ? chrome.projectName : undefined}
           boardName={chrome ? chrome.boardName : undefined}
           ancestors={chrome ? chrome.ancestors : []}
@@ -174,7 +245,11 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
         />
         <div className={styles.scroll}>
           <article className={styles.article}>
-            <TitleField defaultValue={page.name} canEdit={canEdit} onUpdate={handleNameUpdate} />
+            <TitleField
+              defaultValue={ownerPage.name}
+              canEdit={canEdit}
+              onUpdate={handleNameUpdate}
+            />
             <div className={styles.meta}>
               <span>
                 {t('common.board')}: {(chrome && chrome.boardName) || t('common.general')}
@@ -185,9 +260,25 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
                 </span>
               )}
               {editedText && <span>{editedText}</span>}
-              <LinkedCards type="page" id={id} />
+              <LinkedCards type="page" id={ownerId} />
             </div>
-            <div className={styles.divider} />
+            {tabsInfo && (
+              <TabBar
+                tabs={tabsInfo.tabs}
+                activeId={id}
+                variant="page"
+                canEdit={canEdit}
+                ownerDefaultName={t('common.mainTab')}
+                makeNewTabName={makeNewTabName}
+                deleteContent="common.areYouSureYouWantToDeletePageTab"
+                onSelect={handleTabSelect}
+                onAdd={handleTabAdd}
+                onRename={handleTabRename}
+                onMove={handleTabMove}
+                onDelete={handleTabDelete}
+              />
+            )}
+            <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
             <div className={styles.body}>
               <PageEditor
                 ref={editorRef}

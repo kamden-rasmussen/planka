@@ -55,7 +55,7 @@ export const makeSelectCardLinksTotalByCardId = () =>
 
 export const selectCardLinksTotalByCardId = makeSelectCardLinksTotalByCardId();
 
-// The pages and sheets of the project the current user can read (those fetched), as link targets:
+// The pages and sheets (not tabs) of the project the current user can read (those fetched), as link targets:
 // { type, id, name, path, updatedAt }, most recently updated first
 export const selectLinkTargetsByProjectId = createSelector(
   orm,
@@ -65,6 +65,9 @@ export const selectLinkTargetsByProjectId = createSelector(
       .filter({ projectId })
       .toRefArray()
       .filter((page) => page.name !== undefined);
+
+    // Tabs are linked through the page or sheet they belong to
+    const isNotTab = (item) => !item.isTab;
 
     const pageById = Object.fromEntries(pages.map((page) => [page.id, page]));
 
@@ -83,7 +86,7 @@ export const selectLinkTargetsByProjectId = createSelector(
 
     return [
       ...pages
-        .filter((page) => !isLocalId(page.id))
+        .filter((page) => !isLocalId(page.id) && isNotTab(page))
         .map((page) => ({
           type: 'page',
           id: page.id,
@@ -95,7 +98,7 @@ export const selectLinkTargetsByProjectId = createSelector(
       ...Sheet.all()
         .filter({ projectId })
         .toRefArray()
-        .filter((sheet) => !isLocalId(sheet.id))
+        .filter((sheet) => !isLocalId(sheet.id) && isNotTab(sheet))
         .map((sheet) => ({
           type: 'sheet',
           id: sheet.id,

@@ -19,6 +19,9 @@ export default class extends BaseModel {
     position: attr(),
     name: attr(),
     data: attr(),
+    parentId: attr(), // the sheet this sheet is a tab of
+    isTab: attr(),
+    tabName: attr(), // label of the sheet's own (first) tab, null for the default
     boardId: attr(),
     ownerUserId: attr(),
     createdById: attr(),
@@ -132,6 +135,10 @@ export default class extends BaseModel {
       case ActionTypes.SHEET_DUPLICATE__SUCCESS:
         Sheet.upsert(payload.sheet);
 
+        payload.sheets.forEach((sheet) => {
+          Sheet.upsert(sheet);
+        });
+
         break;
       case ActionTypes.SHEET_DELETE: {
         const sheetModel = Sheet.withId(payload.id);
@@ -196,11 +203,23 @@ export default class extends BaseModel {
   // { canRead, canWrite, canDelete, canManage, isOwner }; `boardMembersCanRead` is the instance
   // setting shared with pages (board members can read what is filed under their board).
   getPermissionsForUser(userModel, boardMembersCanRead = false) {
-    const permissionModel = this.getPermissionModelForUser(userModel.id);
+    // A tab follows the sheet it belongs to
+    const parentModel = this.parentId ? this.getClass().withId(this.parentId) : null;
+    const pathModels = parentModel ? [this, parentModel] : [this];
+
+    const grantByObjectId = {};
+
+    pathModels.forEach((sheetModel) => {
+      const permissionModel = sheetModel.getPermissionModelForUser(userModel.id);
+
+      if (permissionModel) {
+        grantByObjectId[sheetModel.id] = permissionModel.ref;
+      }
+    });
 
     return computeObjectPermissions({
-      grantByObjectId: permissionModel ? { [this.id]: permissionModel.ref } : {},
-      path: [this.ref],
+      grantByObjectId,
+      path: pathModels.map((sheetModel) => sheetModel.ref),
       userId: userModel.id,
       isOverride: this.isManagerForUser(userModel),
       boardIds: boardMembersCanRead
@@ -214,6 +233,13 @@ export default class extends BaseModel {
   }
 
   deleteWithRelated() {
+    // The tabs of the sheet go with it
+    this.getClass()
+      .all()
+      .toModelArray()
+      .filter((sheetModel) => sheetModel.parentId === this.id)
+      .forEach((sheetModel) => sheetModel.deleteWithRelated());
+
     this.deleteRelated();
     this.delete();
   }

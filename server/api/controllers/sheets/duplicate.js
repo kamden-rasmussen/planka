@@ -145,9 +145,13 @@ module.exports = {
       request: this.req,
     });
 
+    // The copies of the tabs of the sheet
+    const tabCopies = sheetCopy.isTab ? [] : await Sheet.qm.getByParentIds([sheetCopy.id]);
+
     return {
       item: sheetCopy,
       included: {
+        sheets: tabCopies,
         sheetPermissions: [],
       },
     };

@@ -132,10 +132,11 @@ const duplicateSheet = (id) => ({
   },
 });
 
-duplicateSheet.success = (sheet) => ({
+duplicateSheet.success = (sheet, sheets = []) => ({
   type: ActionTypes.SHEET_DUPLICATE__SUCCESS,
   payload: {
     sheet,
+    sheets, // the copies of its tabs
   },
 });
 

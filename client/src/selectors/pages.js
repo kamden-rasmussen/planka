@@ -68,6 +68,7 @@ export const makeSelectPagesForTreeByProjectId = () =>
         projectId,
       })
         .toRefArray()
+        .filter((page) => !page.isTab)
         .map((page) => ({
           id: page.id,
           parentId: page.parentId,
@@ -122,6 +123,7 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
 
     Page.all()
       .toRefArray()
+      .filter((page) => !page.isTab)
       .forEach((page) => {
         if (!pagesByProjectId[page.projectId]) {
           pagesByProjectId[page.projectId] = [];
@@ -370,6 +372,54 @@ export const selectIsCurrentPageWithinPage = createSelector(
   },
 );
 
+// The tabs of the page (or of the page it is a tab of): the page itself first, then its tab pages
+// by position. { ownerId, tabs: [{ id, name, isOwner, isPersisted }] }, `name` of the owner is its
+// tab name (null for the default label).
+export const makeSelectTabsByPageId = () =>
+  createSelector(
+    orm,
+    (_, id) => id,
+    ({ Page }, id) => {
+      const pageModel = Page.withId(id);
+
+      if (!pageModel) {
+        return null;
+      }
+
+      const ownerModel = pageModel.isTab ? Page.withId(pageModel.parentId) : pageModel;
+
+      if (!ownerModel) {
+        return null;
+      }
+
+      return {
+        ownerId: ownerModel.id,
+        tabs: [
+          {
+            id: ownerModel.id,
+            name: ownerModel.tabName || null,
+            position: 0,
+            isOwner: true,
+            isPersisted: !isLocalId(ownerModel.id),
+          },
+          ...ownerModel
+            .getChildrenQuerySet()
+            .toRefArray()
+            .filter((page) => page.isTab)
+            .map((page) => ({
+              id: page.id,
+              name: page.name,
+              position: page.position,
+              isOwner: false,
+              isPersisted: !isLocalId(page.id),
+            })),
+        ],
+      };
+    },
+  );
+
+export const selectTabsByPageId = makeSelectTabsByPageId();
+
 export default {
   selectIsPagesFetching,
   selectIsPagesFetched,
@@ -393,4 +443,6 @@ export default {
   selectPermissionsForPage,
   selectRootPageIdForPage,
   selectIsCurrentPageWithinPage,
+  makeSelectTabsByPageId,
+  selectTabsByPageId,
 };

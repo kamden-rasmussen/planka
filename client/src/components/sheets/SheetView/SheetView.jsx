@@ -9,8 +9,11 @@ import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Loader } from 'semantic-ui-react';
 
+import { push } from '../../../lib/redux-router';
+
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
+import Paths from '../../../constants/Paths';
 import { downloadSheetCsv } from '../../../utils/sheet-export';
 import AppTopBar from '../../common/AppTopBar';
 import SheetPermissionsStep from '../../sheet-permissions/SheetPermissionsStep';
@@ -19,19 +22,28 @@ import SheetGrid from '../SheetGrid';
 import ActionsStep from './ActionsStep';
 
 import LinkedCards from '../../card-links/LinkedCards';
+import TabBar from '../../tabs/TabBar';
 
 import styles from './SheetView.module.scss';
 
+// `id` is the open tab: the sheet itself, or one of its tab sheets. The title, sharing and the
+// actions are the sheet's, the grid is the tab's.
 const SheetView = React.memo(({ id }) => {
   const selectSheetById = useMemo(() => selectors.makeSelectSheetById(), []);
+  const selectOwnerSheetById = useMemo(() => selectors.makeSelectSheetById(), []);
+  const selectTabs = useMemo(() => selectors.makeSelectTabsBySheetId(), []);
   const selectChrome = useMemo(() => selectors.makeSelectSheetChromeById(), []);
   const selectPermissions = useMemo(() => selectors.makeSelectCurrentUserPermissionsForSheet(), []);
   const selectIsGranted = useMemo(() => selectors.makeSelectIsSheetGrantedToCurrentUser(), []);
 
   const sheet = useSelector((state) => selectSheetById(state, id));
-  const chrome = useSelector((state) => selectChrome(state, id));
+  const tabsInfo = useSelector((state) => selectTabs(state, id));
+  const ownerId = tabsInfo ? tabsInfo.ownerId : id;
+
+  const ownerSheet = useSelector((state) => selectOwnerSheetById(state, ownerId));
+  const chrome = useSelector((state) => selectChrome(state, ownerId));
   const permissions = useSelector((state) => selectPermissions(state, id));
-  const isGranted = useSelector((state) => selectIsGranted(state, id));
+  const isGranted = useSelector((state) => selectIsGranted(state, ownerId));
 
   const store = useStore();
   const dispatch = useDispatch();
@@ -72,18 +84,75 @@ const SheetView = React.memo(({ id }) => {
 
   const handleNameUpdate = useCallback(
     (name) => {
-      dispatch(entryActions.updateSheet(id, { name }));
+      dispatch(entryActions.updateSheet(ownerId, { name }));
+    },
+    [ownerId, dispatch],
+  );
+
+  const activeTab = tabsInfo && tabsInfo.tabs.find((tab) => tab.id === id);
+
+  const handleExportClick = useCallback(() => {
+    // A tab is exported as "<sheet> - <tab>"
+    const ownerName = (ownerSheet && ownerSheet.name) || 'sheet';
+
+    downloadSheetCsv(
+      id,
+      selectors.selectAccessToken(store.getState()),
+      activeTab && !activeTab.isOwner ? `${ownerName} - ${activeTab.name}` : ownerName,
+    ).catch(() => {});
+  }, [id, ownerSheet, activeTab, store]);
+
+  const handleTabSelect = useCallback(
+    (tabId) => {
+      if (tabId !== id) {
+        dispatch(push(Paths.SHEET.replace(':id', tabId)));
+      }
     },
     [id, dispatch],
   );
 
-  const handleExportClick = useCallback(() => {
-    downloadSheetCsv(
-      id,
-      selectors.selectAccessToken(store.getState()),
-      (sheet && sheet.name) || 'sheet',
-    ).catch(() => {});
-  }, [id, sheet, store]);
+  const handleTabAdd = useCallback(
+    ({ name, position }) => {
+      dispatch(
+        entryActions.createSheet(sheet.projectId, {
+          name,
+          position,
+          parentId: ownerId,
+          isTab: true,
+        }),
+      );
+    },
+    [sheet, ownerId, dispatch],
+  );
+
+  const handleTabRename = useCallback(
+    (tab, name) => {
+      dispatch(entryActions.updateSheet(tab.id, tab.isOwner ? { tabName: name } : { name }));
+    },
+    [dispatch],
+  );
+
+  const handleTabMove = useCallback(
+    (tab, position) => {
+      dispatch(entryActions.updateSheet(tab.id, { position }));
+    },
+    [dispatch],
+  );
+
+  const handleTabDelete = useCallback(
+    (tab) => {
+      dispatch(entryActions.deleteSheet(tab.id));
+    },
+    [dispatch],
+  );
+
+  const makeNewTabName = useCallback(
+    (number) =>
+      t('common.sheetTabNumber', {
+        number,
+      }),
+    [t],
+  );
 
   useEffect(() => {
     setSaveState('saved');
@@ -92,46 +161,46 @@ const SheetView = React.memo(({ id }) => {
   }, [id, permissions.canWrite]);
 
   useEffect(() => {
-    if (!sheet) {
+    if (!ownerSheet) {
       return undefined;
     }
 
     const prevTitle = document.title;
     document.title =
-      chrome && chrome.projectName ? `${sheet.name} | ${chrome.projectName}` : sheet.name;
+      chrome && chrome.projectName ? `${ownerSheet.name} | ${chrome.projectName}` : ownerSheet.name;
 
     return () => {
       document.title = prevTitle;
     };
-  }, [sheet, chrome]);
+  }, [ownerSheet, chrome]);
 
   const breadcrumb = useMemo(
     () => ({
       projectName: chrome ? chrome.projectName : undefined,
       boardName: chrome ? chrome.boardName : undefined,
       ancestors: [],
-      currentName: sheet ? sheet.name : '',
+      currentName: ownerSheet ? ownerSheet.name : '',
     }),
-    [chrome, sheet],
+    [chrome, ownerSheet],
   );
 
   const share = useMemo(
     () =>
       permissions.canManage
-        ? { Step: SheetPermissionsStep, stepProps: { sheetId: id } }
+        ? { Step: SheetPermissionsStep, stepProps: { sheetId: ownerId } }
         : undefined,
-    [permissions.canManage, id],
+    [permissions.canManage, ownerId],
   );
 
   const more = useMemo(
     () =>
       permissions.canWrite || permissions.canDelete || permissions.canManage || isGranted
-        ? { Step: ActionsStep, stepProps: { sheetId: id } }
+        ? { Step: ActionsStep, stepProps: { sheetId: ownerId } }
         : undefined,
-    [permissions, isGranted, id],
+    [permissions, isGranted, ownerId],
   );
 
-  if (!sheet) {
+  if (!sheet || !ownerSheet) {
     return null;
   }
 
@@ -163,12 +232,12 @@ const SheetView = React.memo(({ id }) => {
       <div className={styles.main}>
         <div className={styles.header}>
           <TitleField
-            defaultValue={sheet.name}
+            defaultValue={ownerSheet.name}
             canEdit={permissions.canWrite}
             onUpdate={handleNameUpdate}
           />
           <div className={styles.linkedCards}>
-            <LinkedCards type="sheet" id={id} />
+            <LinkedCards type="sheet" id={ownerId} />
           </div>
         </div>
         {isUnavailable ? null : (
@@ -181,6 +250,22 @@ const SheetView = React.memo(({ id }) => {
             onSaveStateChange={setSaveState}
             onReset={handleReset}
             onWriteDenied={handleWriteDenied}
+          />
+        )}
+        {tabsInfo && (
+          <TabBar
+            tabs={tabsInfo.tabs}
+            activeId={id}
+            variant="sheet"
+            canEdit={permissions.canWrite}
+            ownerDefaultName={t('common.sheetTabNumber', { number: 1 })}
+            makeNewTabName={makeNewTabName}
+            deleteContent="common.areYouSureYouWantToDeleteSheetTab"
+            onSelect={handleTabSelect}
+            onAdd={handleTabAdd}
+            onRename={handleTabRename}
+            onMove={handleTabMove}
+            onDelete={handleTabDelete}
           />
         )}
       </div>

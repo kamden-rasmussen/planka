@@ -113,6 +113,7 @@ export const selectSheetsHomeGroupsForCurrentUser = createSelector(
 
     Sheet.all()
       .toRefArray()
+      .filter((sheet) => !sheet.isTab)
       .forEach((sheet) => {
         if (!sheetsByProjectId[sheet.projectId]) {
           sheetsByProjectId[sheet.projectId] = [];
@@ -268,6 +269,54 @@ export const makeSelectSheetChromeById = () =>
     },
   );
 
+// The tabs of the sheet (or of the sheet it is a tab of): the sheet itself first, then its tab
+// sheets by position. { ownerId, tabs: [{ id, name, isOwner, isPersisted }] }, `name` of the owner
+// is its tab name (null for the default label).
+export const makeSelectTabsBySheetId = () =>
+  createSelector(
+    orm,
+    (_, id) => id,
+    ({ Sheet }, id) => {
+      const sheetModel = Sheet.withId(id);
+
+      if (!sheetModel) {
+        return null;
+      }
+
+      const ownerModel = sheetModel.isTab ? Sheet.withId(sheetModel.parentId) : sheetModel;
+
+      if (!ownerModel) {
+        return null;
+      }
+
+      return {
+        ownerId: ownerModel.id,
+        tabs: [
+          {
+            id: ownerModel.id,
+            name: ownerModel.tabName || null,
+            position: 0,
+            isOwner: true,
+            isPersisted: !isLocalId(ownerModel.id),
+          },
+          ...Sheet.all()
+            .toRefArray()
+            .filter((sheet) => sheet.isTab && sheet.parentId === ownerModel.id)
+            .sort(comparePages)
+            .map((sheet) => ({
+              id: sheet.id,
+              name: sheet.name,
+              position: sheet.position,
+              isOwner: false,
+              isPersisted: !isLocalId(sheet.id),
+            })),
+        ],
+      };
+    },
+  );
+
+export const selectTabsBySheetId = makeSelectTabsBySheetId();
+
 // New sheets go to the end of the project's sheets
 export const selectNextSheetPosition = createSelector(
   orm,
@@ -275,6 +324,7 @@ export const selectNextSheetPosition = createSelector(
   ({ Sheet }, projectId) => {
     const positions = Sheet.filter({ projectId })
       .toRefArray()
+      .filter((sheet) => !sheet.isTab)
       .map((sheet) => sheet.position)
       .filter((position) => Number.isFinite(position));
 
@@ -307,6 +357,8 @@ export default {
   makeSelectIsSheetGrantedToCurrentUser,
   makeSelectPermissionsForSheet,
   makeSelectSheetChromeById,
+  makeSelectTabsBySheetId,
+  selectTabsBySheetId,
   selectNextSheetPosition,
   selectKnownUsersForSheets,
 };

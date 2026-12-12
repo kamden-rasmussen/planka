@@ -33,6 +33,12 @@
     margin: 28px 0 12px;
   }
 
+  // Under the tab bar, which draws its own line
+  .dividerTabbed {
+    background: none;
+    margin-top: 0;
+  }
+
   .loaderWrapper {
     flex: 1 1 auto;
     min-height: 200px;

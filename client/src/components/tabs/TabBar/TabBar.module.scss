@@ -1,0 +1,179 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+// Uses the Pages theme tokens (--pg-*) of the page or sheet it sits in
+:global(#app) {
+  .wrapper {
+    align-items: stretch;
+    display: flex;
+    min-width: 0;
+  }
+
+  .list {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    outline: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .tab {
+    align-items: center;
+    display: flex;
+    flex: 0 0 auto;
+    max-width: 200px;
+    position: relative;
+  }
+
+  .tabButton {
+    background: none;
+    border: none;
+    color: var(--pg-muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    max-width: 180px;
+    min-width: 48px;
+    overflow: hidden;
+    padding: 8px 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--pg-text);
+    }
+
+    &:focus-visible {
+      border-radius: 4px;
+      outline: 2px solid var(--pg-accent);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
+  .tabActive .tabButton {
+    color: var(--pg-text);
+    font-weight: 600;
+  }
+
+  .menuButton {
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    margin-left: -8px;
+    margin-right: 4px;
+    padding: 4px 6px;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .renameField {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-accent);
+    border-radius: 4px;
+    color: var(--pg-text);
+    font: inherit;
+    font-size: 14px;
+    margin: 4px 6px;
+    padding: 3px 6px;
+    width: 140px;
+  }
+
+  .addButton {
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    flex: 0 0 auto;
+    padding: 0 10px;
+
+    &:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  // Pages: an underlined row under the page meta, sticky while the page scrolls
+  .page {
+    background: var(--pg-bg);
+    border-bottom: 1px solid var(--pg-border);
+    margin-top: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    .tabActive::after {
+      background: var(--pg-accent);
+      bottom: -1px;
+      content: '';
+      height: 2px;
+      left: 8px;
+      position: absolute;
+      right: 8px;
+    }
+  }
+
+  // Sheets: a strip under the grid, as in spreadsheet apps
+  .sheet {
+    background: var(--pg-sidebar);
+    border-top: 1px solid var(--pg-border);
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 8px;
+
+    .tab {
+      margin-top: -1px;
+    }
+
+    .tabActive {
+      background: var(--pg-bg);
+      border: 1px solid var(--pg-border);
+      border-top: 2px solid var(--pg-accent);
+      border-radius: 0 0 6px 6px;
+    }
+  }
+
+  .addOnly {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+
+  .ghostButton {
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: var(--pg-faint);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 8px;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .ghostIcon {
+    margin-right: 4px;
+  }
+}

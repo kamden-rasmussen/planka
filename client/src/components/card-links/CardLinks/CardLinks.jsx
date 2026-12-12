@@ -60,7 +60,10 @@ const CardLinks = React.memo(({ cardId, canEdit }) => {
         const type = cardLink.pageId ? 'page' : 'sheet';
         const { name, path } = cardLink.target || {};
 
-        const details = [t(`common.${type}`), ...(path && path.length > 0 ? [path.join(' / ')] : [])];
+        const details = [
+          t(`common.${type}`),
+          ...(path && path.length > 0 ? [path.join(' / ')] : []),
+        ];
 
         const content = (
           <>

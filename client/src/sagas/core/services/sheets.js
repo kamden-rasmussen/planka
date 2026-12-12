@@ -146,9 +146,13 @@ export function* createSheet(projectId, data) {
 
   const { csv, ...serverData } = data;
 
+  // A tab comes with its position among the tabs of its sheet
   const nextData = {
     ...serverData,
-    position: yield select(selectors.selectNextSheetPosition, projectId),
+    position:
+      serverData.position === undefined
+        ? yield select(selectors.selectNextSheetPosition, projectId)
+        : serverData.position,
   };
 
   const currentUserId = yield select(selectors.selectCurrentUserId);
@@ -216,22 +220,42 @@ export function* duplicateSheet(id, data = {}) {
   yield put(actions.duplicateSheet(id));
 
   let sheet;
+  let sheets;
 
   try {
-    ({ item: sheet } = yield call(request, api.duplicateSheet, id, data));
+    ({
+      item: sheet,
+      included: { sheets = [] },
+    } = yield call(request, api.duplicateSheet, id, data));
   } catch (error) {
     yield put(actions.duplicateSheet.failure(id, error));
     return;
   }
 
-  yield put(actions.duplicateSheet.success(sheet));
+  yield put(actions.duplicateSheet.success(sheet, sheets));
   yield call(goToSheet, sheet.id);
 }
 
+// Leaving a deleted tab goes to its sheet, leaving a deleted sheet (or one of its tabs) goes home
 function* leaveSheetIfInside(id) {
   const { sheetId } = yield select(selectors.selectPath);
 
-  if (sheetId === id) {
+  if (!sheetId) {
+    return;
+  }
+
+  const currentSheet = yield select(selectors.selectSheetById, sheetId);
+  const isInside = sheetId === id || (!!currentSheet && currentSheet.parentId === id);
+
+  if (!isInside) {
+    return;
+  }
+
+  const sheet = yield select(selectors.selectSheetById, id);
+
+  if (sheet && sheet.isTab && sheet.parentId) {
+    yield call(goToSheet, sheet.parentId);
+  } else {
     yield call(goToSheets);
   }
 }

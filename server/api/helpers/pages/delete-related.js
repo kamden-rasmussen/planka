@@ -37,6 +37,10 @@ module.exports = {
       });
     }
 
+    await CardLink.qm.delete({
+      pageId: [...pageIds, ...descendantIds],
+    });
+
     const pagePermissions = await PagePermission.qm.delete({
       pageId: [...pageIds, ...descendantIds],
     });

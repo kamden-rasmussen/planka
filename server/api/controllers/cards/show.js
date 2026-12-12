@@ -46,6 +46,7 @@
  *                     - users
  *                     - cardMemberships
  *                     - cardLabels
+ *                     - cardLinks
  *                     - taskLists
  *                     - tasks
  *                     - attachments
@@ -68,6 +69,11 @@
  *                       description: Related card-label associations
  *                       items:
  *                         $ref: '#/components/schemas/CardLabel'
+ *                     cardLinks:
+ *                       type: array
+ *                       description: Pages and sheets linked to the cards, those the current user can read
+ *                       items:
+ *                         $ref: '#/components/schemas/CardLink'
  *                     taskLists:
  *                       type: array
  *                       description: Related task lists
@@ -159,6 +165,12 @@ module.exports = {
     const cardMemberships = await CardMembership.qm.getByCardId(card.id);
     const cardLabels = await CardLabel.qm.getByCardId(card.id);
 
+    const cardLinks = sails.helpers.cardLinks.presentMany.with({
+      records: await CardLink.qm.getByCardId(card.id),
+      access: await sails.helpers.cardLinks.getAccess(project.id),
+      userId: currentUser.id,
+    });
+
     const taskLists = await TaskList.qm.getByCardId(card.id);
     const taskListIds = sails.helpers.utils.mapRecords(taskLists);
 
@@ -176,6 +188,7 @@ module.exports = {
       included: {
         cardMemberships,
         cardLabels,
+        cardLinks,
         taskLists,
         tasks,
         customFieldGroups,

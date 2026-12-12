@@ -187,6 +187,13 @@ module.exports = {
           cardId: inputs.record.id,
         });
 
+        // Linked pages and sheets must be in the card's project
+        if (values.project) {
+          await CardLink.qm.delete({
+            cardId: inputs.record.id,
+          });
+        }
+
         const taskLists = await TaskList.qm.getByCardId(inputs.record.id);
         const taskListIds = sails.helpers.utils.mapRecords(taskLists);
 

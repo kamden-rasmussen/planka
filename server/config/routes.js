@@ -177,6 +177,7 @@ module.exports.routes = {
   'DELETE /api/pages/:id': 'pages/delete',
   'POST /api/pages/:id/duplicate': 'pages/duplicate',
   'GET /api/pages/:id/shareable-users': 'pages/shareable-users',
+  'GET /api/pages/:id/linked-cards': 'pages/linked-cards',
 
   'POST /api/pages/:id/collab/join': 'page-collab/join',
   'POST /api/pages/:id/collab/update': 'page-collab/update',
@@ -194,6 +195,7 @@ module.exports.routes = {
   'DELETE /api/sheets/:id': 'sheets/delete',
   'POST /api/sheets/:id/duplicate': 'sheets/duplicate',
   'GET /api/sheets/:id/shareable-users': 'sheets/shareable-users',
+  'GET /api/sheets/:id/linked-cards': 'sheets/linked-cards',
   'GET /api/sheets/:id/export.csv': 'sheets/export-csv',
   'POST /api/sheets/:id/operations': 'sheets/apply-operations',
   'GET /api/sheets/:id/rows': 'sheets/rows',
@@ -230,6 +232,9 @@ module.exports.routes = {
   'DELETE /api/cards/:cardId/card-memberships/userId::userId': 'card-memberships/delete',
   'POST /api/cards/:cardId/card-labels': 'card-labels/create',
   'DELETE /api/cards/:cardId/card-labels/labelId::labelId': 'card-labels/delete',
+
+  'POST /api/cards/:cardId/card-links': 'card-links/create',
+  'DELETE /api/card-links/:id': 'card-links/delete',
 
   'POST /api/cards/:cardId/task-lists': 'task-lists/create',
   'GET /api/task-lists/:id': 'task-lists/show',

@@ -28,6 +28,10 @@ module.exports = {
       };
     }
 
+    await CardLink.qm.delete({
+      sheetId: sheetIds,
+    });
+
     const sheetPermissions = await SheetPermission.qm.delete({
       sheetId: sheetIds,
     });

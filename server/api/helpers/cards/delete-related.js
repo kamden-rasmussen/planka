@@ -33,6 +33,10 @@ module.exports = {
       cardId: cardIdOrIds,
     });
 
+    await CardLink.qm.delete({
+      cardId: cardIdOrIds,
+    });
+
     const taskLists = await TaskList.qm.delete({
       cardId: cardIdOrIds,
     });

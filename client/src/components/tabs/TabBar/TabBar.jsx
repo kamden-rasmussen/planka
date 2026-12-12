@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Icon } from 'semantic-ui-react';
 
 import { usePopup } from '../../../lib/popup';
@@ -82,6 +83,7 @@ const TabBar = React.memo(
     activeId,
     variant,
     canEdit,
+    getPath,
     ownerDefaultName,
     makeNewTabName,
     deleteContent,
@@ -256,19 +258,23 @@ const TabBar = React.memo(
                 data-tab-id={tab.id}
                 className={classNames(styles.tab, isActive && styles.tabActive)}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  title={label}
-                  disabled={!tab.isPersisted}
-                  className={styles.tabButton}
-                  onClick={() => onSelect(tab.id)}
-                  onDoubleClick={canEdit ? () => setRenamingId(tab.id) : undefined}
-                >
-                  {label}
-                </button>
+                {tab.isPersisted ? (
+                  <Link
+                    to={getPath(tab.id)}
+                    role="tab"
+                    aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    title={label}
+                    className={styles.tabButton}
+                    onDoubleClick={canEdit ? () => setRenamingId(tab.id) : undefined}
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  <span role="tab" aria-selected={isActive} className={styles.tabButton}>
+                    {label}
+                  </span>
+                )}
                 {canEdit && isActive && tab.isPersisted && (
                   <ActionsPopup
                     isOwner={tab.isOwner}
@@ -303,6 +309,7 @@ TabBar.propTypes = {
   activeId: PropTypes.string.isRequired,
   variant: PropTypes.oneOf(['page', 'sheet']).isRequired,
   canEdit: PropTypes.bool.isRequired,
+  getPath: PropTypes.func.isRequired,
   ownerDefaultName: PropTypes.string.isRequired,
   makeNewTabName: PropTypes.func.isRequired,
   deleteContent: PropTypes.string.isRequired,

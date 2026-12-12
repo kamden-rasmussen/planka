@@ -26,6 +26,8 @@ import TabBar from '../../tabs/TabBar';
 
 import styles from './SheetView.module.scss';
 
+const getTabPath = (tabId) => Paths.SHEET.replace(':id', tabId);
+
 // `id` is the open tab: the sheet itself, or one of its tab sheets. The title, sharing and the
 // actions are the sheet's, the grid is the tab's.
 const SheetView = React.memo(({ id }) => {
@@ -204,16 +206,6 @@ const SheetView = React.memo(({ id }) => {
     return null;
   }
 
-  if (isLoading) {
-    return (
-      <div className={styles.wrapper}>
-        <div className={styles.loaderWrapper}>
-          <Loader active inverted size="large" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={styles.wrapper}>
       <AppTopBar
@@ -240,7 +232,13 @@ const SheetView = React.memo(({ id }) => {
             <LinkedCards type="sheet" id={ownerId} />
           </div>
         </div>
-        {isUnavailable ? null : (
+        {/* The title and the tab bar stay while a tab loads */}
+        {isLoading && (
+          <div className={styles.loaderWrapper}>
+            <Loader active inverted size="large" />
+          </div>
+        )}
+        {isLoading || isUnavailable ? null : (
           <SheetGrid
             key={`${id}:${sessionIndex}:${canEdit}`}
             sheetId={id}
@@ -258,6 +256,7 @@ const SheetView = React.memo(({ id }) => {
             activeId={id}
             variant="sheet"
             canEdit={permissions.canWrite}
+            getPath={getTabPath}
             ownerDefaultName={t('common.sheetTabNumber', { number: 1 })}
             makeNewTabName={makeNewTabName}
             deleteContent="common.areYouSureYouWantToDeleteSheetTab"

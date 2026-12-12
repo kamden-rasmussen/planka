@@ -4,7 +4,14 @@
  */
 
 import { Plugin, PluginKey } from '@gravity-ui/markdown-editor/pm/state'; // eslint-disable-line import/no-unresolved
-import { redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, yUndoPlugin } from 'y-prosemirror';
+import {
+  redoCommand,
+  undoCommand,
+  yCursorPlugin,
+  ySyncPlugin,
+  ySyncPluginKey,
+  yUndoPlugin,
+} from 'y-prosemirror';
 
 import { createCutStatePlugin } from './cut-state-plugin';
 
@@ -52,6 +59,22 @@ const createEditablePlugin = (isEditable) =>
     },
   });
 
+// y-prosemirror (1.3.x) never marks its binding destroyed, so a cursor update queued just before
+// the view is destroyed (e.g. when switching tabs) is dispatched to the dead view. Marking it here
+// makes that update skip the view.
+const createBindingDestroyPlugin = () =>
+  new Plugin({
+    view: (view) => ({
+      destroy: () => {
+        const syncState = ySyncPluginKey.getState(view.state);
+
+        if (syncState && syncState.binding) {
+          syncState.binding.isDestroyed = true;
+        }
+      },
+    }),
+  });
+
 export const refreshEditable = (view) => {
   view.dispatch(view.state.tr.setMeta(editableKey, true).setMeta('addToHistory', false));
 };
@@ -69,6 +92,7 @@ export const createCollabExtension =
       .addPlugin(() => ySyncPlugin(fragment), Priority.Highest)
       .addPlugin(() => yCursorPlugin(awareness), Priority.High)
       .addPlugin(() => yUndoPlugin(), Priority.High)
+      .addPlugin(createBindingDestroyPlugin, Priority.High)
       .addPlugin(() => createEditablePlugin(isEditable), Priority.High)
       .addKeymap(
         () => ({

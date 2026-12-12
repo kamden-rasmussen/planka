@@ -48,6 +48,8 @@ const formatRelativeTime = (date, language, t) => {
   return formatter.format(Math.round(seconds / size), unit);
 };
 
+const getTabPath = (tabId) => Paths.PAGE.replace(':id', tabId);
+
 // `id` is the open tab: the page itself, or one of its tab pages. The title, the meta, sharing and
 // the actions are the page's, the body is the tab's.
 const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
@@ -190,14 +192,6 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     return null;
   }
 
-  if (isLoading) {
-    return (
-      <div className={styles.loaderWrapper}>
-        <Loader active inverted size="large" />
-      </div>
-    );
-  }
-
   const isTabbed = !!tabsInfo && tabsInfo.tabs.length > 1;
 
   const editedAt = page.updatedAt ? new Date(page.updatedAt) : null;
@@ -268,6 +262,7 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
                 activeId={id}
                 variant="page"
                 canEdit={canEdit}
+                getPath={getTabPath}
                 ownerDefaultName={t('common.mainTab')}
                 makeNewTabName={makeNewTabName}
                 deleteContent="common.areYouSureYouWantToDeletePageTab"
@@ -280,13 +275,20 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
             )}
             <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
             <div className={styles.body}>
-              <PageEditor
-                ref={editorRef}
-                pageId={id}
-                content={page.content}
-                canWrite={canEdit}
-                onCutsChange={setCutsTotal}
-              />
+              {/* The title and the tab bar stay while a tab loads */}
+              {isLoading ? (
+                <div className={styles.loaderWrapper}>
+                  <Loader active inverted size="large" />
+                </div>
+              ) : (
+                <PageEditor
+                  ref={editorRef}
+                  pageId={id}
+                  content={page.content}
+                  canWrite={canEdit}
+                  onCutsChange={setCutsTotal}
+                />
+              )}
             </div>
           </article>
         </div>

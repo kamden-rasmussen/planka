@@ -25,6 +25,7 @@ import {
   PagePermission,
   Sheet,
   SheetPermission,
+  CardLink,
   Project,
   ProjectManager,
   Task,
@@ -63,6 +64,7 @@ orm.register(
   PagePermission,
   Sheet,
   SheetPermission,
+  CardLink,
 );
 
 export default orm;

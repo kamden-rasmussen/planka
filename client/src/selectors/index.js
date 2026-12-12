@@ -33,6 +33,7 @@ import pages from './pages';
 import pagePermissions from './page-permissions';
 import sheets from './sheets';
 import sheetPermissions from './sheet-permissions';
+import cardLinks from './card-links';
 
 export default {
   ...router,
@@ -65,4 +66,5 @@ export default {
   ...pagePermissions,
   ...sheets,
   ...sheetPermissions,
+  ...cardLinks,
 };

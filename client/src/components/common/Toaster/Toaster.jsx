@@ -13,6 +13,7 @@ import EmptyTrashToast from './EmptyTrashToast';
 import SourceCardNotCopyableToast from './SourceCardNotCopyableToast';
 import SourceCardNotMovableToast from './SourceCardNotMovableToast';
 import SheetImportFailedToast from './SheetImportFailedToast';
+import CardLinkDeletedToast from './CardLinkDeletedToast';
 
 const TOAST_BY_TYPE = {
   [ToastTypes.FILE_IS_TOO_BIG]: FileIsTooBigToast,
@@ -21,6 +22,7 @@ const TOAST_BY_TYPE = {
   [ToastTypes.SOURCE_CARD_NOT_COPYABLE]: SourceCardNotCopyableToast,
   [ToastTypes.SOURCE_CARD_NOT_MOVABLE]: SourceCardNotMovableToast,
   [ToastTypes.SHEET_IMPORT_FAILED]: SheetImportFailedToast,
+  [ToastTypes.CARD_LINK_DELETED]: CardLinkDeletedToast,
 };
 
 const Toaster = React.memo(() => (

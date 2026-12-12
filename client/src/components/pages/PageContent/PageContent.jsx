@@ -18,6 +18,8 @@ import TitleField from './TitleField';
 import TopBar from './TopBar';
 
 import '@diplodoc/cut-extension/runtime/styles.css'; // eslint-disable-line import/no-unresolved
+import LinkedCards from '../../card-links/LinkedCards';
+
 import styles from './PageContent.module.scss';
 
 const formatRelativeTime = (date, language, t) => {
@@ -183,6 +185,7 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
                 </span>
               )}
               {editedText && <span>{editedText}</span>}
+              <LinkedCards type="page" id={id} />
             </div>
             <div className={styles.divider} />
             <div className={styles.body}>

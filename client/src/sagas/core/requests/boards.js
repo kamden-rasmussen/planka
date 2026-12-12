@@ -3,10 +3,11 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import { call, select } from 'redux-saga/effects';
+import { call, put, select } from 'redux-saga/effects';
 
 import request from '../request';
 import selectors from '../../../selectors';
+import actions from '../../../actions';
 import api from '../../../api';
 import mergeRecords from '../../../utils/merge-records';
 import Paths from '../../../constants/Paths';
@@ -39,6 +40,8 @@ export function* fetchBoardByCurrentPath() {
   let customFields2;
   let customFieldValues1;
   let customFieldValues2;
+  let cardLinks1;
+  let cardLinks2;
 
   if (pathsMatch) {
     let boardId;
@@ -58,6 +61,7 @@ export function* fetchBoardByCurrentPath() {
           customFieldGroups: customFieldGroups1,
           customFields: customFields1,
           customFieldValues: customFieldValues1,
+          cardLinks: cardLinks1,
         },
       } = yield call(request, api.getCard, pathsMatch.params.id));
     }
@@ -80,9 +84,20 @@ export function* fetchBoardByCurrentPath() {
           customFieldGroups: customFieldGroups2,
           customFields: customFields2,
           customFieldValues: customFieldValues2,
+          cardLinks: cardLinks2,
         },
       } = yield call(request, api.getBoard, boardId, true));
     }
+  }
+
+  // Card links travel apart from the other records of the board (see loadCardLinks)
+  if (cards || card) {
+    yield put(
+      actions.loadCardLinks(
+        [...(cards || []), ...(card ? [card] : [])].map(({ id }) => id),
+        mergeRecords(cardLinks1, cardLinks2) || [],
+      ),
+    );
   }
 
   return {

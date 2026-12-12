@@ -183,6 +183,14 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handleLabelToCardAdd(item));
     };
 
+    const handleCardLinkCreate = ({ item }) => {
+      emit(entryActions.handleCardLinkCreate(item));
+    };
+
+    const handleCardLinkDelete = ({ item }) => {
+      emit(entryActions.handleCardLinkDelete(item));
+    };
+
     const handleLabelFromCardRemove = ({ item }) => {
       emit(entryActions.handleLabelFromCardRemove(item));
     };
@@ -405,6 +413,9 @@ const createSocketEventsChannel = () =>
     socket.on('cardLabelCreate', handleLabelToCardAdd);
     socket.on('cardLabelDelete', handleLabelFromCardRemove);
 
+    socket.on('cardLinkCreate', handleCardLinkCreate);
+    socket.on('cardLinkDelete', handleCardLinkDelete);
+
     socket.on('taskListCreate', handleTaskListCreate);
     socket.on('taskListUpdate', handleTaskListUpdate);
     socket.on('taskListDelete', handleTaskListDelete);
@@ -518,6 +529,9 @@ const createSocketEventsChannel = () =>
 
       socket.off('cardLabelCreate', handleLabelToCardAdd);
       socket.off('cardLabelDelete', handleLabelFromCardRemove);
+
+      socket.off('cardLinkCreate', handleCardLinkCreate);
+      socket.off('cardLinkDelete', handleCardLinkDelete);
 
       socket.off('taskListCreate', handleTaskListCreate);
       socket.off('taskListUpdate', handleTaskListUpdate);

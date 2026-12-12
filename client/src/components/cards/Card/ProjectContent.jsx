@@ -41,6 +41,11 @@ const ProjectContent = React.memo(({ cardId }) => {
     [],
   );
 
+  const selectCardLinksTotalByCardId = useMemo(
+    () => selectors.makeSelectCardLinksTotalByCardId(),
+    [],
+  );
+
   const selectShownOnFrontOfCardCustomFieldValueIdsByCardId = useMemo(
     () => selectors.makeSelectShownOnFrontOfCardCustomFieldValueIdsByCardId(),
     [],
@@ -63,6 +68,7 @@ const ProjectContent = React.memo(({ cardId }) => {
   );
 
   const attachmentsTotal = useSelector((state) => selectAttachmentsTotalByCardId(state, cardId));
+  const cardLinksTotal = useSelector((state) => selectCardLinksTotalByCardId(state, cardId));
 
   const customFieldValueIds = useSelector((state) =>
     selectShownOnFrontOfCardCustomFieldValueIdsByCardId(state, cardId),
@@ -120,6 +126,7 @@ const ProjectContent = React.memo(({ cardId }) => {
     card.commentsTotal > 0 ||
     withAge ||
     attachmentsTotal > 0 ||
+    cardLinksTotal > 0 ||
     notificationsTotal > 0 ||
     listName;
 
@@ -229,6 +236,14 @@ const ProjectContent = React.memo(({ cardId }) => {
               <span className={styles.attachmentContent}>
                 <Icon name="attach" />
                 {attachmentsTotal}
+              </span>
+            </span>
+          )}
+          {cardLinksTotal > 0 && (
+            <span className={classNames(styles.attachment, styles.attachmentLeft)}>
+              <span className={styles.attachmentContent}>
+                <Icon name="file alternate outline" />
+                {cardLinksTotal}
               </span>
             </span>
           )}

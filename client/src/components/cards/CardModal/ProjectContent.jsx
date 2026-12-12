@@ -39,6 +39,8 @@ import LabelsStep from '../../labels/LabelsStep';
 import ListsStep from '../../lists/ListsStep';
 import AddTaskListStep from '../../task-lists/AddTaskListStep';
 import Attachments from '../../attachments/Attachments';
+import CardLinks from '../../card-links/CardLinks';
+import LinkTargetsStep from '../../card-links/LinkTargetsStep';
 import AddAttachmentStep from '../../attachments/AddAttachmentStep';
 import AddCustomFieldGroupStep from '../../custom-field-groups/AddCustomFieldGroupStep';
 
@@ -53,6 +55,9 @@ const ProjectContent = React.memo(() => {
   const userIds = useSelector(selectors.selectUserIdsForCurrentCard);
   const labelIds = useSelector(selectors.selectLabelIdsForCurrentCard);
   const attachmentIds = useSelector(selectors.selectAttachmentIdsForCurrentCard);
+  const cardLinksTotal = useSelector((state) =>
+    selectors.selectCardLinksTotalByCardId(state, card.id),
+  );
 
   const isJoined = useSelector(selectors.selectIsCurrentUserInCurrentCard);
 
@@ -292,6 +297,7 @@ const ProjectContent = React.memo(() => {
   const EditStopwatchPopup = usePopupInClosableContext(EditStopwatchStep);
   const AddTaskListPopup = usePopupInClosableContext(AddTaskListStep);
   const AddAttachmentPopup = usePopupInClosableContext(AddAttachmentStep);
+  const LinkTargetsPopup = usePopupInClosableContext(LinkTargetsStep);
   const AddCustomFieldGroupPopup = usePopupInClosableContext(AddCustomFieldGroupStep);
   const MoreActionsPopup = usePopupInClosableContext(MoreActionsStep);
   const ConfirmationPopup = usePopupInClosableContext(ConfirmationStep);
@@ -541,6 +547,15 @@ const ProjectContent = React.memo(() => {
           )}
           <CustomFieldGroups />
           <TaskLists />
+          {cardLinksTotal > 0 && (
+            <div className={styles.contentModule}>
+              <div className={styles.moduleWrapper}>
+                <Icon name="linkify" className={styles.moduleIcon} />
+                <div className={styles.moduleHeader}>{t('common.linked')}</div>
+                <CardLinks cardId={card.id} canEdit={canAddAttachment} />
+              </div>
+            </div>
+          )}
           {attachmentIds.length > 0 && (
             <div className={styles.contentModule}>
               <div className={styles.moduleWrapper}>
@@ -650,6 +665,14 @@ const ProjectContent = React.memo(() => {
                       {t('common.attachment')}
                     </Button>
                   </AddAttachmentPopup>
+                )}
+                {canAddAttachment && (
+                  <LinkTargetsPopup cardId={card.id}>
+                    <Button fluid className={classNames(styles.actionButton, styles.hidable)}>
+                      <Icon name="file alternate outline" className={styles.actionIcon} />
+                      {t('common.pageOrSheet')}
+                    </Button>
+                  </LinkTargetsPopup>
                 )}
                 {canAddCustomFieldGroup && (
                   <AddCustomFieldGroupPopup onCreate={handleCustomFieldGroupCreate}>

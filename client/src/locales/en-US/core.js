@@ -514,6 +514,15 @@ export default {
       untitledColumn: 'Untitled',
       untitledSheet: 'Untitled sheet',
       youWillOwnThisSheet: 'You will own this sheet. Share it to give others access.',
+      linkPagesAndSheets_title: 'Link Pages & Sheets',
+      linked: 'Linked',
+      linkedCards: 'Linked cards',
+      noPagesOrSheetsToLink: 'No pages or sheets in this project yet.',
+      page: 'Page',
+      pageOrSheet: 'Page or sheet',
+      searchPagesAndSheets: 'Search pages and sheets...',
+      sheet: 'Sheet',
+      unlinked: 'Unlinked',
     },
 
     action: {
@@ -689,6 +698,9 @@ export default {
       sortAscending: 'Sort ascending',
       sortDescending: 'Sort descending',
       undo: 'Undo',
+      link: 'Link',
+      newPageForThisCard: 'New page for this card',
+      unlink: 'Unlink',
     },
   },
 };

@@ -18,6 +18,8 @@ import TitleField from '../../pages/PageContent/TitleField';
 import SheetGrid from '../SheetGrid';
 import ActionsStep from './ActionsStep';
 
+import LinkedCards from '../../card-links/LinkedCards';
+
 import styles from './SheetView.module.scss';
 
 const SheetView = React.memo(({ id }) => {
@@ -165,6 +167,9 @@ const SheetView = React.memo(({ id }) => {
             canEdit={permissions.canWrite}
             onUpdate={handleNameUpdate}
           />
+          <div className={styles.linkedCards}>
+            <LinkedCards type="sheet" id={id} />
+          </div>
         </div>
         {isUnavailable ? null : (
           <SheetGrid

@@ -29,6 +29,11 @@ const StoryContent = React.memo(({ cardId }) => {
     [],
   );
 
+  const selectCardLinksTotalByCardId = useMemo(
+    () => selectors.makeSelectCardLinksTotalByCardId(),
+    [],
+  );
+
   const selectShownOnFrontOfCardCustomFieldValueIdsByCardId = useMemo(
     () => selectors.makeSelectShownOnFrontOfCardCustomFieldValueIdsByCardId(),
     [],
@@ -45,6 +50,7 @@ const StoryContent = React.memo(({ cardId }) => {
   const list = useSelector((state) => selectListById(state, card.listId));
   const labelIds = useSelector((state) => selectLabelIdsByCardId(state, cardId));
   const attachmentsTotal = useSelector((state) => selectAttachmentsTotalByCardId(state, cardId));
+  const cardLinksTotal = useSelector((state) => selectCardLinksTotalByCardId(state, cardId));
 
   const customFieldValueIds = useSelector((state) =>
     selectShownOnFrontOfCardCustomFieldValueIdsByCardId(state, cardId),
@@ -106,7 +112,11 @@ const StoryContent = React.memo(({ cardId }) => {
           {card.name}
         </div>
         {card.description && <div className={styles.descriptionText}>{descriptionText}</div>}
-        {(withAge || attachmentsTotal > 0 || notificationsTotal > 0 || listName) && (
+        {(withAge ||
+          attachmentsTotal > 0 ||
+          cardLinksTotal > 0 ||
+          notificationsTotal > 0 ||
+          listName) && (
           <span className={styles.attachments}>
             {notificationsTotal > 0 && (
               <span
@@ -132,6 +142,14 @@ const StoryContent = React.memo(({ cardId }) => {
                 <span className={styles.attachmentContent}>
                   <Icon name="attach" />
                   {attachmentsTotal}
+                </span>
+              </span>
+            )}
+            {cardLinksTotal > 0 && (
+              <span className={classNames(styles.attachment, styles.attachmentLeft)}>
+                <span className={styles.attachmentContent}>
+                  <Icon name="file alternate outline" />
+                  {cardLinksTotal}
                 </span>
               </span>
             )}

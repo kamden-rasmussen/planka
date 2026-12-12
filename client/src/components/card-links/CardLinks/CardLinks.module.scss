@@ -1,0 +1,82 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+:global(#app) {
+  .details {
+    color: #6b808c;
+    display: block;
+    font-size: 12px;
+    line-height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .icon {
+    color: #6b808c;
+    flex: 0 0 auto;
+    font-size: 18px;
+    margin: 0 10px 0 0;
+  }
+
+  .item {
+    align-items: center;
+    border-radius: 3px;
+    color: #17394d;
+    display: flex;
+    min-height: 44px;
+    padding: 4px 8px;
+    position: relative;
+
+    &:hover {
+      background: rgba(9, 30, 66, 0.04);
+
+      .unlinkButton {
+        opacity: 1;
+      }
+    }
+  }
+
+  .items {
+    margin: 0 -8px;
+  }
+
+  .name {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .unlinkButton {
+    background: transparent;
+    box-shadow: none;
+    color: #6b808c;
+    flex: 0 0 auto;
+    line-height: 28px;
+    margin: 0 0 0 8px;
+    min-height: auto;
+    opacity: 0;
+    padding: 0;
+    width: 28px;
+
+    &:hover {
+      background: rgba(9, 30, 66, 0.08);
+      color: #172b4d;
+    }
+
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+}

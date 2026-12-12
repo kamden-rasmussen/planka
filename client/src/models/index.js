@@ -28,6 +28,7 @@ import Page from './Page';
 import PagePermission from './PagePermission';
 import Sheet from './Sheet';
 import SheetPermission from './SheetPermission';
+import CardLink from './CardLink';
 
 export {
   Webhook,
@@ -55,4 +56,5 @@ export {
   PagePermission,
   Sheet,
   SheetPermission,
+  CardLink,
 };

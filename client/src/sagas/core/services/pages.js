@@ -7,6 +7,7 @@ import pick from 'lodash/pick';
 import { call, put, select, take } from 'redux-saga/effects';
 
 import { goToPage, goToPages } from './router';
+import { createCardLink } from './card-links';
 import request from '../request';
 import selectors from '../../../selectors';
 import actions from '../../../actions';
@@ -156,8 +157,11 @@ export function* createPage(projectId, data) {
   const localId = yield call(createLocalId);
   const parentId = data.parentId || null;
 
+  // A page created from a card is linked to it
+  const { cardId, ...pageData } = data;
+
   const nextData = {
-    ...data,
+    ...pageData,
     position: yield select(selectors.selectNextPagePosition, projectId, parentId),
   };
 
@@ -187,6 +191,11 @@ export function* createPage(projectId, data) {
   }
 
   yield put(actions.createPage.success(localId, page));
+
+  if (cardId) {
+    yield call(createCardLink, cardId, { pageId: page.id }, { name: page.name, path: [] });
+  }
+
   yield call(goToPage, page.id);
 }
 

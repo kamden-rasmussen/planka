@@ -104,6 +104,7 @@ export function* fetchBoard(id) {
   let customFieldGroups;
   let customFields;
   let customFieldValues;
+  let cardLinks;
 
   try {
     ({
@@ -123,6 +124,7 @@ export function* fetchBoard(id) {
         customFieldGroups,
         customFields,
         customFieldValues,
+        cardLinks,
       },
     } = yield call(request, api.getBoard, id, true));
   } catch (error) {
@@ -147,6 +149,13 @@ export function* fetchBoard(id) {
       customFieldGroups,
       customFields,
       customFieldValues,
+    ),
+  );
+
+  yield put(
+    actions.loadCardLinks(
+      cards.map((card) => card.id),
+      cardLinks || [],
     ),
   );
 }

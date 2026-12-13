@@ -435,9 +435,9 @@ export default {
         'Rights apply to the page and all of its sub-pages. Admins manage who has access.',
       pageNotFound_title: 'Page Not Found',
       pages: 'Pages',
-      boardMembersCanReadPages: 'Board members can read pages filed under their board',
+      boardMembersCanReadPages: 'Board members can read pages and sheets filed under their board',
       boardMembersCanReadPagesDescription:
-        'Members of a board can read pages filed under that board. Sharing still controls editing.',
+        'Members of a board can read the pages and sheets filed under that board. Sharing still controls editing.',
       pagesInProject: 'Pages in project',
       removeAccess_title: 'Remove Access',
       renamePage_title: 'Rename Page',

@@ -300,6 +300,46 @@ $row-height-wide: 45px;
     }
   }
 
+  // A merged cell spans rows and columns: its content sits at the top-left, as in spreadsheets
+  .cellMerged {
+    align-items: center;
+    background: var(--pg-bg);
+    z-index: 1;
+  }
+
+  // Marks rows hidden next to a row; clicking shows them again
+  .hiddenMarker {
+    align-items: center;
+    background: var(--pg-accent);
+    border: 0;
+    border-radius: 3px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    font-size: 9px;
+    height: 12px;
+    justify-content: center;
+    line-height: 1;
+    padding: 0;
+    position: absolute;
+    right: 4px;
+    width: 16px;
+    z-index: 2;
+
+    &:disabled {
+      background: var(--pg-faint);
+      cursor: default;
+    }
+  }
+
+  .hiddenMarkerAbove {
+    top: -6px;
+  }
+
+  .hiddenMarkerBelow {
+    bottom: -6px;
+  }
+
   .cellFiller {
     border-bottom: 1px solid var(--pg-border);
     border-left: 1px solid var(--pg-border);

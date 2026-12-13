@@ -30,6 +30,7 @@ import {
   deleteRow,
   docToSnapshot,
   fillRange,
+  mergeCells,
   moveColumn,
   moveRow,
   pasteRange,
@@ -38,9 +39,17 @@ import {
   setColumnOptions,
   setColumnType,
   setColumnWidth,
+  setRowsHidden,
+  unmergeCells,
   MIN_COLUMN_WIDTH,
   MAX_COLUMN_WIDTH,
 } from '../../../utils/sheet-doc';
+import {
+  expandBounds,
+  getMergeLayout,
+  getMoveTarget,
+  getOverlappingMergeIds,
+} from '../../../utils/sheet-merges';
 import { CellEditor, CellValue } from './Cell';
 import ColumnMenu from './ColumnMenu';
 import ViewTools from './ViewTools';
@@ -168,37 +177,102 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snapshot = useMemo(() => docToSnapshot(doc), [doc, version]);
-  const { columns, rows } = snapshot;
+  const { columns, rows, merges } = snapshot;
 
   const isViewActive = !!view.search.trim() || !!view.sort || view.filters.length > 0;
 
+  // Hidden rows (shared, in the document) are left out before the view is applied
+  const shownRows = useMemo(() => rows.filter((row) => !row.hidden), [rows]);
+  const hiddenCount = rows.length - shownRows.length;
+
   const visibleRows = useMemo(
-    () => applyView(columns, rows, view, ctx),
-    [columns, rows, view, ctx],
+    () => applyView(columns, shownRows, view, ctx),
+    [columns, shownRows, view, ctx],
   );
 
   const columnIds = useMemo(() => columns.map((column) => column.id), [columns]);
+  const rowIds = useMemo(() => rows.map((row) => row.id), [rows]);
   const visibleRowIds = useMemo(() => visibleRows.map((row) => row.id), [visibleRows]);
+
+  // The rows hidden just above each shown row (and after the last one), for the unhide markers
+  const hiddenRunsByRowId = useMemo(() => {
+    const result = {};
+    let run = [];
+
+    rows.forEach((row) => {
+      if (row.hidden) {
+        run.push(row.id);
+      } else {
+        if (run.length > 0) {
+          result[row.id] = { above: run };
+        }
+
+        run = [];
+      }
+    });
+
+    if (run.length > 0 && shownRows.length > 0) {
+      const lastId = shownRows[shownRows.length - 1].id;
+      result[lastId] = { ...result[lastId], below: run };
+    }
+
+    return result;
+  }, [rows, shownRows]);
+
+  // Row numbers follow the sheet (a gap shows where rows are hidden), or the view while one is active
+  const rowNumberById = useMemo(
+    () => Object.fromEntries(rows.map((row, index) => [row.id, index + 1])),
+    [rows],
+  );
+
+  const mergeLayout = useMemo(
+    () =>
+      getMergeLayout({
+        merges,
+        rowIds,
+        visibleRowIds,
+        columnIds,
+        isViewActive,
+      }),
+    [merges, rowIds, visibleRowIds, columnIds, isViewActive],
+  );
 
   const rowIndex = active ? visibleRowIds.indexOf(active.rowId) : -1;
   const columnIndex = active ? columnIds.indexOf(active.colId) : -1;
   const activeCell = rowIndex !== -1 && columnIndex !== -1 ? active : null;
+  const activeBlock = activeCell ? mergeLayout.blockAt(rowIndex, columnIndex) : null;
 
-  // The range runs from the anchor to the active cell (the focus). It is ignored when an end is
-  // hidden by the view.
+  // The range runs from the anchor to the active cell (the focus), grown over the merged cells it
+  // touches. It is ignored when an end is hidden by the view.
   const rangeBounds = useMemo(
     () =>
       anchor && activeCell
-        ? getRangeBounds({ anchor, focus: activeCell }, visibleRowIds, columnIds)
+        ? expandBounds(
+            getRangeBounds({ anchor, focus: activeCell }, visibleRowIds, columnIds),
+            mergeLayout.blocks,
+          )
         : null,
-    [anchor, activeCell, visibleRowIds, columnIds],
+    [anchor, activeCell, visibleRowIds, columnIds, mergeLayout],
   );
 
-  const isMulti = !!rangeBounds && getBoundsSize(rangeBounds) > 1;
+  const isSameBounds = (a, b) =>
+    !!a &&
+    !!b &&
+    a.top === b.top &&
+    a.bottom === b.bottom &&
+    a.left === b.left &&
+    a.right === b.right;
 
-  // What actions apply to: the range, or else the active cell
+  // One merged cell is not a multi-cell range
+  const isMulti =
+    !!rangeBounds &&
+    getBoundsSize(rangeBounds) > 1 &&
+    !mergeLayout.blocks.some((block) => isSameBounds(block, rangeBounds));
+
+  // What actions apply to: the range, or else the active cell (all of it when merged)
   const selBounds =
     rangeBounds ||
+    activeBlock ||
     (activeCell
       ? {
           top: rowIndex,
@@ -207,6 +281,11 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
           right: columnIndex,
         }
       : null);
+
+  // A merge of the selected range: rows that span rows can't be merged while a view is active
+  const canMerge = canWrite && isMulti && (!isViewActive || rangeBounds.top === rangeBounds.bottom);
+
+  const selectedBlock = !isMulti ? activeBlock : null;
 
   const activeRef = useRef(null);
   activeRef.current = activeCell;
@@ -365,12 +444,14 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
         return;
       }
 
-      const nextRow = Math.max(0, Math.min(visibleRowIds.length - 1, rowIndex + deltaRow));
-      const nextColumn = Math.max(0, Math.min(columnIds.length - 1, columnIndex + deltaColumn));
+      const target = getMoveTarget(mergeLayout, rowIndex, columnIndex, deltaRow, deltaColumn, {
+        rows: visibleRowIds.length,
+        columns: columnIds.length,
+      });
 
-      select(visibleRowIds[nextRow], columnIds[nextColumn]);
+      select(visibleRowIds[target.rowIndex], columnIds[target.columnIndex]);
     },
-    [activeCell, visibleRowIds, columnIds, rowIndex, columnIndex, select],
+    [activeCell, visibleRowIds, columnIds, rowIndex, columnIndex, select, mergeLayout],
   );
 
   const handleCommit = useCallback(
@@ -389,7 +470,8 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       }
 
       if (moveTo === 'down') {
-        const isLastRow = rowIndex === visibleRowIds.length - 1;
+        const isLastRow =
+          (activeBlock ? activeBlock.bottom : rowIndex) === visibleRowIds.length - 1;
 
         // Enter on the last row adds an empty row below and moves to it (not while a view hides rows)
         if (activeCell && isLastRow && !isViewActive && rows.length < MAX_ROWS) {
@@ -422,6 +504,7 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
       isViewActive,
       rows,
       select,
+      activeBlock,
     ],
   );
 
@@ -461,6 +544,72 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
     undoManager.redo();
     focusGrid();
   }, [undoManager, focusGrid]);
+
+  // Merges the selected range. Its rows run from the top row to the bottom row in sheet order, so
+  // rows hidden in between are part of the merge (as in Google Sheets).
+  const handleMerge = () => {
+    if (!canMerge) {
+      return;
+    }
+
+    const top = rowIds.indexOf(visibleRowIds[rangeBounds.top]);
+    const bottom = rowIds.indexOf(visibleRowIds[rangeBounds.bottom]);
+    const docBounds = {
+      top: Math.min(top, bottom),
+      bottom: Math.max(top, bottom),
+      left: rangeBounds.left,
+      right: rangeBounds.right,
+    };
+
+    mergeCells(
+      doc,
+      rowIds.slice(docBounds.top, docBounds.bottom + 1),
+      columnIds.slice(docBounds.left, docBounds.right + 1),
+      getOverlappingMergeIds(merges, rowIds, columnIds, docBounds),
+    );
+
+    select(visibleRowIds[rangeBounds.top], columnIds[rangeBounds.left]);
+    focusGrid();
+  };
+
+  const handleUnmerge = () => {
+    if (canWrite && selectedBlock) {
+      unmergeCells(doc, [selectedBlock.mergeId]);
+      focusGrid();
+    }
+  };
+
+  // The rows that a row menu acts on: the selected rows when the row is one of them
+  const getMenuRowIds = (rowId) => {
+    const displayIndex = visibleRowIds.indexOf(rowId);
+
+    if (
+      isMulti &&
+      rangeBounds.bottom > rangeBounds.top &&
+      displayIndex >= rangeBounds.top &&
+      displayIndex <= rangeBounds.bottom
+    ) {
+      return getBoundsRowIds(rangeBounds, visibleRowIds);
+    }
+
+    return [rowId];
+  };
+
+  const handleHideRows = (ids) => {
+    setRowsHidden(doc, ids, true);
+
+    if (active && ids.includes(active.rowId)) {
+      setActive(null);
+      setAnchor(null);
+    }
+
+    focusGrid();
+  };
+
+  const handleShowRows = (ids) => {
+    setRowsHidden(doc, ids, false);
+    focusGrid();
+  };
 
   const clearSelection = () => {
     if (canWrite && selBounds) {
@@ -1008,6 +1157,35 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
             {t('common.cellsSelected', { count: getBoundsSize(rangeBounds) })}
           </span>
         )}
+        {canMerge && (
+          <button type="button" className={styles.toolButton} onClick={handleMerge}>
+            {t('action.mergeCells')}
+          </button>
+        )}
+        {canWrite && isMulti && !canMerge && (
+          <span className={styles.selectionCount} title={t('common.mergeNeedsNoView')}>
+            {t('common.mergeNeedsNoView')}
+          </span>
+        )}
+        {canWrite && selectedBlock && (
+          <button type="button" className={styles.toolButton} onClick={handleUnmerge}>
+            {t('action.unmergeCells')}
+          </button>
+        )}
+        {hiddenCount > 0 && (
+          <span className={styles.selectionCount}>
+            {t('common.hiddenRows', { count: hiddenCount })}
+          </span>
+        )}
+        {canWrite && hiddenCount > 0 && (
+          <button
+            type="button"
+            className={styles.toolButton}
+            onClick={() => handleShowRows(rows.filter((row) => row.hidden).map((row) => row.id))}
+          >
+            {t('action.showAllRows')}
+          </button>
+        )}
       </ViewTools>
       <div
         ref={scrollerRef}
@@ -1134,172 +1312,222 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
               )}
             </div>
           </div>
-          {visibleRows.map((row, displayIndex) => (
-            <div
-              key={row.id}
-              role="row"
-              aria-rowindex={displayIndex + 2}
-              className={styles.contents}
-            >
+          {visibleRows.map((row, displayIndex) => {
+            const rowNumber = isViewActive ? displayIndex + 1 : rowNumberById[row.id];
+            const hiddenRuns = isViewActive ? null : hiddenRunsByRowId[row.id];
+
+            return (
               <div
-                role="rowheader"
-                data-row-header={row.id}
-                tabIndex={-1}
-                draggable={canWrite && !isViewActive}
-                className={classNames(
-                  styles.rowHeader,
-                  !!selBounds &&
-                    displayIndex >= selBounds.top &&
-                    displayIndex <= selBounds.bottom &&
-                    styles.headerSelected,
-                  drop &&
-                    drop.kind === 'row' &&
-                    drop.id === row.id &&
-                    (drop.after ? styles.dropAfterY : styles.dropBeforeY),
-                )}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData('text/x-sheet-row', row.id);
-                  // eslint-disable-next-line no-param-reassign
-                  event.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes('text/x-sheet-row')) {
-                    event.preventDefault();
-                    setDrop({
-                      kind: 'row',
-                      id: row.id,
-                      after: isAfterMidpoint(event, false),
-                    });
-                  }
-                }}
-                onDrop={(event) => {
-                  const draggedId = event.dataTransfer.getData('text/x-sheet-row');
-
-                  if (draggedId && draggedId !== row.id) {
-                    event.preventDefault();
-                    moveRow(
-                      doc,
-                      draggedId,
-                      getDropIndex(
-                        rows.map((item) => item.id),
-                        draggedId,
-                        row.id,
-                        isAfterMidpoint(event, false),
-                      ),
-                    );
-                  }
-
-                  setDrop(null);
-                }}
-                onDragEnd={handleDragEnd}
+                key={row.id}
+                role="row"
+                aria-rowindex={displayIndex + 2}
+                className={styles.contents}
               >
-                <div className={styles.rowHeaderInner}>
-                  <button
-                    type="button"
-                    aria-label={t('common.selectRow', {
-                      number: displayIndex + 1,
-                    })}
-                    className={styles.rowNumber}
-                    onClick={(event) => selectRow(row.id, event.shiftKey)}
-                  >
-                    {displayIndex + 1}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('common.rowActions', {
-                      number: displayIndex + 1,
-                    })}
-                    className={classNames(styles.headerMenuButton, styles.rowMenuButton)}
-                    onClick={(event) =>
-                      setRowMenu({
-                        rowId: row.id,
-                        rect: event.currentTarget.getBoundingClientRect(),
-                      })
+                <div
+                  role="rowheader"
+                  data-row-header={row.id}
+                  tabIndex={-1}
+                  draggable={canWrite && !isViewActive}
+                  className={classNames(
+                    styles.rowHeader,
+                    !!selBounds &&
+                      displayIndex >= selBounds.top &&
+                      displayIndex <= selBounds.bottom &&
+                      styles.headerSelected,
+                    drop &&
+                      drop.kind === 'row' &&
+                      drop.id === row.id &&
+                      (drop.after ? styles.dropAfterY : styles.dropBeforeY),
+                  )}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('text/x-sheet-row', row.id);
+                    // eslint-disable-next-line no-param-reassign
+                    event.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(event) => {
+                    if (event.dataTransfer.types.includes('text/x-sheet-row')) {
+                      event.preventDefault();
+                      setDrop({
+                        kind: 'row',
+                        id: row.id,
+                        after: isAfterMidpoint(event, false),
+                      });
                     }
-                  >
-                    ⋯
-                  </button>
-                </div>
-              </div>
-              {columns.map((column, index) => {
-                const key = `${row.id}:${column.id}`;
-                const isActive =
-                  !!activeCell && activeCell.rowId === row.id && activeCell.colId === column.id;
-                const isEditing = isActive && !!editing;
-                const isSelected = isMulti && isInBounds(rangeBounds, displayIndex, index);
-                const remoteUser = remoteByCell[key];
-                const value = row.cells[column.id];
+                  }}
+                  onDrop={(event) => {
+                    const draggedId = event.dataTransfer.getData('text/x-sheet-row');
 
-                return (
-                  // eslint-disable-next-line jsx-a11y/click-events-have-key-events
-                  <div
-                    key={column.id}
-                    role="gridcell"
-                    tabIndex={-1}
-                    aria-selected={isActive}
-                    data-cell={key}
-                    data-row-id={row.id}
-                    data-col-id={column.id}
-                    className={classNames(
-                      styles.cell,
-                      index === 0 && styles.frozen,
-                      isSelected && !isActive && styles.cellSelected,
-                      isSelected && displayIndex === rangeBounds.top && styles.rangeTop,
-                      isSelected && displayIndex === rangeBounds.bottom && styles.rangeBottom,
-                      isSelected && index === rangeBounds.left && styles.rangeLeft,
-                      isSelected && index === rangeBounds.right && styles.rangeRight,
-                      isActive && styles.cellActive,
-                      !!remoteUser && styles.cellRemote,
-                    )}
-                    style={remoteUser ? { '--remote-color': remoteUser.color } : undefined}
-                    onPointerDown={(event) => handleCellPointerDown(event, row.id, column.id)}
-                    onClick={(event) => handleCellClick(event, row.id, column.id)}
-                    onDoubleClick={() => startEditing()}
-                  >
-                    {column.type === 'checkbox' ? (
-                      <label className={styles.checkboxLabel} htmlFor={`cell-checkbox-${key}`}>
-                        <input
-                          id={`cell-checkbox-${key}`}
-                          type="checkbox"
-                          checked={value === true}
+                    if (draggedId && draggedId !== row.id) {
+                      event.preventDefault();
+                      moveRow(
+                        doc,
+                        draggedId,
+                        getDropIndex(
+                          rows.map((item) => item.id),
+                          draggedId,
+                          row.id,
+                          isAfterMidpoint(event, false),
+                        ),
+                      );
+                    }
+
+                    setDrop(null);
+                  }}
+                  onDragEnd={handleDragEnd}
+                >
+                  {hiddenRuns &&
+                    ['above', 'below']
+                      .filter((side) => hiddenRuns[side])
+                      .map((side) => (
+                        <button
+                          key={side}
+                          type="button"
                           disabled={!canWrite}
-                          aria-label={column.name}
-                          className={styles.checkbox}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={(event) => {
-                            select(row.id, column.id);
-                            setCell(doc, row.id, column.id, event.target.checked);
-                          }}
-                        />
-                      </label>
-                    ) : (
-                      !isEditing && (
-                        <CellValue
+                          title={t('common.showHiddenRows', { count: hiddenRuns[side].length })}
+                          aria-label={t('common.showHiddenRows', {
+                            count: hiddenRuns[side].length,
+                          })}
+                          className={classNames(
+                            styles.hiddenMarker,
+                            side === 'above' ? styles.hiddenMarkerAbove : styles.hiddenMarkerBelow,
+                          )}
+                          onClick={() => handleShowRows(hiddenRuns[side])}
+                        >
+                          {side === 'above' ? '▴' : '▾'}
+                        </button>
+                      ))}
+                  <div className={styles.rowHeaderInner}>
+                    <button
+                      type="button"
+                      aria-label={t('common.selectRow', {
+                        number: rowNumber,
+                      })}
+                      className={styles.rowNumber}
+                      onClick={(event) => selectRow(row.id, event.shiftKey)}
+                    >
+                      {rowNumber}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('common.rowActions', {
+                        number: rowNumber,
+                      })}
+                      className={classNames(styles.headerMenuButton, styles.rowMenuButton)}
+                      onClick={(event) =>
+                        setRowMenu({
+                          rowId: row.id,
+                          rect: event.currentTarget.getBoundingClientRect(),
+                        })
+                      }
+                    >
+                      ⋯
+                    </button>
+                  </div>
+                </div>
+                {columns.map((column, index) => {
+                  const block = mergeLayout.blockAt(displayIndex, index);
+
+                  // A cell covered by a merge is drawn by the merge's top-left cell
+                  if (block && (block.top !== displayIndex || block.left !== index)) {
+                    return null;
+                  }
+
+                  const key = `${row.id}:${column.id}`;
+                  const isActive =
+                    !!activeCell && activeCell.rowId === row.id && activeCell.colId === column.id;
+                  const isEditing = isActive && !!editing;
+                  const isSelected = isMulti && isInBounds(rangeBounds, displayIndex, index);
+                  const remoteUser = remoteByCell[key];
+                  const value = row.cells[column.id];
+                  const bottom = block ? block.bottom : displayIndex;
+                  const right = block ? block.right : index;
+
+                  // Placed explicitly: the cells after it flow around the block
+                  const mergeStyle = block && {
+                    gridRow: `${displayIndex + 2} / span ${block.bottom - block.top + 1}`,
+                    gridColumn: `${index + 2} / span ${block.right - block.left + 1}`,
+                    height: 'auto',
+                  };
+
+                  return (
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+                    <div
+                      key={column.id}
+                      role="gridcell"
+                      tabIndex={-1}
+                      aria-selected={isActive}
+                      data-cell={key}
+                      data-row-id={row.id}
+                      data-col-id={column.id}
+                      className={classNames(
+                        styles.cell,
+                        index === 0 && right === 0 && styles.frozen,
+                        !!block && styles.cellMerged,
+                        isSelected && !isActive && styles.cellSelected,
+                        isSelected && displayIndex === rangeBounds.top && styles.rangeTop,
+                        isSelected && bottom === rangeBounds.bottom && styles.rangeBottom,
+                        isSelected && index === rangeBounds.left && styles.rangeLeft,
+                        isSelected && right === rangeBounds.right && styles.rangeRight,
+                        isActive && styles.cellActive,
+                        !!remoteUser && styles.cellRemote,
+                      )}
+                      style={
+                        mergeStyle || remoteUser
+                          ? {
+                              ...mergeStyle,
+                              ...(remoteUser && { '--remote-color': remoteUser.color }),
+                            }
+                          : undefined
+                      }
+                      onPointerDown={(event) => handleCellPointerDown(event, row.id, column.id)}
+                      onClick={(event) => handleCellClick(event, row.id, column.id)}
+                      onDoubleClick={() => startEditing()}
+                    >
+                      {column.type === 'checkbox' ? (
+                        <label className={styles.checkboxLabel} htmlFor={`cell-checkbox-${key}`}>
+                          <input
+                            id={`cell-checkbox-${key}`}
+                            type="checkbox"
+                            checked={value === true}
+                            disabled={!canWrite}
+                            aria-label={column.name}
+                            className={styles.checkbox}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={(event) => {
+                              select(row.id, column.id);
+                              setCell(doc, row.id, column.id, event.target.checked);
+                            }}
+                          />
+                        </label>
+                      ) : (
+                        !isEditing && (
+                          <CellValue
+                            column={column}
+                            value={value}
+                            users={users}
+                            language={i18n.language}
+                          />
+                        )
+                      )}
+                      {isEditing && (
+                        <CellEditor
+                          sheetId={sheetId}
                           column={column}
                           value={value}
                           users={users}
-                          language={i18n.language}
+                          initialText={editing.initialText}
+                          onCommit={handleCommit}
+                          onCancel={handleCancelEdit}
                         />
-                      )
-                    )}
-                    {isEditing && (
-                      <CellEditor
-                        sheetId={sheetId}
-                        column={column}
-                        value={value}
-                        users={users}
-                        initialText={editing.initialText}
-                        onCommit={handleCommit}
-                        onCancel={handleCancelEdit}
-                      />
-                    )}
-                    {remoteUser && <span className={styles.remoteLabel}>{remoteUser.name}</span>}
-                  </div>
-                );
-              })}
-              <div className={styles.cellFiller} />
-            </div>
-          ))}
+                      )}
+                      {remoteUser && <span className={styles.remoteLabel}>{remoteUser.name}</span>}
+                    </div>
+                  );
+                })}
+                <div className={styles.cellFiller} />
+              </div>
+            );
+          })}
         </div>
         {canWrite && (
           <button
@@ -1343,6 +1571,8 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
           container={rootRef.current}
           canWrite={canWrite}
           canMove={!isViewActive}
+          hideCount={getMenuRowIds(rowMenuRow.id).length}
+          onHide={() => handleHideRows(getMenuRowIds(rowMenuRow.id))}
           isFirst={rowMenuIndex === 0}
           isLast={rowMenuIndex === rows.length - 1}
           canAdd={rows.length < MAX_ROWS}
@@ -1356,18 +1586,20 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
   );
 });
 
-// The actions of a row: insert, move and delete
+// The actions of a row: insert, move, hide and delete
 const RowMenu = React.memo(
   ({
     rect,
     container,
     canWrite,
     canMove,
+    hideCount,
     isFirst,
     isLast,
     canAdd,
     onInsert,
     onMove,
+    onHide,
     onDelete,
     onClose,
   }) => {
@@ -1452,6 +1684,9 @@ const RowMenu = React.memo(
             {t('action.moveDown')}
           </button>
         )}
+        <button type="button" role="menuitem" className={styles.menuButton} onClick={run(onHide)}>
+          {hideCount > 1 ? t('action.hideRows', { count: hideCount }) : t('action.hideRow')}
+        </button>
         <button type="button" role="menuitem" className={styles.menuDanger} onClick={run(onDelete)}>
           {t('action.deleteRow')}
         </button>
@@ -1466,11 +1701,13 @@ RowMenu.propTypes = {
   container: PropTypes.object, // eslint-disable-line react/forbid-prop-types
   canWrite: PropTypes.bool.isRequired,
   canMove: PropTypes.bool.isRequired,
+  hideCount: PropTypes.number.isRequired,
   isFirst: PropTypes.bool.isRequired,
   isLast: PropTypes.bool.isRequired,
   canAdd: PropTypes.bool.isRequired,
   onInsert: PropTypes.func.isRequired,
   onMove: PropTypes.func.isRequired,
+  onHide: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };

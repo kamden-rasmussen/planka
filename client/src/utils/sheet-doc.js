@@ -8,6 +8,9 @@
 //   doc.getMap('columnDefs')  column id -> Y.Map { name, type, width, options }
 //   doc.getArray('rows')      row ids
 //   doc.getMap('cells')       row id -> Y.Map of column id -> value
+//   doc.getMap('hiddenRows')  row id -> true (hidden for everyone)
+//   doc.getMap('merges')      merge id -> { rowId, columnId, endRowId, endColumnId } (corners of the
+//                             merged block by id; ignored when a corner row or column is gone)
 // Every local change runs inside `doc.transact(fn, LOCAL_ORIGIN)`, so the undo manager of a client
 // only tracks (and undoes) its own changes.
 
@@ -235,22 +238,71 @@ const readRowCells = (cells, rowId, columnIds) => {
   return result;
 };
 
-// The snapshot of the document: { columns: [{ id, name, type, width, options }], rows: [{ id, cells }] }
+const MERGE_KEYS = ['rowId', 'columnId', 'endRowId', 'endColumnId'];
+
+const isMergeValue = (value) =>
+  !!value &&
+  typeof value === 'object' &&
+  MERGE_KEYS.every((key) => typeof value[key] === 'string' && value[key] !== '');
+
+// The merges whose corners exist, in id order (same as the server)
+const readMerges = (doc, rowIdSet, columnIdSet) => {
+  const result = [];
+
+  doc.getMap('merges').forEach((value, id) => {
+    if (
+      isMergeValue(value) &&
+      rowIdSet.has(value.rowId) &&
+      rowIdSet.has(value.endRowId) &&
+      columnIdSet.has(value.columnId) &&
+      columnIdSet.has(value.endColumnId)
+    ) {
+      result.push({
+        id,
+        rowId: value.rowId,
+        columnId: value.columnId,
+        endRowId: value.endRowId,
+        endColumnId: value.endColumnId,
+      });
+    }
+  });
+
+  return result.sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
+};
+
+// The snapshot of the document: { columns: [{ id, name, type, width, options }], rows: [{ id,
+// cells, hidden? }], merges? }. `hidden` is only there (true) for a hidden row, `merges` only when
+// there are some, as on the server.
 export const docToSnapshot = (doc) => {
   const columnIds = doc.getArray('columns').toArray();
   const columnDefs = doc.getMap('columnDefs');
   const cells = doc.getMap('cells');
+  const hiddenRows = doc.getMap('hiddenRows');
+  const rowIds = doc.getArray('rows').toArray();
 
-  return {
+  const snapshot = {
     columns: columnIds.map((id) => readColumnDef(columnDefs, id)),
-    rows: doc
-      .getArray('rows')
-      .toArray()
-      .map((id) => ({
+    rows: rowIds.map((id) => {
+      const row = {
         id,
         cells: readRowCells(cells, id, columnIds),
-      })),
+      };
+
+      if (hiddenRows.get(id) === true) {
+        row.hidden = true;
+      }
+
+      return row;
+    }),
   };
+
+  const merges = readMerges(doc, new Set(rowIds), new Set(columnIds));
+
+  if (merges.length > 0) {
+    snapshot.merges = merges;
+  }
+
+  return snapshot;
 };
 
 /* Building */
@@ -291,6 +343,7 @@ export const buildDocFromSnapshot = (doc, snapshot) => {
     const nextRows = (snapshot.rows || []).map((row) => ({
       id: row.id || createId(),
       cells: row.cells || {},
+      hidden: !!row.hidden,
     }));
 
     rows.push(nextRows.map((row) => row.id));
@@ -305,6 +358,21 @@ export const buildDocFromSnapshot = (doc, snapshot) => {
       });
 
       cells.set(row.id, rowCells);
+
+      if (row.hidden) {
+        doc.getMap('hiddenRows').set(row.id, true);
+      }
+    });
+
+    (snapshot.merges || []).forEach((merge) => {
+      if (isMergeValue(merge)) {
+        doc.getMap('merges').set(merge.id || createId(), {
+          rowId: merge.rowId,
+          columnId: merge.columnId,
+          endRowId: merge.endRowId,
+          endColumnId: merge.endColumnId,
+        });
+      }
     });
   }, 'init');
 };
@@ -375,6 +443,19 @@ export const addRow = (doc, index, cellValues = {}) => {
   return id;
 };
 
+// Removes the merges that use the row or column as a corner
+const deleteMergesOf = (doc, id) => {
+  const merges = doc.getMap('merges');
+
+  [...merges.keys()].forEach((mergeId) => {
+    const value = merges.get(mergeId);
+
+    if (!isMergeValue(value) || MERGE_KEYS.some((key) => value[key] === id)) {
+      merges.delete(mergeId);
+    }
+  });
+};
+
 export const deleteRow = (doc, rowId) => {
   transact(doc, () => {
     const rows = doc.getArray('rows');
@@ -385,6 +466,29 @@ export const deleteRow = (doc, rowId) => {
     }
 
     doc.getMap('cells').delete(rowId);
+
+    if (doc.getMap('hiddenRows').has(rowId)) {
+      doc.getMap('hiddenRows').delete(rowId);
+    }
+
+    deleteMergesOf(doc, rowId);
+  });
+};
+
+// Hides (or shows) rows for everyone
+export const setRowsHidden = (doc, rowIds, hidden) => {
+  transact(doc, () => {
+    const hiddenRows = doc.getMap('hiddenRows');
+
+    rowIds.forEach((rowId) => {
+      if (hidden) {
+        if (hiddenRows.get(rowId) !== true) {
+          hiddenRows.set(rowId, true);
+        }
+      } else if (hiddenRows.has(rowId)) {
+        hiddenRows.delete(rowId);
+      }
+    });
   });
 };
 
@@ -451,6 +555,8 @@ export const deleteColumn = (doc, columnId) => {
         rowCells.delete(columnId);
       }
     });
+
+    deleteMergesOf(doc, columnId);
   });
 };
 
@@ -688,10 +794,58 @@ export const fillRange = (doc, rowIds, columnIds, raw, ctx = {}, canWrite = true
   return written;
 };
 
+// Merges a block (`rowIds`/`columnIds`: its rows and columns, in sheet order). Merges it overlaps
+// (`overlappingIds`) are removed, and only the value of the top-left cell is kept, as in Google
+// Sheets. Returns the id of the merge.
+export const mergeCells = (doc, rowIds, columnIds, overlappingIds = []) => {
+  const id = createId();
+
+  transact(doc, () => {
+    const merges = doc.getMap('merges');
+    const cells = doc.getMap('cells');
+
+    overlappingIds.forEach((mergeId) => merges.delete(mergeId));
+
+    rowIds.forEach((rowId, rowOffset) => {
+      const rowCells = cells.get(rowId);
+
+      if (rowCells) {
+        columnIds.forEach((columnId, columnOffset) => {
+          if ((rowOffset > 0 || columnOffset > 0) && rowCells.has(columnId)) {
+            rowCells.delete(columnId);
+          }
+        });
+      }
+    });
+
+    merges.set(id, {
+      rowId: rowIds[0],
+      columnId: columnIds[0],
+      endRowId: rowIds[rowIds.length - 1],
+      endColumnId: columnIds[columnIds.length - 1],
+    });
+  });
+
+  return id;
+};
+
+export const unmergeCells = (doc, mergeIds) => {
+  transact(doc, () => {
+    mergeIds.forEach((mergeId) => doc.getMap('merges').delete(mergeId));
+  });
+};
+
 /* A per-user undo manager: tracks only the changes made by this client */
 export const createUndoManager = (doc) =>
   new Y.UndoManager(
-    [doc.getArray('columns'), doc.getMap('columnDefs'), doc.getArray('rows'), doc.getMap('cells')],
+    [
+      doc.getArray('columns'),
+      doc.getMap('columnDefs'),
+      doc.getArray('rows'),
+      doc.getMap('cells'),
+      doc.getMap('hiddenRows'),
+      doc.getMap('merges'),
+    ],
     {
       trackedOrigins: new Set([LOCAL_ORIGIN]),
       captureTimeout: 400,

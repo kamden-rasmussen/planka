@@ -8,7 +8,7 @@
  * /sheets/{id}/operations:
  *   post:
  *     summary: Apply operations to a sheet
- *     description: Applies 1-500 operations, in order, in one transaction, to the live Yjs document of the sheet. Connected editors merge the change live (`sheetDocUpdate`), and the JSON snapshot (`included.data`) is recomputed and stored. If any operation is invalid the response is 422 with the `index` of the operation and nothing is applied. Requires write access (404 without read access, 403 for read-only). Operations are `setCell` (`rowId`, `columnId`, `value`; null clears; a select value is an option id or name, case-insensitive; a person value is a user id; dates are `YYYY-MM-DD`), `addRow` (`cells` by column id or exact column name, `afterRowId` - null for the top, omitted for the end), `deleteRow` (`rowId`), `moveRow` (`rowId`, `afterRowId` - null for the top), `addColumn` (`name`, `type`, `options` as `[{ name, color? }]`, `width`, `afterColumnId`), `updateColumn` (`columnId`, `name`, `width`, `options`; the type cannot be changed), `deleteColumn` (`columnId`) and `moveColumn` (`columnId`, `afterColumnId` - null for the first position).
+ *     description: Applies 1-500 operations, in order, in one transaction, to the live Yjs document of the sheet. Connected editors merge the change live (`sheetDocUpdate`), and the JSON snapshot (`included.data`) is recomputed and stored. If any operation is invalid the response is 422 with the `index` of the operation and nothing is applied. Requires write access (404 without read access, 403 for read-only). Operations are `setCell` (`rowId`, `columnId`, `value`; null clears; a select value is an option id or name, case-insensitive; a person value is a user id; dates are `YYYY-MM-DD`), `addRow` (`cells` by column id or exact column name, `afterRowId` - null for the top, omitted for the end, `hidden`), `deleteRow` (`rowId`), `moveRow` (`rowId`, `afterRowId` - null for the top), `setRowHidden` (`rowId`, `hidden`; hidden rows are shared, marked `hidden: true` in the snapshot), `mergeCells` (`rowId`, `columnId`, `endRowId`, `endColumnId`: two opposite corners; overlapping merges are replaced and only the top-left value is kept; the result has `mergeId`), `unmergeCells` (`rowId`, `columnId` of any cell of the merge), `addColumn` (`name`, `type`, `options` as `[{ name, color? }]`, `width`, `afterColumnId`), `updateColumn` (`columnId`, `name`, `width`, `options`; the type cannot be changed), `deleteColumn` (`columnId`) and `moveColumn` (`columnId`, `afterColumnId` - null for the first position).
  *     tags:
  *       - Sheets
  *     operationId: applySheetOperations
@@ -40,7 +40,7 @@
  *                   properties:
  *                     op:
  *                       type: string
- *                       enum: [setCell, addRow, deleteRow, moveRow, addColumn, updateColumn, deleteColumn, moveColumn]
+ *                       enum: [setCell, addRow, deleteRow, moveRow, setRowHidden, mergeCells, unmergeCells, addColumn, updateColumn, deleteColumn, moveColumn]
  *                   additionalProperties: true
  *           example:
  *             operations:

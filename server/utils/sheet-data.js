@@ -10,7 +10,11 @@
 //
 // - `columns`: `Y.Array` of column ids; `columnDefs`: `Y.Map` of id to `Y.Map { name, type, width,
 //   options }`;
-// - `rows`: `Y.Array` of row ids; `cells`: `Y.Map` of row id to `Y.Map` of column id to value.
+// - `rows`: `Y.Array` of row ids; `cells`: `Y.Map` of row id to `Y.Map` of column id to value;
+// - `hiddenRows`: `Y.Map` of row id to `true` (a hidden row has `hidden: true` in the snapshot);
+// - `merges`: `Y.Map` of merge id to `{ rowId, columnId, endRowId, endColumnId }` (the corners of
+//   the merged block, top-left and bottom-right, by id). A merge whose corner row or column is gone
+//   is ignored. In the snapshot: `merges: [{ id, rowId, columnId, endRowId, endColumnId }]`.
 
 const Y = require('yjs');
 
@@ -28,6 +32,9 @@ const COLUMN_TYPES = Object.values(ColumnTypes);
 const MAX_COLUMNS = 200;
 const MAX_ROWS = 20000;
 const MAX_TEXT_LENGTH = 65536;
+const MAX_MERGES = 5000;
+
+const MERGE_KEYS = ['rowId', 'columnId', 'endRowId', 'endColumnId'];
 
 const DATE_REGEXP = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -165,6 +172,10 @@ const validateSnapshot = (data) => {
 
     rowIds.add(row.id);
 
+    if (row.hidden !== undefined && typeof row.hidden !== 'boolean') {
+      return `rows[${i}].hidden must be a boolean`;
+    }
+
     if (!isPlainObject(row.cells)) {
       return `rows[${i}].cells must be an object`;
     }
@@ -181,7 +192,73 @@ const validateSnapshot = (data) => {
     }
   }
 
+  const { merges } = data;
+
+  if (merges !== undefined && merges !== null) {
+    if (!Array.isArray(merges)) {
+      return '`merges` must be an array';
+    }
+
+    if (merges.length > MAX_MERGES) {
+      return `a sheet can have at most ${MAX_MERGES} merges`;
+    }
+
+    const mergeIds = new Set();
+
+    for (let i = 0; i < merges.length; i += 1) {
+      const merge = merges[i];
+
+      if (
+        !isPlainObject(merge) ||
+        typeof merge.id !== 'string' ||
+        merge.id === '' ||
+        merge.id.length > 128 ||
+        mergeIds.has(merge.id)
+      ) {
+        return `merges[${i}] must be an object with a unique id`;
+      }
+
+      mergeIds.add(merge.id);
+
+      if (
+        !rowIds.has(merge.rowId) ||
+        !rowIds.has(merge.endRowId) ||
+        !typeByColumnId.has(merge.columnId) ||
+        !typeByColumnId.has(merge.endColumnId)
+      ) {
+        return `merges[${i}] must reference existing rows and columns`;
+      }
+    }
+  }
+
   return null;
+};
+
+// Whether a stored merge value is well formed (its ids are not checked)
+const isMergeValue = (value) =>
+  isPlainObject(value) &&
+  MERGE_KEYS.every((key) => typeof value[key] === 'string' && value[key] !== '');
+
+// The merges of a Yjs document whose corners exist, in id order
+const readMerges = (doc, rowIdSet, columnIdSet) => {
+  const result = [];
+
+  doc.getMap('merges').forEach((value, id) => {
+    if (
+      isMergeValue(value) &&
+      rowIdSet.has(value.rowId) &&
+      rowIdSet.has(value.endRowId) &&
+      columnIdSet.has(value.columnId) &&
+      columnIdSet.has(value.endColumnId)
+    ) {
+      result.push({
+        id,
+        ..._.pick(value, MERGE_KEYS),
+      });
+    }
+  });
+
+  return _.sortBy(result, 'id');
 };
 
 // Builds a Yjs document (see the layout above) from a snapshot. With `includeRows` false only the
@@ -221,7 +298,17 @@ const buildState = (data, { includeRows = true } = {}) => {
       });
 
       cells.set(row.id, rowCells);
+
+      if (row.hidden) {
+        doc.getMap('hiddenRows').set(row.id, true);
+      }
     });
+
+    if (includeRows && data && Array.isArray(data.merges)) {
+      data.merges.forEach((merge) => {
+        doc.getMap('merges').set(merge.id, _.pick(merge, MERGE_KEYS));
+      });
+    }
   });
 
   return Y.encodeStateAsUpdate(doc);
@@ -238,8 +325,10 @@ const docToSnapshot = (doc) => {
   const columnIds = doc.getArray('columns').toArray();
   const columnDefs = doc.getMap('columnDefs');
   const cells = doc.getMap('cells');
+  const hiddenRows = doc.getMap('hiddenRows');
+  const rowIds = doc.getArray('rows').toArray();
 
-  return {
+  const snapshot = {
     columns: columnIds.map((id) => {
       const def = columnDefs.get(id);
       const get = (key) => (def && typeof def.get === 'function' ? def.get(key) : undefined);
@@ -252,26 +341,33 @@ const docToSnapshot = (doc) => {
         options: Array.isArray(get('options')) ? get('options') : [],
       };
     }),
-    rows: doc
-      .getArray('rows')
-      .toArray()
-      .map((id) => {
-        const rowCells = cells.get(id);
-        const result = {};
+    rows: rowIds.map((id) => {
+      const rowCells = cells.get(id);
+      const result = {};
 
-        if (rowCells && typeof rowCells.get === 'function') {
-          columnIds.forEach((columnId) => {
-            const value = rowCells.get(columnId);
+      if (rowCells && typeof rowCells.get === 'function') {
+        columnIds.forEach((columnId) => {
+          const value = rowCells.get(columnId);
 
-            if (!isEmptyValue(value)) {
-              result[columnId] = value;
-            }
-          });
-        }
+          if (!isEmptyValue(value)) {
+            result[columnId] = value;
+          }
+        });
+      }
 
-        return { id, cells: result };
-      }),
+      return hiddenRows.get(id) === true
+        ? { id, cells: result, hidden: true }
+        : { id, cells: result };
+    }),
   };
+
+  const merges = readMerges(doc, new Set(rowIds), new Set(columnIds));
+
+  if (merges.length > 0) {
+    snapshot.merges = merges;
+  }
+
+  return snapshot;
 };
 
 // Whether an encoded Yjs document has any column or row (an empty document has neither)
@@ -347,6 +443,9 @@ module.exports = {
   MAX_COLUMN_WIDTH,
   MAX_COLUMNS,
   MAX_ROWS,
+  MAX_MERGES,
+  MERGE_KEYS,
+  isMergeValue,
   docToSnapshot,
   buildState,
   hasStateContent,

@@ -17,6 +17,8 @@ const {
   MAX_COLUMN_WIDTH,
   MAX_COLUMNS,
   MAX_ROWS,
+  MAX_MERGES,
+  isMergeValue,
 } = require('./sheet-data');
 
 const COLUMN_TYPES = Object.values(ColumnTypes);
@@ -70,8 +72,8 @@ const readColumn = (doc, columnId) => {
 
 // Applies the operations (already shaped as an array) to `doc`, in order. `userIds` is the set of
 // the ids of existing users (person values). Throws OperationError(index, message) at the first
-// invalid operation. Returns the results `[{ index, rowId?, columnId? }]` of the operations that
-// create something.
+// invalid operation. Returns the results `[{ index, rowId?, columnId?, mergeId? }]` of the
+// operations that create something.
 const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
   const results = [];
 
@@ -79,6 +81,44 @@ const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
   const columnDefs = doc.getMap('columnDefs');
   const rows = doc.getArray('rows');
   const cells = doc.getMap('cells');
+  const hiddenRows = doc.getMap('hiddenRows');
+  const merges = doc.getMap('merges');
+
+  // The block `{ top, bottom, left, right }` (indexes) of a merge, null when a corner is gone
+  const getMergeBounds = (value) => {
+    if (!isMergeValue(value)) {
+      return null;
+    }
+
+    const rowIds = rows.toArray();
+    const columnIds = columns.toArray();
+
+    const rowIndexes = [rowIds.indexOf(value.rowId), rowIds.indexOf(value.endRowId)];
+    const columnIndexes = [columnIds.indexOf(value.columnId), columnIds.indexOf(value.endColumnId)];
+
+    if (rowIndexes.includes(-1) || columnIndexes.includes(-1)) {
+      return null;
+    }
+
+    return {
+      top: Math.min(...rowIndexes),
+      bottom: Math.max(...rowIndexes),
+      left: Math.min(...columnIndexes),
+      right: Math.max(...columnIndexes),
+    };
+  };
+
+  const isOverlapping = (a, b) =>
+    a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+  // Removes the merges whose corner row or column is gone
+  const deleteBrokenMerges = () => {
+    [...merges.keys()].forEach((mergeId) => {
+      if (!getMergeBounds(merges.get(mergeId))) {
+        merges.delete(mergeId);
+      }
+    });
+  };
 
   const findColumnByName = (name) =>
     columns
@@ -248,6 +288,10 @@ const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
         throw new OperationError(index, 'cells must be an object');
       }
 
+      if (!isNil(op.hidden) && typeof op.hidden !== 'boolean') {
+        throw new OperationError(index, 'hidden must be a boolean');
+      }
+
       if (rows.length >= MAX_ROWS) {
         throw new OperationError(index, `a sheet can have at most ${MAX_ROWS} rows`);
       }
@@ -278,6 +322,10 @@ const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
       cells.set(id, rowCells);
       rows.insert(at, [id]);
 
+      if (op.hidden) {
+        hiddenRows.set(id, true);
+      }
+
       results.push({ index, rowId: id });
     },
 
@@ -286,6 +334,96 @@ const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
 
       rows.delete(rows.toArray().indexOf(op.rowId), 1);
       cells.delete(op.rowId);
+      hiddenRows.delete(op.rowId);
+      deleteBrokenMerges();
+    },
+
+    setRowHidden(index, op) {
+      requireRow(index, op.rowId);
+
+      if (typeof op.hidden !== 'boolean') {
+        throw new OperationError(index, 'hidden must be a boolean');
+      }
+
+      if (op.hidden) {
+        hiddenRows.set(op.rowId, true);
+      } else if (hiddenRows.has(op.rowId)) {
+        hiddenRows.delete(op.rowId);
+      }
+    },
+
+    // Merges the block between two corner cells (any two opposite corners). Merges it overlaps are
+    // removed. Only the value of the top-left cell is kept, as in Google Sheets.
+    mergeCells(index, op) {
+      requireRow(index, op.rowId);
+      requireRow(index, op.endRowId);
+      getColumnOrThrow(index, op.columnId);
+      getColumnOrThrow(index, op.endColumnId);
+
+      const bounds = getMergeBounds(op);
+
+      if (bounds.top === bounds.bottom && bounds.left === bounds.right) {
+        throw new OperationError(index, 'A merge must span at least two cells');
+      }
+
+      [...merges.keys()].forEach((mergeId) => {
+        const other = getMergeBounds(merges.get(mergeId));
+
+        if (!other || isOverlapping(bounds, other)) {
+          merges.delete(mergeId);
+        }
+      });
+
+      if (merges.size >= MAX_MERGES) {
+        throw new OperationError(index, `a sheet can have at most ${MAX_MERGES} merges`);
+      }
+
+      const rowIds = rows.toArray().slice(bounds.top, bounds.bottom + 1);
+      const columnIds = columns.toArray().slice(bounds.left, bounds.right + 1);
+
+      rowIds.forEach((rowId, rowOffset) => {
+        const rowCells = cells.get(rowId);
+
+        if (rowCells) {
+          columnIds.forEach((columnId, columnOffset) => {
+            if ((rowOffset > 0 || columnOffset > 0) && rowCells.has(columnId)) {
+              rowCells.delete(columnId);
+            }
+          });
+        }
+      });
+
+      const id = createId();
+
+      merges.set(id, {
+        rowId: rowIds[0],
+        columnId: columnIds[0],
+        endRowId: rowIds[rowIds.length - 1],
+        endColumnId: columnIds[columnIds.length - 1],
+      });
+
+      results.push({ index, mergeId: id });
+    },
+
+    // Removes the merge that holds the cell
+    unmergeCells(index, op) {
+      requireRow(index, op.rowId);
+      const column = getColumnOrThrow(index, op.columnId);
+
+      const rowIndex = rows.toArray().indexOf(op.rowId);
+      const columnIndex = columns.toArray().indexOf(column.id);
+      const cell = { top: rowIndex, bottom: rowIndex, left: columnIndex, right: columnIndex };
+
+      const mergeIds = [...merges.keys()].filter((mergeId) => {
+        const bounds = getMergeBounds(merges.get(mergeId));
+        return !!bounds && isOverlapping(bounds, cell);
+      });
+
+      if (mergeIds.length === 0) {
+        throw new OperationError(index, 'The cell is not merged');
+      }
+
+      mergeIds.forEach((mergeId) => merges.delete(mergeId));
     },
 
     moveRow(index, op) {
@@ -398,6 +536,7 @@ const applyOperations = (doc, operations, { userIds = new Set() } = {}) => {
 
       columns.delete(columns.toArray().indexOf(column.id), 1);
       columnDefs.delete(column.id);
+      deleteBrokenMerges();
 
       cells.forEach((rowCells) => {
         if (rowCells && typeof rowCells.delete === 'function') {

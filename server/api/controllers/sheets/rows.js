@@ -74,6 +74,9 @@
  *                       cells:
  *                         type: object
  *                         description: Display values by column name
+ *                       hidden:
+ *                         type: boolean
+ *                         description: Present (true) when the row is hidden in the sheet
  *                 total:
  *                   type: integer
  *                   description: Number of rows of the sheet
@@ -213,6 +216,7 @@ module.exports = {
         cells: Object.fromEntries(
           columns.map((column) => [column.name, formatValue(column, row.cells[column.id])]),
         ),
+        ...(row.hidden && { hidden: true }),
       })),
       total: allRows.length,
       limit,

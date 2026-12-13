@@ -327,6 +327,127 @@ describe('Sheet operations (controllers)', () => {
     expect(data.columns.map((c) => c.id)).to.not.include(name);
   });
 
+  it('hides and unhides rows', async () => {
+    const { sheet, name } = await createFullSheet();
+
+    const created = await apply(sheet, [
+      { op: 'addRow', cells: { Name: 'a' } },
+      { op: 'addRow', cells: { Name: 'b' }, hidden: true },
+    ]);
+
+    const [a, b] = created.included.results.map((r) => r.rowId);
+
+    let { data } = (await apply(sheet, [{ op: 'setRowHidden', rowId: a, hidden: true }])).included;
+
+    expect(data.rows).to.eql([
+      { id: a, cells: { [name]: 'a' }, hidden: true },
+      { id: b, cells: { [name]: 'b' }, hidden: true },
+    ]);
+
+    ({ data } = (
+      await apply(sheet, [
+        { op: 'setRowHidden', rowId: a, hidden: false },
+        { op: 'deleteRow', rowId: b },
+      ])
+    ).included);
+
+    expect(data.rows).to.eql([{ id: a, cells: { [name]: 'a' } }]);
+
+    const response = await ops(sheet, [{ op: 'setRowHidden', rowId: a, hidden: 'yes' }]);
+    expect(response.status).to.equal(422);
+  });
+
+  it('merges and unmerges cells, keeping the top-left value', async () => {
+    const { sheet, name, status, done, due } = await createFullSheet();
+
+    const created = await apply(sheet, [
+      { op: 'addRow', cells: { Name: 'a', Status: 'Todo' } },
+      { op: 'addRow', cells: { Name: 'b' } },
+      { op: 'addRow', cells: { Name: 'c' } },
+    ]);
+
+    const [a, b, c] = created.included.results.map((r) => r.rowId);
+
+    // Corners in any order: stored as top-left / bottom-right
+    let body = await apply(sheet, [
+      { op: 'mergeCells', rowId: b, columnId: status, endRowId: a, endColumnId: name },
+    ]);
+
+    const { mergeId } = body.included.results[0];
+    let { data } = body.included;
+
+    expect(data.merges).to.eql([
+      { id: mergeId, rowId: a, columnId: name, endRowId: b, endColumnId: status },
+    ]);
+    expect(data.rows[0].cells).to.eql({ [name]: 'a' });
+    expect(data.rows[1].cells).to.eql({});
+
+    // An overlapping merge replaces it
+    body = await apply(sheet, [
+      { op: 'mergeCells', rowId: b, columnId: status, endRowId: c, endColumnId: done },
+    ]);
+
+    ({ data } = body.included);
+    expect(data.merges).to.have.length(1);
+    expect(data.merges[0]).to.include({
+      rowId: b,
+      columnId: status,
+      endRowId: c,
+      endColumnId: done,
+    });
+
+    // Unmerging from any of its cells
+    ({ data } = (await apply(sheet, [{ op: 'unmergeCells', rowId: c, columnId: done }])).included);
+    expect(data).to.not.have.property('merges');
+
+    // Deleting a corner row or column drops the merge
+    ({ data } = (
+      await apply(sheet, [
+        { op: 'mergeCells', rowId: a, columnId: name, endRowId: a, endColumnId: due },
+        { op: 'mergeCells', rowId: b, columnId: name, endRowId: c, endColumnId: name },
+        { op: 'deleteColumn', columnId: due },
+        { op: 'deleteRow', rowId: c },
+      ])
+    ).included);
+
+    expect(data).to.not.have.property('merges');
+
+    const single = await ops(sheet, [
+      { op: 'mergeCells', rowId: a, columnId: name, endRowId: a, endColumnId: name },
+    ]);
+    expect(single.status).to.equal(422);
+
+    const notMerged = await ops(sheet, [{ op: 'unmergeCells', rowId: a, columnId: name }]);
+    expect(notMerged.status).to.equal(422);
+  });
+
+  it('validates hidden rows and merges in a client snapshot', async () => {
+    const sheet = await createSheet('Snapshot');
+
+    const columns = [{ id: 'c1', name: 'A', type: 'text' }];
+    const update = (data) => api.manager.patch(`/sheets/${sheet.id}`, { data });
+
+    let response = await update({
+      columns,
+      rows: [
+        { id: 'r1', cells: {}, hidden: true },
+        { id: 'r2', cells: {} },
+      ],
+      merges: [{ id: 'm1', rowId: 'r1', columnId: 'c1', endRowId: 'r2', endColumnId: 'c1' }],
+    });
+    expect(response.status, JSON.stringify(response.body)).to.equal(200);
+
+    response = await update({ columns, rows: [{ id: 'r1', cells: {}, hidden: 1 }] });
+    expect(response.status).to.equal(422);
+
+    response = await update({
+      columns,
+      rows: [{ id: 'r1', cells: {} }],
+      merges: [{ id: 'm1', rowId: 'r1', columnId: 'c1', endRowId: 'gone', endColumnId: 'c1' }],
+    });
+    expect(response.status).to.equal(422);
+  });
+
   it('accepts person values and rejects unknown users', async () => {
     const { sheet, owner } = await createFullSheet();
 

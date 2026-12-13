@@ -178,6 +178,8 @@ module.exports.routes = {
   'POST /api/pages/:id/duplicate': 'pages/duplicate',
   'GET /api/pages/:id/shareable-users': 'pages/shareable-users',
   'GET /api/pages/:id/linked-cards': 'pages/linked-cards',
+  'GET /api/pages/:id/edit-subscription': 'pages/edit-subscription',
+  'PUT /api/pages/:id/edit-subscription': 'pages/update-edit-subscription',
 
   'POST /api/pages/:id/collab/join': 'page-collab/join',
   'POST /api/pages/:id/collab/update': 'page-collab/update',
@@ -196,6 +198,8 @@ module.exports.routes = {
   'POST /api/sheets/:id/duplicate': 'sheets/duplicate',
   'GET /api/sheets/:id/shareable-users': 'sheets/shareable-users',
   'GET /api/sheets/:id/linked-cards': 'sheets/linked-cards',
+  'GET /api/sheets/:id/edit-subscription': 'sheets/edit-subscription',
+  'PUT /api/sheets/:id/edit-subscription': 'sheets/update-edit-subscription',
   'GET /api/sheets/:id/export.csv': 'sheets/export-csv',
   'POST /api/sheets/:id/operations': 'sheets/apply-operations',
   'GET /api/sheets/:id/rows': 'sheets/rows',

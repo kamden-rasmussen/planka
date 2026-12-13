@@ -356,6 +356,8 @@ export default {
       userAddedUserToCard: '<0>{{actorUser}}</0> added {{addedUser}} to <4>{{card}}</4>',
       userAddedUserToThisCard: '<0>{{actorUser}}</0> added {{addedUser}} to this card',
       userAddedYouToCard: '<0>{{user}}</0> added you to <2>{{card}}</2>',
+      userEditedPage: '<0>{{user}}</0> edited <2>{{page}}</2>',
+      userEditedSheet: '<0>{{user}}</0> edited <2>{{sheet}}</2>',
       userCompletedTaskOnCard: '<0>{{user}}</0> completed {{task}} on <4>{{card}}</4>',
       userCompletedTaskOnThisCard: '<0>{{user}}</0> completed {{task}} on this card',
       userJoinedCard: '<0>{{user}}</0> joined <2>{{card}}</2>',
@@ -438,6 +440,11 @@ export default {
       boardMembersCanReadPages: 'Board members can read pages and sheets filed under their board',
       boardMembersCanReadPagesDescription:
         'Members of a board can read the pages and sheets filed under that board. Sharing still controls editing.',
+      editNotificationIdleMinutes: 'Send edit notifications after',
+      editNotificationIdleMinutesDescription:
+        'An editing session of a page or sheet ends once its editor has been idle this long, then the people who follow it get one notification.',
+      minutesCount_one: '{{count}} minute',
+      minutesCount_other: '{{count}} minutes',
       pagesInProject: 'Pages in project',
       removeAccess_title: 'Remove Access',
       renamePage_title: 'Rename Page',
@@ -692,6 +699,10 @@ export default {
       rename: 'Rename',
       share: 'Share',
       showPageTree: 'Show pages',
+      startEditNotifications_page: 'Notify me when this page is edited',
+      startEditNotifications_sheet: 'Notify me when this sheet is edited',
+      stopEditNotifications_page: 'Stop notifying me of edits to this page',
+      stopEditNotifications_sheet: 'Stop notifying me of edits to this sheet',
       transferOwnership: 'Transfer ownership',
 
       /* Sheets */

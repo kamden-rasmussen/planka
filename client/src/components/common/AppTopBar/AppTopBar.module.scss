@@ -122,6 +122,11 @@
     }
   }
 
+  // After .moreButton, which it modifies
+  .iconButtonActive {
+    color: var(--pg-accent);
+  }
+
   .presence {
     align-items: center;
     display: flex;

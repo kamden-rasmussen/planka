@@ -13,6 +13,7 @@
  *   idKey          - key carrying the id in broadcast payloads (e.g. `pageId`)
  *   events         - { UPDATE, AWARENESS, RESET } socket event names
  *   getPermissions - async (id, userId) => { canRead, canWrite }
+ *   onEdit         - optional (id, userId) => void, called on each document update of a member
  *
  * - One room per open object, loaded from `<table>.yjs_state`, freed when its last socket leaves.
  * - Sockets join the `<roomPrefix>:<id>` socket room; document and awareness updates are relayed
@@ -475,6 +476,12 @@ const update = async ({ type, id, req, update: base64Update }) => {
   );
 
   scheduleSave(room);
+
+  const { onEdit } = getConfig(type);
+
+  if (onEdit) {
+    onEdit(id, member.userId);
+  }
 };
 
 const updateAwareness = async ({ type, id, req, update: base64Update }) => {

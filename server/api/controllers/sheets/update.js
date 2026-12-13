@@ -111,6 +111,7 @@
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
 
+const editNotifications = require('../../../utils/edit-notifications');
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
 const { validateSnapshot } = require('../../../utils/sheet-data');
@@ -312,6 +313,12 @@ module.exports = {
     if (!_.isUndefined(values.data) && !inputs.fromCollab) {
       // Data replaced outside of co-editing: the live document is rebuilt from it
       await sails.helpers.sheetCollab.resetDoc(sheet.id);
+
+      await editNotifications.trackEdit(
+        editNotifications.ItemTypes.SHEET,
+        sheet.id,
+        currentUser.id,
+      );
     }
 
     return {

@@ -37,6 +37,7 @@ import pagePermissions from './page-permissions';
 import sheets from './sheets';
 import sheetPermissions from './sheet-permissions';
 import cardLinks from './card-links';
+import editSubscriptions from './edit-subscriptions';
 
 export { http, socket };
 
@@ -73,4 +74,5 @@ export default {
   ...sheets,
   ...sheetPermissions,
   ...cardLinks,
+  ...editSubscriptions,
 };

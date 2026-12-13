@@ -43,11 +43,17 @@
  *         $ref: '#/components/responses/Unauthorized'
  */
 
+const editNotifications = require('../../../utils/edit-notifications');
+
 module.exports = {
   async fn() {
     const { currentUser } = this.req;
 
-    const notifications = await Notification.qm.getUnreadByUserId(currentUser.id);
+    // Edit notifications of pages and sheets the user can no longer read are left out
+    const notifications = await editNotifications.filterReadable(
+      await Notification.qm.getUnreadByUserId(currentUser.id),
+      currentUser,
+    );
 
     const userIds = sails.helpers.utils.mapRecords(notifications, 'creatorUserId', true, true);
     const users = await User.qm.getByIds(userIds);

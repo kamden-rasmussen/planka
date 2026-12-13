@@ -6,12 +6,14 @@
 import React, { useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, Tab } from 'semantic-ui-react';
+import { Checkbox, Dropdown, Tab } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 
 import styles from './PagesPane.module.scss';
+
+const IDLE_MINUTES = [15, 30, 45, 60];
 
 const PagesPane = React.memo(() => {
   const config = useSelector(selectors.selectConfig);
@@ -30,6 +32,17 @@ const PagesPane = React.memo(() => {
     [dispatch],
   );
 
+  const handleIdleMinutesChange = useCallback(
+    (_, { value }) => {
+      dispatch(
+        entryActions.updateConfig({
+          editNotificationIdleMinutes: value,
+        }),
+      );
+    },
+    [dispatch],
+  );
+
   return (
     <Tab.Pane attached={false} className={styles.wrapper}>
       <Checkbox
@@ -39,6 +52,25 @@ const PagesPane = React.memo(() => {
         onChange={handleChange}
       />
       <div className={styles.text}>{t('common.boardMembersCanReadPagesDescription')}</div>
+      <div className={styles.field}>
+        <label htmlFor="edit-notification-idle-minutes" className={styles.label}>
+          {t('common.editNotificationIdleMinutes')}
+        </label>
+        <Dropdown
+          selection
+          id="edit-notification-idle-minutes"
+          options={IDLE_MINUTES.map((minutes) => ({
+            key: minutes,
+            value: minutes,
+            text: t('common.minutesCount', {
+              count: minutes,
+            }),
+          }))}
+          value={config.editNotificationIdleMinutes || IDLE_MINUTES[0]}
+          onChange={handleIdleMinutesChange}
+        />
+        <div className={styles.text}>{t('common.editNotificationIdleMinutesDescription')}</div>
+      </div>
     </Tab.Pane>
   );
 });

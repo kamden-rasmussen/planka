@@ -106,6 +106,8 @@ export const NotificationTypes = {
   COMMENT_CARD: 'commentCard',
   ADD_MEMBER_TO_CARD: 'addMemberToCard',
   MENTION_IN_COMMENT: 'mentionInComment',
+  EDIT_PAGE: 'editPage',
+  EDIT_SHEET: 'editSheet',
 };
 
 export const NotificationServiceFormats = {

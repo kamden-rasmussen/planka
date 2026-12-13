@@ -85,6 +85,7 @@
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
 
+const editNotifications = require('../../../utils/edit-notifications');
 const { idInput } = require('../../../utils/inputs');
 const pageCollab = require('../../../utils/page-collab');
 
@@ -366,6 +367,8 @@ module.exports = {
     if (!_.isUndefined(values.content) && !inputs.fromCollab) {
       // Content replaced outside of co-editing: the live document is rebuilt from it
       await sails.helpers.pageCollab.resetDoc(page.id);
+
+      await editNotifications.trackEdit(editNotifications.ItemTypes.PAGE, page.id, currentUser.id);
     }
 
     return {

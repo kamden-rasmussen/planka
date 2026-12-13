@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import Paths from '../../../constants/Paths';
 import { getHomeFilterPath } from '../../../utils/pages-home';
 import AppTopBar from '../../common/AppTopBar';
+import EditNotificationsButton from '../../common/EditNotificationsButton';
 import PagePermissionsStep from '../../page-permissions/PagePermissionsStep';
 import ActionsStep from '../PageTree/ActionsStep';
 
@@ -85,12 +86,17 @@ const TopBar = React.memo(
         saveStateTestId="page-save-state"
         presenceRef={presenceRef}
         actions={
-          cutsTotal > 0 ? (
-            <>
-              <AppTopBar.Button onClick={onExpandAll}>{t('action.expandAll')}</AppTopBar.Button>
-              <AppTopBar.Button onClick={onCollapseAll}>{t('action.collapseAll')}</AppTopBar.Button>
-            </>
-          ) : null
+          <>
+            {cutsTotal > 0 && (
+              <>
+                <AppTopBar.Button onClick={onExpandAll}>{t('action.expandAll')}</AppTopBar.Button>
+                <AppTopBar.Button onClick={onCollapseAll}>
+                  {t('action.collapseAll')}
+                </AppTopBar.Button>
+              </>
+            )}
+            <EditNotificationsButton type="page" id={pageId} />
+          </>
         }
         share={share}
         more={more}

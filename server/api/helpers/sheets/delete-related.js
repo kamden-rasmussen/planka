@@ -3,7 +3,10 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// Deletes the permissions of the given (already deleted) sheets and frees their Yjs documents.
+// Deletes the permissions, edit sessions, subscriptions and edit notifications of the given
+// (already deleted) sheets and frees their Yjs documents.
+
+const editNotifications = require('../../../utils/edit-notifications');
 
 module.exports = {
   inputs: {
@@ -35,6 +38,8 @@ module.exports = {
     const sheetPermissions = await SheetPermission.qm.delete({
       sheetId: sheetIds,
     });
+
+    await editNotifications.deleteForItems(editNotifications.ItemTypes.SHEET, sheetIds);
 
     await sails.helpers.sheetCollab.dropDocs(sheetIds);
 

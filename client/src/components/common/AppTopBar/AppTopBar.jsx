@@ -79,6 +79,32 @@ BarButton.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
+// An icon button in the bar's style (for `actions`), highlighted when `isActive`
+function BarIconButton({ icon, label, isActive, ...props }) {
+  return (
+    <button
+      type="button"
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...props}
+      aria-label={label}
+      title={label}
+      className={classNames(styles.moreButton, isActive && styles.iconButtonActive)}
+    >
+      <Icon fitted name={icon} />
+    </button>
+  );
+}
+
+BarIconButton.propTypes = {
+  icon: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  isActive: PropTypes.bool,
+};
+
+BarIconButton.defaultProps = {
+  isActive: false,
+};
+
 // A breadcrumb item, a link when it has `to`
 function Crumb({ to, className, children }) {
   return to ? (
@@ -108,7 +134,8 @@ Crumb.defaultProps = {
  * - breadcrumb: { projectName, projectTo, boardName, boardTo, ancestors: [{ id, name, to }],
  *   currentName } (`projectTo` / `boardTo`: optional links of the project and board crumbs)
  * - drawer: { controls, label, isOpened, onToggle } (omit when there is no drawer)
- * - actions: nodes shown before Share (use AppTopBar.Button for the bar's style)
+ * - actions: nodes shown before Share (use AppTopBar.Button / AppTopBar.IconButton for the bar's
+ *   style)
  * - share: { Step, stepProps } (omit to hide Share): Step is the popup step, e.g.
  *   PagePermissionsStep; it is given stepProps
  * - more: { Step, stepProps } (omit to hide the More menu)
@@ -202,5 +229,6 @@ AppTopBar.defaultProps = {
 };
 
 AppTopBar.Button = BarButton;
+AppTopBar.IconButton = BarIconButton;
 
 export default AppTopBar;

@@ -51,6 +51,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const editNotifications = require('../../../utils/edit-notifications');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -82,6 +83,15 @@ module.exports = {
 
     if (!notification) {
       throw Errors.NOTIFICATION_NOT_FOUND;
+    }
+
+    const [readableNotification] = await editNotifications.filterReadable(
+      [notification],
+      currentUser,
+    );
+
+    if (!readableNotification) {
+      throw Errors.NOTIFICATION_NOT_FOUND; // Forbidden
     }
 
     const users = notification.creatorUserId

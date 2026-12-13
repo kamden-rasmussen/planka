@@ -25,9 +25,14 @@ export function* deleteAllNotifications() {
 }
 
 export function* handleNotificationCreate(notification, users) {
-  const { cardId } = yield select(selectors.selectPath);
+  const { cardId, pageId, sheetId } = yield select(selectors.selectPath);
 
-  if (notification.cardId === cardId) {
+  // Already looking at what it is about: read
+  if (
+    (notification.cardId && notification.cardId === cardId) ||
+    (notification.pageId && notification.pageId === pageId) ||
+    (notification.sheetId && notification.sheetId === sheetId)
+  ) {
     try {
       yield call(request, api.updateNotification, notification.id, {
         isRead: true,

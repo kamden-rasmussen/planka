@@ -27,6 +27,11 @@
  *           type: boolean
  *           description: Whether members of a board can read the pages filed under that board
  *           example: false
+ *         editNotificationIdleMinutes:
+ *           type: number
+ *           enum: [15, 30, 45, 60]
+ *           description: Idle minutes that end an editing session of a page or sheet, after which its edit notification is sent
+ *           example: 15
  *         smtpHost:
  *           type: string
  *           nullable: true
@@ -92,7 +97,10 @@ const SMTP_FIELD_NAMES = [
   'smtpFrom',
 ];
 
+const EDIT_NOTIFICATION_IDLE_MINUTES = [15, 30, 45, 60];
+
 module.exports = {
+  EDIT_NOTIFICATION_IDLE_MINUTES,
   MAIN_ID,
   SMTP_FIELD_NAMES,
 
@@ -145,6 +153,10 @@ module.exports = {
     boardMembersCanReadPages: {
       type: 'boolean',
       columnName: 'board_members_can_read_pages',
+    },
+    editNotificationIdleMinutes: {
+      type: 'number',
+      columnName: 'edit_notification_idle_minutes',
     },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗

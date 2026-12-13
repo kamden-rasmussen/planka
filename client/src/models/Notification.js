@@ -36,6 +36,9 @@ export default class extends BaseModel {
       as: 'card',
       relatedName: 'notifications',
     }),
+    // Edit notifications of pages and sheets (no card)
+    pageId: attr(),
+    sheetId: attr(),
     commentId: oneToOne({
       to: 'Comment',
       as: 'comment',

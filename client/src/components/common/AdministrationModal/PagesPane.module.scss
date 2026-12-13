@@ -4,6 +4,16 @@
  */
 
 :global(#app) {
+  .field {
+    margin-top: 24px;
+  }
+
+  .label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
   .wrapper {
     background: transparent;
     box-shadow: none;

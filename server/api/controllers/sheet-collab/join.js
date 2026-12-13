@@ -64,6 +64,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const editNotifications = require('../../../utils/edit-notifications');
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
 
@@ -126,6 +127,14 @@ module.exports = {
       canWrite,
       stateVector: inputs.stateVector,
     });
+
+    // Opened: its edit notifications are read
+    await editNotifications.readForUser(
+      editNotifications.ItemTypes.SHEET,
+      sheet,
+      currentUser,
+      this.req,
+    );
 
     return {
       item,

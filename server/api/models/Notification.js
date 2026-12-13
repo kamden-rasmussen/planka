@@ -22,6 +22,8 @@
  *         - creatorUserId
  *         - boardId
  *         - cardId
+ *         - pageId
+ *         - sheetId
  *         - commentId
  *         - actionId
  *         - type
@@ -45,12 +47,24 @@
  *           example: "1357158568008091266"
  *         boardId:
  *           type: string
- *           description: ID of the board associated with the notification (denormalized)
+ *           nullable: true
+ *           description: ID of the board associated with the notification (denormalized, null when it is not about a card)
  *           example: "1357158568008091267"
  *         cardId:
  *           type: string
- *           description: ID of the card associated with the notification
+ *           nullable: true
+ *           description: ID of the card associated with the notification (null for page and sheet notifications)
  *           example: "1357158568008091268"
+ *         pageId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the page an editPage notification is about
+ *           example: "1357158568008091270"
+ *         sheetId:
+ *           type: string
+ *           nullable: true
+ *           description: ID of the sheet an editSheet notification is about
+ *           example: "1357158568008091271"
  *         commentId:
  *           type: string
  *           nullable: true
@@ -63,7 +77,7 @@
  *           example: "1357158568008091270"
  *         type:
  *           type: string
- *           enum: [moveCard, commentCard, addMemberToCard, mentionInComment]
+ *           enum: [moveCard, commentCard, addMemberToCard, mentionInComment, editPage, editSheet]
  *           description: Type of the notification
  *           example: commentCard
  *         data:
@@ -94,6 +108,9 @@ const Types = {
   COMMENT_CARD: 'commentCard',
   ADD_MEMBER_TO_CARD: 'addMemberToCard',
   MENTION_IN_COMMENT: 'mentionInComment',
+  // An editing session on a page or a sheet (see helpers/edit-notifications)
+  EDIT_PAGE: 'editPage',
+  EDIT_SHEET: 'editSheet',
 };
 
 module.exports = {
@@ -136,16 +153,22 @@ module.exports = {
       model: 'User',
       columnName: 'creator_user_id',
     },
-    // Denormalization
+    // Denormalization. A notification is about a card, a page or a sheet.
     boardId: {
       model: 'Board',
-      required: true,
       columnName: 'board_id',
     },
     cardId: {
       model: 'Card',
-      required: true,
       columnName: 'card_id',
+    },
+    pageId: {
+      model: 'Page',
+      columnName: 'page_id',
+    },
+    sheetId: {
+      model: 'Sheet',
+      columnName: 'sheet_id',
     },
     commentId: {
       model: 'Comment',

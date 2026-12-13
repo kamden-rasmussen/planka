@@ -23,6 +23,11 @@
  *                 type: boolean
  *                 description: Whether members of a board can read the pages filed under that board
  *                 example: false
+ *               editNotificationIdleMinutes:
+ *                 type: number
+ *                 enum: [15, 30, 45, 60]
+ *                 description: Idle minutes that end an editing session of a page or sheet, after which its edit notification is sent
+ *                 example: 15
  *               smtpHost:
  *                 type: string
  *                 maxLength: 256
@@ -87,6 +92,10 @@ module.exports = {
     boardMembersCanReadPages: {
       type: 'boolean',
     },
+    editNotificationIdleMinutes: {
+      type: 'number',
+      isIn: Config.EDIT_NOTIFICATION_IDLE_MINUTES,
+    },
     smtpHost: {
       type: 'string',
       isNotEmptyString: true,
@@ -136,6 +145,7 @@ module.exports = {
 
     const values = _.pick(inputs, [
       'boardMembersCanReadPages',
+      'editNotificationIdleMinutes',
       'smtpHost',
       'smtpPort',
       'smtpName',

@@ -7,6 +7,7 @@
 // `sheet-doc:<id>`, the document is persisted in `sheet.yjs_state`.
 
 const collab = require('./collab');
+const editNotifications = require('./edit-notifications');
 
 const Events = {
   UPDATE: 'sheetDocUpdate',
@@ -19,6 +20,10 @@ collab.registerType('sheet', {
   roomPrefix: 'sheet-doc',
   idKey: 'sheetId',
   events: Events,
+
+  onEdit(sheetId, userId) {
+    editNotifications.trackEdit(editNotifications.ItemTypes.SHEET, sheetId, userId);
+  },
 
   async getPermissions(sheetId, userId) {
     const sheet = await Sheet.qm.getOneById(sheetId);

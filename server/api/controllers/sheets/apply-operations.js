@@ -110,6 +110,7 @@
 
 const Y = require('yjs');
 
+const editNotifications = require('../../../utils/edit-notifications');
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
 const { buildState, docToSnapshot, validateSnapshot } = require('../../../utils/sheet-data');
@@ -229,6 +230,8 @@ module.exports = {
 
       throw error;
     }
+
+    await editNotifications.trackEdit(editNotifications.ItemTypes.SHEET, sheet.id, currentUser.id);
 
     // Stores the snapshot, bumps `updatedById`, and sends `sheetUpdate` and the webhook
     const updatedSheet = await sails.helpers.sheets.updateOne.with({

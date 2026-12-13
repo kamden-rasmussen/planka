@@ -48,7 +48,7 @@ const Item = React.memo(({ id, onClose }) => {
       })
     : creatorUser.name;
 
-  const cardName = card ? card.name : notification.data.card.name;
+  const cardName = card ? card.name : notification.data.card && notification.data.card.name;
 
   let contentNode;
   switch (notification.type) {
@@ -144,6 +144,42 @@ const Item = React.memo(({ id, onClose }) => {
 
       break;
     }
+    case NotificationTypes.EDIT_PAGE:
+      contentNode = (
+        <Trans
+          i18nKey="common.userEditedPage"
+          values={{
+            user: creatorUserName,
+            page: notification.data.page.name,
+          }}
+        >
+          <span className={styles.author}>{creatorUserName}</span>
+          {' edited '}
+          <Link to={Paths.PAGE.replace(':id', notification.pageId)} onClick={onClose}>
+            {notification.data.page.name}
+          </Link>
+        </Trans>
+      );
+
+      break;
+    case NotificationTypes.EDIT_SHEET:
+      contentNode = (
+        <Trans
+          i18nKey="common.userEditedSheet"
+          values={{
+            user: creatorUserName,
+            sheet: notification.data.sheet.name,
+          }}
+        >
+          <span className={styles.author}>{creatorUserName}</span>
+          {' edited '}
+          <Link to={Paths.SHEET.replace(':id', notification.sheetId)} onClick={onClose}>
+            {notification.data.sheet.name}
+          </Link>
+        </Trans>
+      );
+
+      break;
     default:
       contentNode = null;
   }

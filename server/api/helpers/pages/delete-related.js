@@ -3,7 +3,10 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// Deletes the descendants of the given pages and the permissions of all of them.
+// Deletes the descendants of the given pages and the permissions, edit sessions, subscriptions and
+// edit notifications of all of them.
+
+const editNotifications = require('../../../utils/edit-notifications');
 
 module.exports = {
   inputs: {
@@ -40,6 +43,11 @@ module.exports = {
     await CardLink.qm.delete({
       pageId: [...pageIds, ...descendantIds],
     });
+
+    await editNotifications.deleteForItems(editNotifications.ItemTypes.PAGE, [
+      ...pageIds,
+      ...descendantIds,
+    ]);
 
     const pagePermissions = await PagePermission.qm.delete({
       pageId: [...pageIds, ...descendantIds],

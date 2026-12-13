@@ -7,6 +7,7 @@
 // `page-doc:<id>`, the document is persisted in `page.yjs_state`.
 
 const collab = require('./collab');
+const editNotifications = require('./edit-notifications');
 
 const Events = {
   UPDATE: 'pageDocUpdate',
@@ -19,6 +20,10 @@ collab.registerType('page', {
   roomPrefix: 'page-doc',
   idKey: 'pageId',
   events: Events,
+
+  onEdit(pageId, userId) {
+    editNotifications.trackEdit(editNotifications.ItemTypes.PAGE, pageId, userId);
+  },
 
   async getPermissions(pageId, userId) {
     const page = await Page.qm.getOneById(pageId);

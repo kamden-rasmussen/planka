@@ -17,6 +17,7 @@ import Paths from '../../../constants/Paths';
 import { getHomeFilterPath } from '../../../utils/pages-home';
 import { downloadSheetCsv } from '../../../utils/sheet-export';
 import AppTopBar from '../../common/AppTopBar';
+import EditNotificationsButton from '../../common/EditNotificationsButton';
 import SheetPermissionsStep from '../../sheet-permissions/SheetPermissionsStep';
 import TitleField from '../../pages/PageContent/TitleField';
 import SheetGrid from '../SheetGrid';
@@ -218,7 +219,12 @@ const SheetView = React.memo(({ id }) => {
         presenceRef={setPresenceNode}
         actions={
           permissions.canRead ? (
-            <AppTopBar.Button onClick={handleExportClick}>{t('action.exportCsv')}</AppTopBar.Button>
+            <>
+              <AppTopBar.Button onClick={handleExportClick}>
+                {t('action.exportCsv')}
+              </AppTopBar.Button>
+              <EditNotificationsButton type="sheet" id={ownerId} />
+            </>
           ) : null
         }
         share={share}

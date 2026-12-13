@@ -712,12 +712,34 @@ describe('Sheet operations (controllers)', () => {
       expect((await api.manager.get(`/sheets/${sheet.id}/rows?limit=1001`)).status).to.equal(400);
     });
 
+    it('marks hidden rows and lists merges', async () => {
+      const { sheet, name, status } = await createFullSheet();
+
+      const created = await apply(sheet, [
+        { op: 'addRow', cells: { Name: 'a' } },
+        { op: 'addRow', cells: { Name: 'b' }, hidden: true },
+      ]);
+
+      const [a, b] = created.included.results.map((r) => r.rowId);
+      await apply(sheet, [
+        { op: 'mergeCells', rowId: a, columnId: name, endRowId: a, endColumnId: status },
+      ]);
+
+      const response = await getRows(sheet);
+
+      expect(response.rows.map((row) => row.hidden)).to.eql([undefined, true]);
+      expect(response.rows[1].id).to.equal(b);
+      expect(response.merges).to.have.length(1);
+      expect(response.merges[0]).to.include({ rowId: a, columnId: name, endColumnId: status });
+    });
+
     it('reads an empty sheet', async () => {
       const sheet = await createSheet('Empty');
 
       expect(await getRows(sheet)).to.eql({
         columns: [],
         rows: [],
+        merges: [],
         total: 0,
         limit: 200,
         offset: 0,

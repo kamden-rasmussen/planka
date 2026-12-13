@@ -77,6 +77,11 @@
  *                       hidden:
  *                         type: boolean
  *                         description: Present (true) when the row is hidden in the sheet
+ *                 merges:
+ *                   type: array
+ *                   description: Merged blocks of the sheet, by the ids of their corner rows and columns (top-left, bottom-right); only the top-left cell holds a value
+ *                   items:
+ *                     type: object
  *                 total:
  *                   type: integer
  *                   description: Number of rows of the sheet
@@ -218,6 +223,7 @@ module.exports = {
         ),
         ...(row.hidden && { hidden: true }),
       })),
+      merges: snapshot.merges || [],
       total: allRows.length,
       limit,
       offset,

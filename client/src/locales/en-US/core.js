@@ -34,6 +34,7 @@ export default {
       all: 'All',
       allChangesWillBeAutomaticallySavedAfterConnectionRestored:
         'All changes will be automatically saved<br />after connection restored.',
+      allSheets: 'All sheets',
       alphabetically: 'Alphabetically',
       alwaysDisplayCardCreator: 'Always display card creator',
       apiKeyCreated_title: 'API Key Created',

@@ -224,7 +224,9 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
         <TopBar
           pageId={ownerId}
           pageName={ownerPage.name}
+          projectId={chrome ? chrome.projectId : undefined}
           projectName={chrome ? chrome.projectName : undefined}
+          boardId={chrome ? chrome.boardId : undefined}
           boardName={chrome ? chrome.boardName : undefined}
           ancestors={chrome ? chrome.ancestors : []}
           saveState={saveState}

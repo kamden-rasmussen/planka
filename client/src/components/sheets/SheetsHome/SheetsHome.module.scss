@@ -20,6 +20,24 @@
     margin-top: 40px;
   }
 
+  .filterCurrent {
+    color: #1f2328;
+    font-weight: 600;
+  }
+
+  .filterLink {
+    color: #3b5bdb;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .filterSeparator {
+    margin: 0 8px;
+  }
+
   .header {
     align-items: flex-end;
     display: flex;

@@ -41,9 +41,14 @@ export const makeSelectPageChromeById = () =>
       const ownerModel = pageModel.ownerUserId ? User.withId(pageModel.ownerUserId) : null;
       const editorModel = pageModel.updatedById ? User.withId(pageModel.updatedById) : null;
 
+      const boardName = getBoardName(Board, rootModel.ref.boardId);
+
       return {
+        projectId: pageModel.projectId,
         projectName: projectModel ? projectModel.name : null,
-        boardName: getBoardName(Board, rootModel.ref.boardId),
+        // Null for "General" (no board, or one that is not known)
+        boardId: boardName ? rootModel.ref.boardId : null,
+        boardName,
         ancestors: path.slice(0, -1).map((model) => ({
           id: model.id,
           name: model.name,

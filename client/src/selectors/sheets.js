@@ -262,7 +262,9 @@ export const makeSelectSheetChromeById = () =>
       const ownerModel = sheetModel.ownerUserId ? User.withId(sheetModel.ownerUserId) : null;
 
       return {
+        projectId: sheetModel.projectId,
         projectName: projectModel ? projectModel.name : null,
+        boardId: boardModel ? boardModel.id : null,
         boardName: boardModel ? boardModel.name : null,
         ownerName: ownerModel ? ownerModel.name : null,
       };

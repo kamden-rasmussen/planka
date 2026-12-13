@@ -45,6 +45,15 @@
     margin: 0 0 16px;
   }
 
+  .headerLink {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   .wrapper {
     margin-top: 40px;
   }

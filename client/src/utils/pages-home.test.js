@@ -1,4 +1,11 @@
-import { getProjectColor, getProjectInitial, groupRootPagesByBoard } from './pages-home';
+import {
+  filterHomeGroups,
+  GENERAL_BOARD,
+  getHomeFilterPath,
+  getProjectColor,
+  getProjectInitial,
+  groupRootPagesByBoard,
+} from './pages-home';
 
 const boards = [
   { id: '1', name: 'Sacrament', position: 1 },
@@ -57,5 +64,38 @@ describe('project helpers', () => {
     expect(getProjectInitial('  bishopric')).toBe('B');
     expect(getProjectInitial('')).toBe('?');
     expect(getProjectInitial(null)).toBe('?');
+  });
+});
+
+describe('home filters', () => {
+  const groups = [
+    {
+      projectId: 'p1',
+      boardGroups: [
+        { id: 'b1', pageIds: ['a'] },
+        { id: 'b2', pageIds: ['b'] },
+      ],
+      generalPageIds: ['c'],
+    },
+    { projectId: 'p2', boardGroups: [], generalPageIds: ['d'] },
+  ];
+
+  it('builds the path of a project or board', () => {
+    expect(getHomeFilterPath('/pages', 'p1')).toBe('/pages?project=p1');
+    expect(getHomeFilterPath('/pages', 'p1', 'b1')).toBe('/pages?project=p1&board=b1');
+    expect(getHomeFilterPath('/sheets', 'p1', null)).toBe('/sheets?project=p1&board=general');
+  });
+
+  it('narrows the groups to a project and a board', () => {
+    expect(filterHomeGroups(groups, null, null, 'generalPageIds')).toBe(groups);
+    expect(filterHomeGroups(groups, 'p2', undefined, 'generalPageIds')).toEqual([groups[1]]);
+
+    expect(filterHomeGroups(groups, 'p1', 'b2', 'generalPageIds')).toEqual([
+      { projectId: 'p1', boardGroups: [{ id: 'b2', pageIds: ['b'] }], generalPageIds: [] },
+    ]);
+
+    expect(filterHomeGroups(groups, 'p1', GENERAL_BOARD, 'generalPageIds')).toEqual([
+      { projectId: 'p1', boardGroups: [], generalPageIds: ['c'] },
+    ]);
   });
 });

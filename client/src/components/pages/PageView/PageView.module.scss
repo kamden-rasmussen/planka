@@ -23,7 +23,7 @@
   .drawerCloseButton {
     background: transparent !important;
     color: var(--pg-muted) !important;
-    display: none !important;
+    display: block !important;
     flex: 0 0 auto;
     height: 44px;
     margin: 0 !important;
@@ -33,10 +33,6 @@
     &:hover {
       background: var(--pg-hover) !important;
       color: var(--pg-text) !important;
-    }
-
-    @media only screen and (width < $drawer-breakpoint) {
-      display: block !important;
     }
   }
 
@@ -91,6 +87,12 @@
     flex: 0 0 auto;
     gap: 4px;
     padding: 12px 10px 4px;
+  }
+
+  .sidebarHidden {
+    @media only screen and (width >= $drawer-breakpoint) {
+      display: none;
+    }
   }
 
   .sidebarOpened {

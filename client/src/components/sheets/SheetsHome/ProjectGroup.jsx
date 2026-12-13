@@ -6,8 +6,14 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
-import { getProjectColor, getProjectInitial } from '../../../utils/pages-home';
+import Paths from '../../../constants/Paths';
+import {
+  getHomeFilterPath,
+  getProjectColor,
+  getProjectInitial,
+} from '../../../utils/pages-home';
 import BoardCard from './BoardCard';
 
 import styles from './ProjectGroup.module.scss';
@@ -24,17 +30,27 @@ const ProjectGroup = React.memo(({ projectId, projectName, boardGroups, generalS
         <span className={styles.badge} style={{ background: getProjectColor(projectId) }}>
           {getProjectInitial(name)}
         </span>
-        {name}
+        <Link
+          to={getHomeFilterPath(Paths.SHEETS, projectId)}
+          className={styles.headerLink}
+        >
+          {name}
+        </Link>
       </h2>
       {isEmpty ? (
         <div className={styles.empty}>{t('common.noSheetsYet')}</div>
       ) : (
         <div className={styles.grid}>
           {boardGroups.map((boardGroup) => (
-            <BoardCard key={boardGroup.id} name={boardGroup.name} sheetIds={boardGroup.sheetIds} />
+            <BoardCard
+              key={boardGroup.id}
+              name={boardGroup.name}
+              to={getHomeFilterPath(Paths.SHEETS, projectId, boardGroup.id)} sheetIds={boardGroup.sheetIds} />
           ))}
           {generalSheetIds.length > 0 && (
-            <BoardCard name={t('common.general')} sheetIds={generalSheetIds} />
+            <BoardCard
+              name={t('common.general')}
+              to={getHomeFilterPath(Paths.SHEETS, projectId, null)} sheetIds={generalSheetIds} />
           )}
         </div>
       )}

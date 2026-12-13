@@ -58,6 +58,10 @@
     }
   }
 
+  .crumbLink:hover {
+    text-decoration: underline;
+  }
+
   .crumbCurrent {
     color: var(--pg-text);
     flex: 0 1 auto;
@@ -77,7 +81,7 @@
     border-radius: 10px;
     color: var(--pg-muted);
     cursor: pointer;
-    display: none;
+    display: flex;
     flex: 0 0 auto;
     font-size: 20px;
     height: 44px;
@@ -89,10 +93,6 @@
     &:hover {
       background: var(--pg-hover);
       color: var(--pg-text);
-    }
-
-    @media only screen and (width < $drawer-breakpoint) {
-      display: flex;
     }
   }
 

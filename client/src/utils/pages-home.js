@@ -53,6 +53,49 @@ export const groupRootPagesByBoard = (rootPages, boards) => {
   };
 };
 
+// The board filter of the Pages and Sheets homes for items not filed under a board
+export const GENERAL_BOARD = 'general';
+
+// The Pages or Sheets home (`path`) showing only a project, or only one of its boards (null for
+// "General"; leave it out for the whole project)
+export const getHomeFilterPath = (path, projectId, boardId) => {
+  const params = new URLSearchParams({
+    project: projectId,
+  });
+
+  if (boardId !== undefined) {
+    params.set('board', boardId || GENERAL_BOARD);
+  }
+
+  return `${path}?${params}`;
+};
+
+/*
+ * The groups of a home narrowed to a project and, when given, one of its boards (or GENERAL_BOARD).
+ * `generalKey` names the item ids of the "General" card.
+ */
+export const filterHomeGroups = (groups, projectId, boardId, generalKey) => {
+  if (!projectId) {
+    return groups;
+  }
+
+  return groups
+    .filter((group) => group.projectId === projectId)
+    .map((group) => {
+      if (!boardId) {
+        return group;
+      }
+
+      const isGeneral = boardId === GENERAL_BOARD;
+
+      return {
+        ...group,
+        boardGroups: isGeneral ? [] : group.boardGroups.filter((board) => board.id === boardId),
+        [generalKey]: isGeneral ? group[generalKey] : [],
+      };
+    });
+};
+
 // A stable color for a project, from its id
 export const getProjectColor = (projectId) => {
   const key = String(projectId || '');

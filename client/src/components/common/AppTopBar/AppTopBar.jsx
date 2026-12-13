@@ -79,11 +79,34 @@ BarButton.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
+// A breadcrumb item, a link when it has `to`
+function Crumb({ to, className, children }) {
+  return to ? (
+    <Link to={to} className={classNames(styles.crumb, styles.crumbLink, className)}>
+      {children}
+    </Link>
+  ) : (
+    <span className={classNames(styles.crumb, className)}>{children}</span>
+  );
+}
+
+Crumb.propTypes = {
+  to: PropTypes.string,
+  className: PropTypes.string,
+  children: PropTypes.node.isRequired,
+};
+
+Crumb.defaultProps = {
+  to: undefined,
+  className: undefined,
+};
+
 /*
  * The top bar of the app pages (Pages, Sheets, ...): optional drawer button, breadcrumb
  * (Project / Board / ancestors... / current), save state, presence, custom actions, Share and More.
  *
- * - breadcrumb: { projectName, boardName, ancestors: [{ id, name, to }], currentName }
+ * - breadcrumb: { projectName, projectTo, boardName, boardTo, ancestors: [{ id, name, to }],
+ *   currentName } (`projectTo` / `boardTo`: optional links of the project and board crumbs)
  * - drawer: { controls, label, isOpened, onToggle } (omit when there is no drawer)
  * - actions: nodes shown before Share (use AppTopBar.Button for the bar's style)
  * - share: { Step, stepProps } (omit to hide Share): Step is the popup step, e.g.
@@ -109,11 +132,11 @@ const AppTopBar = React.memo(
           </button>
         )}
         <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-          <span className={classNames(styles.crumb, styles.crumbProject)}>
+          <Crumb to={breadcrumb.projectTo} className={styles.crumbProject}>
             {breadcrumb.projectName || t('common.unknownProject')}
-          </span>
+          </Crumb>
           <span className={classNames(styles.separator, styles.crumbProject)}>/</span>
-          <span className={styles.crumb}>{breadcrumb.boardName || t('common.general')}</span>
+          <Crumb to={breadcrumb.boardTo}>{breadcrumb.boardName || t('common.general')}</Crumb>
           {(breadcrumb.ancestors || []).map((ancestor) => (
             <React.Fragment key={ancestor.id}>
               <span className={styles.separator}>/</span>
@@ -148,7 +171,9 @@ const StepPropType = PropTypes.shape({
 AppTopBar.propTypes = {
   breadcrumb: PropTypes.shape({
     projectName: PropTypes.string,
+    projectTo: PropTypes.string,
     boardName: PropTypes.string,
+    boardTo: PropTypes.string,
     ancestors: PropTypes.arrayOf(
       PropTypes.shape({ id: PropTypes.string, name: PropTypes.string, to: PropTypes.string }),
     ),

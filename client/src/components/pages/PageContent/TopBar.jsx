@@ -8,6 +8,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 
 import Paths from '../../../constants/Paths';
+import { getHomeFilterPath } from '../../../utils/pages-home';
 import AppTopBar from '../../common/AppTopBar';
 import PagePermissionsStep from '../../page-permissions/PagePermissionsStep';
 import ActionsStep from '../PageTree/ActionsStep';
@@ -20,7 +21,9 @@ const TopBar = React.memo(
   ({
     pageId,
     pageName,
+    projectId,
     projectName,
+    boardId,
     boardName,
     ancestors,
     saveState,
@@ -38,7 +41,9 @@ const TopBar = React.memo(
     const breadcrumb = useMemo(
       () => ({
         projectName,
+        projectTo: projectId && getHomeFilterPath(Paths.PAGES, projectId),
         boardName,
+        boardTo: projectId && getHomeFilterPath(Paths.PAGES, projectId, boardId),
         ancestors: ancestors.map((ancestor) => ({
           id: ancestor.id,
           name: ancestor.name,
@@ -46,13 +51,13 @@ const TopBar = React.memo(
         })),
         currentName: pageName,
       }),
-      [projectName, boardName, ancestors, pageName],
+      [projectId, projectName, boardId, boardName, ancestors, pageName],
     );
 
     const drawer = useMemo(
       () => ({
         controls: 'pages-sidebar',
-        label: t('action.showPageTree'),
+        label: isDrawerOpened ? t('action.hidePageTree') : t('action.showPageTree'),
         isOpened: isDrawerOpened,
         onToggle: onDrawerToggle,
       }),
@@ -97,7 +102,9 @@ const TopBar = React.memo(
 TopBar.propTypes = {
   pageId: PropTypes.string.isRequired,
   pageName: PropTypes.string.isRequired,
+  projectId: PropTypes.string,
   projectName: PropTypes.string,
+  boardId: PropTypes.string,
   boardName: PropTypes.string,
   ancestors: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, name: PropTypes.string }))
     .isRequired,
@@ -113,7 +120,9 @@ TopBar.propTypes = {
 };
 
 TopBar.defaultProps = {
+  projectId: undefined,
   projectName: undefined,
+  boardId: undefined,
   boardName: undefined,
 };
 

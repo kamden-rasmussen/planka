@@ -11,12 +11,34 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
+import { useWindowWidth } from '../../../lib/hooks';
 import PageTree from '../PageTree';
 import PageContent from '../PageContent';
 import ProjectSwitcher from './ProjectSwitcher';
 import NewPageButton from './NewPageButton';
 
 import styles from './PageView.module.scss';
+
+// $drawer-breakpoint of the theme: narrower, the sidebar is a drawer over the page
+const DRAWER_BREAKPOINT = 1024;
+
+const SIDEBAR_HIDDEN_KEY = 'planka.pages.sidebarHidden';
+
+const readIsSidebarHidden = () => {
+  try {
+    return window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const writeIsSidebarHidden = (isSidebarHidden) => {
+  try {
+    window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, String(isSidebarHidden));
+  } catch {
+    /* empty */
+  }
+};
 
 const PageView = React.memo(({ id }) => {
   const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
@@ -33,14 +55,34 @@ const PageView = React.memo(({ id }) => {
 
   const [t] = useTranslation();
   const [isDrawerOpened, setIsDrawerOpened] = useState(false);
+  // At desktop widths the sidebar can be hidden for a wider view (remembered in this browser)
+  const [isSidebarHidden, setIsSidebarHidden] = useState(readIsSidebarHidden);
+
+  const isNarrow = useWindowWidth() < DRAWER_BREAKPOINT;
 
   const handleDrawerToggleClick = useCallback(() => {
-    setIsDrawerOpened((prevIsDrawerOpened) => !prevIsDrawerOpened);
-  }, []);
+    if (isNarrow) {
+      setIsDrawerOpened((prevIsDrawerOpened) => !prevIsDrawerOpened);
+    } else {
+      setIsSidebarHidden((prevIsSidebarHidden) => !prevIsSidebarHidden);
+    }
+  }, [isNarrow]);
 
   const handleDrawerClose = useCallback(() => {
     setIsDrawerOpened(false);
   }, []);
+
+  const handleSidebarCloseClick = useCallback(() => {
+    if (isNarrow) {
+      setIsDrawerOpened(false);
+    } else {
+      setIsSidebarHidden(true);
+    }
+  }, [isNarrow]);
+
+  useEffect(() => {
+    writeIsSidebarHidden(isSidebarHidden);
+  }, [isSidebarHidden]);
 
   useEffect(() => {
     setIsDrawerOpened(false);
@@ -59,7 +101,11 @@ const PageView = React.memo(({ id }) => {
     <div className={styles.wrapper}>
       <aside
         id="pages-sidebar"
-        className={classNames(styles.sidebar, isDrawerOpened && styles.sidebarOpened)}
+        className={classNames(
+          styles.sidebar,
+          isDrawerOpened && styles.sidebarOpened,
+          isSidebarHidden && styles.sidebarHidden,
+        )}
       >
         <div className={styles.sidebarHeader}>
           <div className={styles.switcher}>
@@ -69,7 +115,7 @@ const PageView = React.memo(({ id }) => {
             icon="close"
             aria-label={t('action.hidePageTree')}
             className={styles.drawerCloseButton}
-            onClick={handleDrawerClose}
+            onClick={handleSidebarCloseClick}
           />
         </div>
         <div className={styles.sidebarContent}>
@@ -94,7 +140,7 @@ const PageView = React.memo(({ id }) => {
       <main className={styles.main}>
         <PageContent
           id={id}
-          isDrawerOpened={isDrawerOpened}
+          isDrawerOpened={isNarrow ? isDrawerOpened : !isSidebarHidden}
           onDrawerToggle={handleDrawerToggleClick}
         />
       </main>

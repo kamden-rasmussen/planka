@@ -6,13 +6,14 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import SheetLink from './SheetLink';
 
 import styles from './BoardCard.module.scss';
 
 // A board of a project with its root sheets (the board is null for the "General" card).
-const BoardCard = React.memo(({ name, sheetIds }) => {
+const BoardCard = React.memo(({ name, to, sheetIds }) => {
   const [t] = useTranslation();
 
   return (
@@ -30,7 +31,9 @@ const BoardCard = React.memo(({ name, sheetIds }) => {
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path d="M9 4v16M15 4v16" />
         </svg>
-        <span className={styles.name}>{name}</span>
+        <Link to={to} className={styles.name}>
+          {name}
+        </Link>
         <span className={styles.count}>{t('common.sheetCount', { count: sheetIds.length })}</span>
       </div>
       {sheetIds.map((sheetId) => (
@@ -42,6 +45,7 @@ const BoardCard = React.memo(({ name, sheetIds }) => {
 
 BoardCard.propTypes = {
   name: PropTypes.string.isRequired,
+  to: PropTypes.string.isRequired,
   sheetIds: PropTypes.arrayOf(PropTypes.string).isRequired,
 };
 

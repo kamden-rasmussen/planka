@@ -14,6 +14,7 @@ import { push } from '../../../lib/redux-router';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import Paths from '../../../constants/Paths';
+import { getHomeFilterPath } from '../../../utils/pages-home';
 import { downloadSheetCsv } from '../../../utils/sheet-export';
 import AppTopBar from '../../common/AppTopBar';
 import SheetPermissionsStep from '../../sheet-permissions/SheetPermissionsStep';
@@ -179,7 +180,9 @@ const SheetView = React.memo(({ id }) => {
   const breadcrumb = useMemo(
     () => ({
       projectName: chrome ? chrome.projectName : undefined,
+      projectTo: chrome ? getHomeFilterPath(Paths.SHEETS, chrome.projectId) : undefined,
       boardName: chrome ? chrome.boardName : undefined,
+      boardTo: chrome ? getHomeFilterPath(Paths.SHEETS, chrome.projectId, chrome.boardId) : undefined,
       ancestors: [],
       currentName: ownerSheet ? ownerSheet.name : '',
     }),

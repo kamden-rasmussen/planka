@@ -37,6 +37,10 @@
  *                 type: boolean
  *                 default: true
  *                 description: Whether the user can read the page
+ *               canComment:
+ *                 type: boolean
+ *                 default: false
+ *                 description: Whether the user can comment on the page and suggest changes (without editing it)
  *               canWrite:
  *                 type: boolean
  *                 default: false
@@ -109,6 +113,10 @@ module.exports = {
       type: 'boolean',
       defaultsTo: true,
     },
+    canComment: {
+      type: 'boolean',
+      defaultsTo: false,
+    },
     canWrite: {
       type: 'boolean',
       defaultsTo: false,
@@ -179,7 +187,7 @@ module.exports = {
       .with({
         project,
         values: {
-          ..._.pick(inputs, ['canRead', 'canWrite', 'canDelete', 'isAdmin']),
+          ..._.pick(inputs, ['canRead', 'canComment', 'canWrite', 'canDelete', 'isAdmin']),
           page,
           user,
         },

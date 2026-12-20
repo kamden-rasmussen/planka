@@ -188,6 +188,11 @@ module.exports.routes = {
   'PATCH /api/page-permissions/:id': 'page-permissions/update',
   'DELETE /api/page-permissions/:id': 'page-permissions/delete',
 
+  'GET /api/pages/:pageId/comments': 'page-comments/index',
+  'POST /api/pages/:pageId/comments': 'page-comments/create',
+  'PATCH /api/page-comments/:id': 'page-comments/update',
+  'DELETE /api/page-comments/:id': 'page-comments/delete',
+
   'GET /api/sheets': 'sheets/index',
   'POST /api/projects/:projectId/sheets': 'sheets/create',
   'GET /api/sheets/:id': 'sheets/show',

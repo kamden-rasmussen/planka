@@ -10,6 +10,7 @@ const pagePermissions = require('../../utils/page-permissions');
 
 const NONE = {
   canRead: false,
+  canComment: false,
   canWrite: false,
   canDelete: false,
   canManage: false,
@@ -35,6 +36,7 @@ Object.entries(KINDS).forEach(([kind, { objects, id }]) => {
     it('gives the owner everything', () => {
       expect(computePermissions({ path, userId: 'u1' })).to.deep.equal({
         canRead: true,
+        canComment: true,
         canWrite: true,
         canDelete: true,
         canManage: true,
@@ -53,6 +55,7 @@ Object.entries(KINDS).forEach(([kind, { objects, id }]) => {
       expect(grant({ canWrite: true }).canDelete).to.equal(false);
       expect(grant({ isAdmin: true })).to.include({
         canRead: true,
+        canComment: true,
         canWrite: true,
         canDelete: true,
         canManage: true,
@@ -72,6 +75,7 @@ Object.entries(KINDS).forEach(([kind, { objects, id }]) => {
     it('gives overrides (admins, project managers) everything but ownership', () => {
       expect(computePermissions({ path, userId: 'u9', isOverride: true })).to.deep.equal({
         canRead: true,
+        canComment: true,
         canWrite: true,
         canDelete: true,
         canManage: true,

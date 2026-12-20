@@ -41,6 +41,10 @@ module.exports = {
       pageId: [...pageIds, ...descendantIds],
     });
 
+    await PageComment.qm.delete({
+      pageId: [...pageIds, ...descendantIds],
+    });
+
     const pagePermissions = await PagePermission.qm.delete({
       pageId: [...pageIds, ...descendantIds],
     });

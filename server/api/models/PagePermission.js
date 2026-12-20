@@ -21,6 +21,7 @@
  *         - pageId
  *         - userId
  *         - canRead
+ *         - canComment
  *         - canWrite
  *         - canDelete
  *         - isAdmin
@@ -43,6 +44,10 @@
  *           type: boolean
  *           description: Whether the user can read the page (implied by every other right)
  *           example: true
+ *         canComment:
+ *           type: boolean
+ *           description: Whether the user can comment on the page and suggest changes (implied by write, delete and admin rights)
+ *           example: false
  *         canWrite:
  *           type: boolean
  *           description: Whether the user can edit the page and create sub-pages
@@ -69,7 +74,7 @@
  *           example: 2024-01-01T00:00:00.000Z
  */
 
-// Write, delete and admin rights imply read, admin implies write and delete.
+// Write, delete and admin rights imply comment, comment implies read, admin implies write and delete.
 const normalizeValues = (values) => {
   const result = { ...values };
 
@@ -79,6 +84,10 @@ const normalizeValues = (values) => {
   }
 
   if (result.canWrite || result.canDelete || result.isAdmin) {
+    result.canComment = true;
+  }
+
+  if (result.canComment) {
     result.canRead = true;
   }
 
@@ -97,6 +106,11 @@ module.exports = {
       type: 'boolean',
       defaultsTo: false,
       columnName: 'can_read',
+    },
+    canComment: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'can_comment',
     },
     canWrite: {
       type: 'boolean',

@@ -14,6 +14,7 @@ const MAX_DEPTH = 1000;
 
 const makeEmptyPermissions = () => ({
   canRead: false,
+  canComment: false,
   canWrite: false,
   canDelete: false,
   canManage: false,
@@ -21,7 +22,14 @@ const makeEmptyPermissions = () => ({
 });
 
 const getGrantRights = (grant) => ({
-  canRead: !!(grant.canRead || grant.canWrite || grant.canDelete || grant.isAdmin),
+  canRead: !!(
+    grant.canRead ||
+    grant.canComment ||
+    grant.canWrite ||
+    grant.canDelete ||
+    grant.isAdmin
+  ),
+  canComment: !!(grant.canComment || grant.canWrite || grant.canDelete || grant.isAdmin),
   canWrite: !!(grant.canWrite || grant.isAdmin),
   canDelete: !!(grant.canDelete || grant.isAdmin),
   canManage: !!grant.isAdmin,
@@ -70,6 +78,7 @@ const computePermissions = ({
     if (page.ownerUserId && page.ownerUserId === userId) {
       Object.assign(permissions, {
         canRead: true,
+        canComment: true,
         canWrite: true,
         canDelete: true,
         canManage: true,
@@ -83,6 +92,7 @@ const computePermissions = ({
       const rights = getGrantRights(grant);
 
       permissions.canRead = permissions.canRead || rights.canRead;
+      permissions.canComment = permissions.canComment || rights.canComment;
       permissions.canWrite = permissions.canWrite || rights.canWrite;
       permissions.canDelete = permissions.canDelete || rights.canDelete;
       permissions.canManage = permissions.canManage || rights.canManage;
@@ -96,6 +106,7 @@ const computePermissions = ({
   if (isOverride) {
     Object.assign(permissions, {
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       canManage: true,

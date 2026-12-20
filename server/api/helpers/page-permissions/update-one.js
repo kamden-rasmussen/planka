@@ -37,10 +37,10 @@ module.exports = {
 
     const values = _.pick(
       PagePermission.normalizeValues({
-        ..._.pick(record, ['canRead', 'canWrite', 'canDelete', 'isAdmin']),
+        ..._.pick(record, ['canRead', 'canComment', 'canWrite', 'canDelete', 'isAdmin']),
         ...inputs.values,
       }),
-      ['canRead', 'canWrite', 'canDelete', 'isAdmin'],
+      ['canRead', 'canComment', 'canWrite', 'canDelete', 'isAdmin'],
     );
 
     const pagePermission = await PagePermission.qm.updateOne(record.id, values);

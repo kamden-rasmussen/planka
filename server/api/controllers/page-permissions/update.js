@@ -81,6 +81,9 @@ module.exports = {
     canRead: {
       type: 'boolean',
     },
+    canComment: {
+      type: 'boolean',
+    },
     canWrite: {
       type: 'boolean',
     },
@@ -128,7 +131,7 @@ module.exports = {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
-    const values = _.pick(inputs, ['canRead', 'canWrite', 'canDelete', 'isAdmin']);
+    const values = _.pick(inputs, ['canRead', 'canComment', 'canWrite', 'canDelete', 'isAdmin']);
 
     pagePermission = await sails.helpers.pagePermissions.updateOne.with({
       values,

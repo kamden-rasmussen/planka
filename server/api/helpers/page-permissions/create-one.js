@@ -35,7 +35,7 @@ module.exports = {
     try {
       pagePermission = await PagePermission.qm.createOne(
         PagePermission.normalizeValues({
-          ..._.pick(values, ['canRead', 'canWrite', 'canDelete', 'isAdmin']),
+          ..._.pick(values, ['canRead', 'canComment', 'canWrite', 'canDelete', 'isAdmin']),
           pageId: values.page.id,
           userId: values.user.id,
         }),

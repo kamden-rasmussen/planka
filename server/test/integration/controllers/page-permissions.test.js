@@ -10,6 +10,7 @@ const {
 
 const ALL = {
   canRead: true,
+  canComment: true,
   canWrite: true,
   canDelete: true,
   canManage: true,
@@ -17,6 +18,7 @@ const ALL = {
 
 const NONE = {
   canRead: false,
+  canComment: false,
   canWrite: false,
   canDelete: false,
   canManage: false,
@@ -161,6 +163,7 @@ describe('Page permissions (controllers)', () => {
       expect(await getPermissions(grandchild, 'writer')).to.deep.equal({
         ...NONE,
         canRead: true,
+        canComment: true,
         canWrite: true,
       });
 
@@ -179,6 +182,7 @@ describe('Page permissions (controllers)', () => {
       expect(await getPermissions(grandchild, 'reader')).to.deep.equal({
         ...NONE,
         canRead: true,
+        canComment: true,
         canDelete: true,
       });
 

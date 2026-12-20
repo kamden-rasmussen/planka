@@ -3,31 +3,31 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback, useMemo } from "react";
-import PropTypes from "prop-types";
-import { useDispatch, useSelector } from "react-redux";
-import { useTranslation } from "react-i18next";
-import { Button, Icon } from "semantic-ui-react";
-import { Popup } from "../../../lib/custom-ui";
+import React, { useCallback, useMemo } from 'react';
+import PropTypes from 'prop-types';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+import { Button, Icon } from 'semantic-ui-react';
+import { Popup } from '../../../lib/custom-ui';
 
-import selectors from "../../../selectors";
-import { useSteps } from "../../../hooks";
-import { toggleGrantRight } from "../../../utils/object-permissions";
-import ConfirmationStep from "../../common/ConfirmationStep";
-import UserAvatar from "../../users/UserAvatar";
-import AddStep from "./AddStep";
-import RightsStep from "./RightsStep";
-import RightsCheckboxes from "./RightsCheckboxes";
+import selectors from '../../../selectors';
+import { useSteps } from '../../../hooks';
+import { toggleGrantRight } from '../../../utils/object-permissions';
+import ConfirmationStep from '../../common/ConfirmationStep';
+import UserAvatar from '../../users/UserAvatar';
+import AddStep from './AddStep';
+import RightsStep from './RightsStep';
+import RightsCheckboxes from './RightsCheckboxes';
 
-import styles from "./PagePermissionsStep.module.scss";
+import styles from './PagePermissionsStep.module.scss';
 
 const StepTypes = {
-  ADD: "ADD",
-  SELECT_RIGHTS: "SELECT_RIGHTS",
-  TRANSFER: "TRANSFER",
-  CONFIRM_TRANSFER: "CONFIRM_TRANSFER",
-  REMOVE: "REMOVE",
-  LEAVE: "LEAVE",
+  ADD: 'ADD',
+  SELECT_RIGHTS: 'SELECT_RIGHTS',
+  TRANSFER: 'TRANSFER',
+  CONFIRM_TRANSFER: 'CONFIRM_TRANSFER',
+  REMOVE: 'REMOVE',
+  LEAVE: 'LEAVE',
 };
 
 /*
@@ -57,8 +57,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
   const currentUserId = useSelector(selectors.selectCurrentUserId);
 
   const ownerUser = useSelector(
-    (state) =>
-      object && object.ownerUserId && selectUserById(state, object.ownerUserId),
+    (state) => object && object.ownerUserId && selectUserById(state, object.ownerUserId),
   );
 
   const dispatch = useDispatch();
@@ -67,10 +66,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
 
   const { labels } = adapter;
 
-  const ownPagePermissions = useMemo(
-    () => grants.filter((grant) => !grant.isInherited),
-    [grants],
-  );
+  const ownPagePermissions = useMemo(() => grants.filter((grant) => !grant.isInherited), [grants]);
 
   const inheritedPagePermissions = useMemo(
     () => grants.filter((grant) => grant.isInherited),
@@ -117,10 +113,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
   const handleRightsChange = useCallback(
     (pagePermission, key, value) => {
       dispatch(
-        adapter.updateGrant(
-          pagePermission.id,
-          toggleGrantRight(pagePermission, key, value),
-        ),
+        adapter.updateGrant(pagePermission.id, toggleGrantRight(pagePermission, key, value)),
       );
     },
     [adapter, dispatch],
@@ -147,9 +140,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
             objectId={objectId}
             adapter={adapter}
             excludedUserIds={object.ownerUserId ? [object.ownerUserId] : []}
-            activeUserIds={ownPagePermissions.map(
-              (pagePermission) => pagePermission.userId,
-            )}
+            activeUserIds={ownPagePermissions.map((pagePermission) => pagePermission.userId)}
             onSelect={handleUserSelect}
             onBack={handleBack}
           />
@@ -236,31 +227,31 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
     <>
       <Popup.Header>
         {t(labels.title, {
-          context: "title",
+          context: 'title',
         })}
       </Popup.Header>
       <Popup.Content>
-        <div className={styles.sectionTitle}>{t("common.owner")}</div>
+        <div className={styles.sectionTitle}>{t('common.owner')}</div>
         <div className={styles.item}>
           <span className={styles.itemUser}>
             {object.ownerUserId && <UserAvatar id={object.ownerUserId} />}
           </span>
           <span className={styles.itemName}>
-            {ownerUser ? ownerUser.name : t("common.noOwner")}
+            {ownerUser ? ownerUser.name : t('common.noOwner')}
           </span>
           {canTransfer && (
             <Button
               basic
               size="mini"
               className={styles.itemButton}
-              content={t("action.transferOwnership")}
+              content={t('action.transferOwnership')}
               onClick={handleTransferClick}
             />
           )}
         </div>
         {ownPagePermissions.length > 0 && (
           <>
-            <div className={styles.sectionTitle}>{t("common.sharedWith")}</div>
+            <div className={styles.sectionTitle}>{t('common.sharedWith')}</div>
             <div className={styles.items}>
               {ownPagePermissions.map((pagePermission) => (
                 <div key={pagePermission.id} className={styles.grant}>
@@ -268,15 +259,13 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
                     <span className={styles.itemUser}>
                       <UserAvatar id={pagePermission.userId} />
                     </span>
-                    <span className={styles.itemName}>
-                      {pagePermission.user.name}
-                    </span>
+                    <span className={styles.itemName}>{pagePermission.user.name}</span>
                     {canManage && pagePermission.isPersisted && (
                       <Button
                         basic
                         icon="close"
                         size="mini"
-                        title={t("action.removeAccess")}
+                        title={t('action.removeAccess')}
                         className={styles.itemButton}
                         onClick={() => handleRemoveClick(pagePermission.id)}
                       />
@@ -287,9 +276,7 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
                       withComment={!!adapter.withComment}
                       rights={pagePermission}
                       disabled={!canManage || !pagePermission.isPersisted}
-                      onChange={(key, value) =>
-                        handleRightsChange(pagePermission, key, value)
-                      }
+                      onChange={(key, value) => handleRightsChange(pagePermission, key, value)}
                     />
                   </div>
                 </div>
@@ -331,18 +318,13 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
             fluid
             positive
             icon="add user"
-            content={t("action.addMember")}
+            content={t('action.addMember')}
             className={styles.button}
             onClick={handleAddClick}
           />
         )}
         {currentUserPagePermission && currentUserPagePermission.isPersisted && (
-          <Button
-            fluid
-            basic
-            className={styles.button}
-            onClick={handleLeaveClick}
-          >
+          <Button fluid basic className={styles.button} onClick={handleLeaveClick}>
             <Icon name="sign out" />
             {t(labels.leaveButton)}
           </Button>

@@ -421,7 +421,11 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
                     pageId={id}
                     content={page.content}
                     canWrite={canEdit}
+                    comments={comments}
+                    activeCommentId={activeCommentId}
                     onCutsChange={setCutsTotal}
+                    onCommentClick={handleCommentClick}
+                    onSelectionChange={setSelection}
                   />
                 )}
               </div>

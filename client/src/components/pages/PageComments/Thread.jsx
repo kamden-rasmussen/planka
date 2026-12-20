@@ -19,7 +19,9 @@ const Entry = React.memo(({ comment, author, canDelete, onDelete }) => {
   return (
     <div className={styles.entry}>
       <div className={styles.entryHeader}>
-        <span className={styles.author}>{author ? author.name : t('common.deletedUser_title')}</span>
+        <span className={styles.author}>
+          {author ? author.name : t('common.deletedUser_title')}
+        </span>
         <time className={styles.time} dateTime={comment.createdAt}>
           {new Date(comment.createdAt).toLocaleString()}
         </time>

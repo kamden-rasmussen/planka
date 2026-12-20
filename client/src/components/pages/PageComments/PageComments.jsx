@@ -85,7 +85,12 @@ const PageComments = React.memo(
               </button>
             ))}
           </div>
-          <button type="button" className={styles.close} title={t('common.hideComments')} onClick={onClose}>
+          <button
+            type="button"
+            className={styles.close}
+            title={t('common.hideComments')}
+            onClick={onClose}
+          >
             ×
           </button>
         </header>

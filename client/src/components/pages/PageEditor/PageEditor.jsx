@@ -31,67 +31,68 @@ const PageEditor = React.forwardRef(
     },
     ref,
   ) => {
-  const [sessionIndex, setSessionIndex] = useState(0);
-  const [isWriteDenied, setIsWriteDenied] = useState(false);
-  const [isUnavailable, setIsUnavailable] = useState(false);
+    const [sessionIndex, setSessionIndex] = useState(0);
+    const [isWriteDenied, setIsWriteDenied] = useState(false);
+    const [isUnavailable, setIsUnavailable] = useState(false);
 
-  const sessionRef = React.useRef(null);
+    const sessionRef = React.useRef(null);
 
-  const isWritable = canWrite && !isWriteDenied;
+    const isWritable = canWrite && !isWriteDenied;
 
-  const handleReset = useCallback((nextIsUnavailable) => {
-    if (nextIsUnavailable) {
-      setIsUnavailable(true);
-    } else {
-      setSessionIndex((prevSessionIndex) => prevSessionIndex + 1);
+    const handleReset = useCallback((nextIsUnavailable) => {
+      if (nextIsUnavailable) {
+        setIsUnavailable(true);
+      } else {
+        setSessionIndex((prevSessionIndex) => prevSessionIndex + 1);
+      }
+    }, []);
+
+    const handleWriteDenied = useCallback(() => {
+      setIsWriteDenied(true);
+    }, []);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        setAllCutsOpen: (isOpen) => sessionRef.current && sessionRef.current.setAllCutsOpen(isOpen),
+        getSelectionAnchor: () =>
+          sessionRef.current ? sessionRef.current.getSelectionAnchor() : null,
+        applySuggestion: (comment) =>
+          sessionRef.current ? sessionRef.current.applySuggestion(comment) : 'missing',
+        scrollToComment: (comment) =>
+          sessionRef.current ? sessionRef.current.scrollToComment(comment) : false,
+      }),
+      [],
+    );
+
+    useEffect(() => {
+      setIsWriteDenied(false);
+      setIsUnavailable(false);
+    }, [pageId, canWrite]);
+
+    if (isUnavailable) {
+      return null;
     }
-  }, []);
 
-  const handleWriteDenied = useCallback(() => {
-    setIsWriteDenied(true);
-  }, []);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      setAllCutsOpen: (isOpen) => sessionRef.current && sessionRef.current.setAllCutsOpen(isOpen),
-      getSelectionAnchor: () => (sessionRef.current ? sessionRef.current.getSelectionAnchor() : null),
-      applySuggestion: (comment) =>
-        sessionRef.current ? sessionRef.current.applySuggestion(comment) : 'missing',
-      scrollToComment: (comment) =>
-        sessionRef.current ? sessionRef.current.scrollToComment(comment) : false,
-    }),
-    [],
-  );
-
-  useEffect(() => {
-    setIsWriteDenied(false);
-    setIsUnavailable(false);
-  }, [pageId, canWrite]);
-
-  if (isUnavailable) {
-    return null;
-  }
-
-  // The editor chrome (its popups too) follows the system light/dark setting, like the page
-  return (
-    <ThemeProvider theme="system" rootClassName={styles.themeRoot}>
-      <Session
-        key={`${pageId}:${sessionIndex}:${isWritable}`}
-        ref={sessionRef}
-        pageId={pageId}
-        content={content}
-        canWrite={isWritable}
-        comments={comments}
-        activeCommentId={activeCommentId}
-        onCutsChange={onCutsChange}
-        onCommentClick={onCommentClick}
-        onSelectionChange={onSelectionChange}
-        onReset={handleReset}
-        onWriteDenied={handleWriteDenied}
-      />
-    </ThemeProvider>
-  );
+    // The editor chrome (its popups too) follows the system light/dark setting, like the page
+    return (
+      <ThemeProvider theme="system" rootClassName={styles.themeRoot}>
+        <Session
+          key={`${pageId}:${sessionIndex}:${isWritable}`}
+          ref={sessionRef}
+          pageId={pageId}
+          content={content}
+          canWrite={isWritable}
+          comments={comments}
+          activeCommentId={activeCommentId}
+          onCutsChange={onCutsChange}
+          onCommentClick={onCommentClick}
+          onSelectionChange={onSelectionChange}
+          onReset={handleReset}
+          onWriteDenied={handleWriteDenied}
+        />
+      </ThemeProvider>
+    );
   },
 );
 

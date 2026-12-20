@@ -3,14 +3,14 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useMemo } from "react";
-import PropTypes from "prop-types";
-import { useSelector } from "react-redux";
+import React, { useMemo } from 'react';
+import PropTypes from 'prop-types';
+import { useSelector } from 'react-redux';
 
-import api from "../../../api";
-import selectors from "../../../selectors";
-import entryActions from "../../../entry-actions";
-import ObjectPermissionsStep from "./ObjectPermissionsStep";
+import api from '../../../api';
+import selectors from '../../../selectors';
+import entryActions from '../../../entry-actions';
+import ObjectPermissionsStep from './ObjectPermissionsStep';
 
 // Plugs pages into the object-type-agnostic ObjectPermissionsStep. (Sheets provide their own
 // adapter of the same shape.)
@@ -21,14 +21,8 @@ const pageAdapter = {
       () => selectors.makeSelectCurrentUserPermissionsForPage(),
       [],
     );
-    const selectGrants = useMemo(
-      () => selectors.makeSelectPermissionsForPage(),
-      [],
-    );
-    const selectIsManager = useMemo(
-      () => selectors.makeSelectIsCurrentUserManagerForPage(),
-      [],
-    );
+    const selectGrants = useMemo(() => selectors.makeSelectPermissionsForPage(), []);
+    const selectIsManager = useMemo(() => selectors.makeSelectIsCurrentUserManagerForPage(), []);
 
     return {
       object: useSelector((state) => selectPageById(state, pageId)),
@@ -41,35 +35,28 @@ const pageAdapter = {
 
   withComment: true,
   getInheritedLabel: (grant) => grant.page.name,
-  createGrant: (pageId, data) =>
-    entryActions.createPagePermission(pageId, data),
+  createGrant: (pageId, data) => entryActions.createPagePermission(pageId, data),
   updateGrant: (id, data) => entryActions.updatePagePermission(id, data),
   deleteGrant: (id) => entryActions.deletePagePermission(id),
-  transferOwnership: (pageId, ownerUserId) =>
-    entryActions.updatePage(pageId, { ownerUserId }),
+  transferOwnership: (pageId, ownerUserId) => entryActions.updatePage(pageId, { ownerUserId }),
   searchShareableUsers: (pageId, search, headers) =>
     api.getPageShareableUsers(pageId, search, headers),
-  handleShareableUsersFetch: (items) =>
-    entryActions.handlePageShareableUsersFetch(items),
+  handleShareableUsersFetch: (items) => entryActions.handlePageShareableUsersFetch(items),
 
   labels: {
-    title: "common.pagePermissions",
-    confirmTransfer: "common.areYouSureYouWantToTransferPageOwnership",
-    confirmRemove: "common.areYouSureYouWantToRemoveAccessToPage",
-    leaveTitle: "common.leavePage",
-    leaveContent: "common.areYouSureYouWantToLeavePage",
-    leaveButton: "action.leavePage",
-    inherited: "common.inheritedFromParentPages",
-    rightsHint: "common.pageRightsAreInherited",
+    title: 'common.pagePermissions',
+    confirmTransfer: 'common.areYouSureYouWantToTransferPageOwnership',
+    confirmRemove: 'common.areYouSureYouWantToRemoveAccessToPage',
+    leaveTitle: 'common.leavePage',
+    leaveContent: 'common.areYouSureYouWantToLeavePage',
+    leaveButton: 'action.leavePage',
+    inherited: 'common.inheritedFromParentPages',
+    rightsHint: 'common.pageRightsAreInherited',
   },
 };
 
 const PagePermissionsStep = React.memo(({ pageId, onClose }) => (
-  <ObjectPermissionsStep
-    objectId={pageId}
-    adapter={pageAdapter}
-    onClose={onClose}
-  />
+  <ObjectPermissionsStep objectId={pageId} adapter={pageAdapter} onClose={onClose} />
 ));
 
 PagePermissionsStep.propTypes = {

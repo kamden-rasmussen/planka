@@ -14,6 +14,7 @@ export default class extends BaseModel {
   static fields = {
     id: attr(),
     canRead: attr(),
+    canComment: attr(),
     canWrite: attr(),
     canDelete: attr(),
     isAdmin: attr(),

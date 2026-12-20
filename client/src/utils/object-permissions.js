@@ -14,6 +14,7 @@ const MAX_DEPTH = 1000;
 
 export const EMPTY_PERMISSIONS = Object.freeze({
   canRead: false,
+  canComment: false,
   canWrite: false,
   canDelete: false,
   canManage: false,
@@ -21,7 +22,14 @@ export const EMPTY_PERMISSIONS = Object.freeze({
 });
 
 export const getGrantRights = (grant) => ({
-  canRead: !!(grant.canRead || grant.canWrite || grant.canDelete || grant.isAdmin),
+  canRead: !!(
+    grant.canRead ||
+    grant.canComment ||
+    grant.canWrite ||
+    grant.canDelete ||
+    grant.isAdmin
+  ),
+  canComment: !!(grant.canComment || grant.canWrite || grant.canDelete || grant.isAdmin),
   canWrite: !!(grant.canWrite || grant.isAdmin),
   canDelete: !!(grant.canDelete || grant.isAdmin),
   canManage: !!grant.isAdmin,
@@ -68,6 +76,7 @@ export const computeObjectPermissions = ({
     if (page.ownerUserId && page.ownerUserId === userId) {
       Object.assign(permissions, {
         canRead: true,
+        canComment: true,
         canWrite: true,
         canDelete: true,
         canManage: true,
@@ -81,6 +90,7 @@ export const computeObjectPermissions = ({
       const rights = getGrantRights(grant);
 
       permissions.canRead = permissions.canRead || rights.canRead;
+      permissions.canComment = permissions.canComment || rights.canComment;
       permissions.canWrite = permissions.canWrite || rights.canWrite;
       permissions.canDelete = permissions.canDelete || rights.canDelete;
       permissions.canManage = permissions.canManage || rights.canManage;
@@ -94,6 +104,7 @@ export const computeObjectPermissions = ({
   if (isOverride) {
     Object.assign(permissions, {
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       canManage: true,
@@ -103,8 +114,8 @@ export const computeObjectPermissions = ({
   return permissions;
 };
 
-// Normalizes the rights of a grant: write, delete and admin imply read, admin implies write and
-// delete (as the server stores them).
+// Normalizes the rights of a grant: write, delete and admin imply comment, comment implies read,
+// admin implies write and delete (as the server stores them).
 export const normalizeGrantRights = (rights) => {
   const result = { ...rights };
 
@@ -114,17 +125,23 @@ export const normalizeGrantRights = (rights) => {
   }
 
   if (result.canWrite || result.canDelete || result.isAdmin) {
+    result.canComment = true;
+  }
+
+  if (result.canComment) {
     result.canRead = true;
   }
 
   return result;
 };
 
-// The rights of a grant after toggling one of them (keys: canRead, canWrite, canDelete, isAdmin).
-// Clearing write or delete also clears admin, clearing read clears everything.
+// The rights of a grant after toggling one of them (keys: canRead, canComment, canWrite,
+// canDelete, isAdmin). Clearing write or delete also clears admin, clearing comment also clears
+// write, delete and admin, clearing read clears everything.
 export const toggleGrantRight = (rights, key, value) => {
   const result = {
     canRead: !!rights.canRead,
+    canComment: !!rights.canComment,
     canWrite: !!rights.canWrite,
     canDelete: !!rights.canDelete,
     isAdmin: !!rights.isAdmin,
@@ -138,6 +155,17 @@ export const toggleGrantRight = (rights, key, value) => {
   if (key === 'canRead') {
     return {
       canRead: false,
+      canComment: false,
+      canWrite: false,
+      canDelete: false,
+      isAdmin: false,
+    };
+  }
+
+  if (key === 'canComment') {
+    return {
+      ...result,
+      canComment: false,
       canWrite: false,
       canDelete: false,
       isAdmin: false,

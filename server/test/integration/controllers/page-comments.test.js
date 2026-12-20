@@ -112,6 +112,13 @@ describe('Page comments (controllers)', () => {
       expect((await comment('commenter', { body: '   ' })).status).to.equal(422);
     });
 
+    it('lets a suggested change come without a note', async () => {
+      const response = await comment('commenter', { body: '', suggestedText: 'the' });
+
+      expect(response.status, JSON.stringify(response.body)).to.equal(200);
+      expect(response.body.item.body).to.equal('');
+    });
+
     it('stores a suggested change', async () => {
       const response = await comment('commenter', { suggestedText: 'the' });
 

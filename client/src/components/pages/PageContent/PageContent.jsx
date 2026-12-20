@@ -14,9 +14,12 @@ import { push } from '../../../lib/redux-router';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
+import usePageComments from '../../../hooks/use-page-comments';
+import { PageCommentStatuses, isOpenThread } from '../../../utils/page-comments';
 import Paths from '../../../constants/Paths';
 import PageChromeContext from '../PageChromeContext';
 import PageEditor from '../PageEditor';
+import PageComments from '../PageComments';
 import { makeSelectPageChromeById } from '../selectors';
 import TitleField from './TitleField';
 import TopBar from './TopBar';
@@ -76,7 +79,9 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     page ? selectGrantedPageIds(state, page.projectId).includes(ownerId) : false,
   );
 
-  const { canWrite: canEdit, canDelete, canManage } = permissions;
+  const { canWrite: canEdit, canComment, canDelete, canManage } = permissions;
+
+  const currentUserId = useSelector(selectors.selectCurrentUserId);
 
   const dispatch = useDispatch();
   const [t, i18n] = useTranslation();
@@ -86,6 +91,14 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   const [presenceNode, setPresenceNode] = useState(null);
 
   const editorRef = useRef(null);
+
+  const { comments, threads, usersById, createComment, updateComment, deleteComment } =
+    usePageComments(id);
+
+  const [isCommentsOpened, setIsCommentsOpened] = useState(false);
+  const [activeCommentId, setActiveCommentId] = useState(null);
+  const [selection, setSelection] = useState(null); // text selected in the editor
+  const [draft, setDraft] = useState(null); // { quotedText, anchor } of a comment being written
 
   const isFetching = !!page && !!page.isFetching;
   const isPersisted = !!page && page.isPersisted;
@@ -175,9 +188,121 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     editorRef.current.setAllCutsOpen(false);
   }, []);
 
+  const handleCommentsToggle = useCallback(() => {
+    setIsCommentsOpened((prevIsOpened) => !prevIsOpened);
+  }, []);
+
+  const handleCommentsClose = useCallback(() => {
+    setIsCommentsOpened(false);
+    setDraft(null);
+  }, []);
+
+  const handleCommentClick = useCallback((commentId) => {
+    setActiveCommentId(commentId);
+    setIsCommentsOpened(true);
+  }, []);
+
+  const handleThreadActivate = useCallback(
+    (commentId) => {
+      setActiveCommentId(commentId);
+
+      const thread = threads.find((item) => item.id === commentId);
+
+      if (thread && editorRef.current) {
+        editorRef.current.scrollToComment(thread);
+      }
+    },
+    [threads],
+  );
+
+  const handleAddCommentClick = useCallback(() => {
+    const selectedText = editorRef.current && editorRef.current.getSelectionAnchor();
+
+    setSelection(null);
+
+    if (selectedText) {
+      setDraft(selectedText);
+      setIsCommentsOpened(true);
+    }
+  }, []);
+
+  // The handlers below resolve to false when the request failed, so the writer keeps their text
+  const handleCommentCreate = useCallback(
+    async (data) => {
+      try {
+        const comment = await createComment({
+          ...data,
+          quotedText: draft.quotedText,
+          anchor: draft.anchor,
+        });
+
+        setDraft(null);
+        setActiveCommentId(comment.id);
+      } catch {
+        return false;
+      }
+
+      return true;
+    },
+    [draft, createComment],
+  );
+
+  const handleCommentReply = useCallback(
+    async (parentId, body) => {
+      try {
+        await createComment({ parentId, body });
+      } catch {
+        return false;
+      }
+
+      return true;
+    },
+    [createComment],
+  );
+
+  const handleCommentStatusChange = useCallback(
+    async (commentId, status) => {
+      try {
+        await updateComment(commentId, { status });
+      } catch {
+        /* empty: the thread keeps its status */
+      }
+    },
+    [updateComment],
+  );
+
+  const handleSuggestionApply = useCallback(
+    async (thread) => {
+      const result = editorRef.current ? editorRef.current.applySuggestion(thread) : 'missing';
+
+      if (result !== 'ok') {
+        // eslint-disable-next-line no-alert
+        window.alert(t('common.suggestionTextChanged'));
+        return;
+      }
+
+      await handleCommentStatusChange(thread.id, PageCommentStatuses.APPLIED);
+    },
+    [t, handleCommentStatusChange],
+  );
+
+  const handleCommentDelete = useCallback(
+    async (commentId) => {
+      try {
+        await deleteComment(commentId);
+      } catch {
+        /* empty: the comment stays */
+      }
+    },
+    [deleteComment],
+  );
+
   useEffect(() => {
     setCutsTotal(0);
     setSaveState('saved');
+    setActiveCommentId(null);
+    setSelection(null);
+    setDraft(null);
   }, [id]);
 
   const chromeContextValue = useMemo(
@@ -193,6 +318,9 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   }
 
   const isTabbed = !!tabsInfo && tabsInfo.tabs.length > 1;
+
+  const openThreadsCount = threads.filter(isOpenThread).length;
+  const isCommentsAvailable = canComment || threads.length > 0;
 
   const editedAt = page.updatedAt ? new Date(page.updatedAt) : null;
 
@@ -234,66 +362,106 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
           canManage={canManage}
           canOpenActions={canEdit || canDelete || canManage || isGranted}
           isDrawerOpened={isDrawerOpened}
+          commentsCount={openThreadsCount}
+          isCommentsAvailable={isCommentsAvailable}
+          isCommentsOpened={isCommentsOpened}
           presenceRef={setPresenceNode}
+          onCommentsToggle={handleCommentsToggle}
           onDrawerToggle={onDrawerToggle}
           onExpandAll={handleExpandAllClick}
           onCollapseAll={handleCollapseAllClick}
         />
-        <div className={styles.scroll}>
-          <article className={styles.article}>
-            <TitleField
-              defaultValue={ownerPage.name}
-              canEdit={canEdit}
-              onUpdate={handleNameUpdate}
-            />
-            <div className={styles.meta}>
-              <span>
-                {t('common.board')}: {(chrome && chrome.boardName) || t('common.general')}
-              </span>
-              {chrome && chrome.ownerName && (
-                <span>
-                  {t('common.owner')}: {chrome.ownerName}
-                </span>
-              )}
-              {editedText && <span>{editedText}</span>}
-              <LinkedCards type="page" id={ownerId} />
-            </div>
-            {tabsInfo && (
-              <TabBar
-                tabs={tabsInfo.tabs}
-                activeId={id}
-                variant="page"
+        <div className={styles.main}>
+          <div className={styles.scroll}>
+            <article className={styles.article}>
+              <TitleField
+                defaultValue={ownerPage.name}
                 canEdit={canEdit}
-                getPath={getTabPath}
-                ownerDefaultName={t('common.mainTab')}
-                makeNewTabName={makeNewTabName}
-                deleteContent="common.areYouSureYouWantToDeletePageTab"
-                onSelect={handleTabSelect}
-                onAdd={handleTabAdd}
-                onRename={handleTabRename}
-                onMove={handleTabMove}
-                onDelete={handleTabDelete}
+                onUpdate={handleNameUpdate}
               />
-            )}
-            <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
-            <div className={styles.body}>
-              {/* The title and the tab bar stay while a tab loads */}
-              {isLoading ? (
-                <div className={styles.loaderWrapper}>
-                  <Loader active inverted size="large" />
-                </div>
-              ) : (
-                <PageEditor
-                  ref={editorRef}
-                  pageId={id}
-                  content={page.content}
-                  canWrite={canEdit}
-                  onCutsChange={setCutsTotal}
+              <div className={styles.meta}>
+                <span>
+                  {t('common.board')}: {(chrome && chrome.boardName) || t('common.general')}
+                </span>
+                {chrome && chrome.ownerName && (
+                  <span>
+                    {t('common.owner')}: {chrome.ownerName}
+                  </span>
+                )}
+                {editedText && <span>{editedText}</span>}
+                <LinkedCards type="page" id={ownerId} />
+              </div>
+              {tabsInfo && (
+                <TabBar
+                  tabs={tabsInfo.tabs}
+                  activeId={id}
+                  variant="page"
+                  canEdit={canEdit}
+                  getPath={getTabPath}
+                  ownerDefaultName={t('common.mainTab')}
+                  makeNewTabName={makeNewTabName}
+                  deleteContent="common.areYouSureYouWantToDeletePageTab"
+                  onSelect={handleTabSelect}
+                  onAdd={handleTabAdd}
+                  onRename={handleTabRename}
+                  onMove={handleTabMove}
+                  onDelete={handleTabDelete}
                 />
               )}
-            </div>
-          </article>
+              <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
+              <div className={styles.body}>
+                {/* The title and the tab bar stay while a tab loads */}
+                {isLoading ? (
+                  <div className={styles.loaderWrapper}>
+                    <Loader active inverted size="large" />
+                  </div>
+                ) : (
+                  <PageEditor
+                    ref={editorRef}
+                    pageId={id}
+                    content={page.content}
+                    canWrite={canEdit}
+                    onCutsChange={setCutsTotal}
+                  />
+                )}
+              </div>
+            </article>
+          </div>
+          {isCommentsOpened && isCommentsAvailable && (
+            <PageComments
+              threads={threads}
+              usersById={usersById}
+              currentUserId={currentUserId}
+              draft={draft}
+              activeId={activeCommentId}
+              canComment={!!canComment}
+              canResolve={!!canEdit}
+              onActivate={handleThreadActivate}
+              onCreate={handleCommentCreate}
+              onDraftCancel={() => setDraft(null)}
+              onReply={handleCommentReply}
+              onStatusChange={handleCommentStatusChange}
+              onApply={handleSuggestionApply}
+              onDelete={handleCommentDelete}
+              onClose={handleCommentsClose}
+            />
+          )}
         </div>
+        {canComment && selection && !draft && (
+          <button
+            type="button"
+            data-testid="page-comment-add"
+            className={styles.addComment}
+            style={{
+              top: selection.rect.bottom + 8,
+              left: Math.max(8, Math.min(selection.rect.right, window.innerWidth - 120)),
+            }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={handleAddCommentClick}
+          >
+            {t('common.comment')}
+          </button>
+        )}
       </div>
     </PageChromeContext.Provider>
   );

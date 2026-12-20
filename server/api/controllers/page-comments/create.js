@@ -24,8 +24,6 @@
  *         application/json:
  *           schema:
  *             type: object
- *             required:
- *               - body
  *             properties:
  *               parentId:
  *                 type: string
@@ -33,6 +31,7 @@
  *               body:
  *                 type: string
  *                 maxLength: 10000
+ *                 description: Required, except for a suggested change
  *               quotedText:
  *                 type: string
  *                 maxLength: 10000
@@ -89,9 +88,10 @@ module.exports = {
       required: true,
     },
     parentId: idInput,
+    // Optional for a suggested change, whose replacement text says it all
     body: {
       type: 'string',
-      required: true,
+      defaultsTo: '',
       maxLength: MAX_LENGTH,
     },
     quotedText: {
@@ -144,7 +144,7 @@ module.exports = {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
-    if (!inputs.body.trim()) {
+    if (!inputs.body.trim() && !_.isString(inputs.suggestedText)) {
       throw Errors.INVALID_COMMENT;
     }
 

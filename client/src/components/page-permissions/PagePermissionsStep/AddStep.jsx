@@ -3,31 +3,45 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import debounce from 'lodash/debounce';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import PropTypes from 'prop-types';
-import { useDispatch, useSelector } from 'react-redux';
-import { useTranslation } from 'react-i18next';
-import { Loader } from 'semantic-ui-react';
-import { Input, Popup } from '../../../lib/custom-ui';
+import debounce from "lodash/debounce";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import PropTypes from "prop-types";
+import { useDispatch, useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
+import { Loader } from "semantic-ui-react";
+import { Input, Popup } from "../../../lib/custom-ui";
 
-import selectors from '../../../selectors';
-import { useField, useNestedRef } from '../../../hooks';
-import User from '../../board-memberships/BoardMemberships/AddStep/User';
+import selectors from "../../../selectors";
+import { useField, useNestedRef } from "../../../hooks";
+import User from "../../board-memberships/BoardMemberships/AddStep/User";
 
-import styles from './AddStep.module.scss';
+import styles from "./AddStep.module.scss";
 
 const SEARCH_DEBOUNCE = 300;
 
 // Picks a user (used to grant access and to transfer the ownership). The candidates are searched
 // on the server (only the users related to the object can be found, unless the user is an admin).
 const AddStep = React.memo(
-  ({ objectId, adapter, title, excludedUserIds, activeUserIds, onSelect, onBack }) => {
+  ({
+    objectId,
+    adapter,
+    title,
+    excludedUserIds,
+    activeUserIds,
+    onSelect,
+    onBack,
+  }) => {
     const accessToken = useSelector(selectors.selectAccessToken);
 
     const dispatch = useDispatch();
     const [t] = useTranslation();
-    const [search, handleSearchChange] = useField('');
+    const [search, handleSearchChange] = useField("");
     const [foundUsers, setFoundUsers] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [hasFailed, setHasFailed] = useState(false);
@@ -41,9 +55,13 @@ const AddStep = React.memo(
 
           let items;
           try {
-            ({ items } = await adapter.searchShareableUsers(objectId, nextSearch.trim(), {
-              Authorization: `Bearer ${accessToken}`,
-            }));
+            ({ items } = await adapter.searchShareableUsers(
+              objectId,
+              nextSearch.trim(),
+              {
+                Authorization: `Bearer ${accessToken}`,
+              },
+            ));
           } catch {
             if (requestId === lastRequestIdRef.current) {
               setHasFailed(true);
@@ -85,7 +103,7 @@ const AddStep = React.memo(
       [foundUsers, excludedUserIds],
     );
 
-    const [searchFieldRef, handleSearchFieldRef] = useNestedRef('inputRef');
+    const [searchFieldRef, handleSearchFieldRef] = useNestedRef("inputRef");
 
     const handleUserSelect = useCallback(
       (userId) => {
@@ -106,7 +124,7 @@ const AddStep = React.memo(
       <>
         <Popup.Header onBack={onBack}>
           {t(title, {
-            context: 'title',
+            context: "title",
           })}
         </Popup.Header>
         <Popup.Content>
@@ -114,7 +132,7 @@ const AddStep = React.memo(
             fluid
             ref={handleSearchFieldRef}
             value={search}
-            placeholder={t('common.searchUsers')}
+            placeholder={t("common.searchUsers")}
             maxLength={128}
             icon="search"
             onChange={handleSearchChange}
@@ -124,7 +142,9 @@ const AddStep = React.memo(
           )}
           {!isLoading && filteredUsers.length === 0 && (
             <div className={styles.empty}>
-              {hasFailed ? t('common.couldNotLoadUsers') : t('common.noUsersFound')}
+              {hasFailed
+                ? t("common.couldNotLoadUsers")
+                : t("common.noUsersFound")}
             </div>
           )}
           {filteredUsers.length > 0 && (
@@ -156,7 +176,7 @@ AddStep.propTypes = {
 };
 
 AddStep.defaultProps = {
-  title: 'common.addMember',
+  title: "common.addMember",
   excludedUserIds: [],
   activeUserIds: [],
 };

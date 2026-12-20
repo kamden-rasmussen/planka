@@ -10,6 +10,7 @@ import {
 
 const ALL = {
   canRead: true,
+  canComment: true,
   canWrite: true,
   canDelete: true,
   canManage: true,
@@ -60,6 +61,7 @@ describe('getGrantRights', () => {
   test('implies read from any right and everything from admin', () => {
     expect(getGrantRights({ canWrite: true })).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: false,
       canManage: false,
@@ -68,6 +70,7 @@ describe('getGrantRights', () => {
     expect(getGrantRights({ isAdmin: true })).toEqual(ALL);
     expect(getGrantRights({})).toEqual({
       canRead: false,
+      canComment: false,
       canWrite: false,
       canDelete: false,
       canManage: false,
@@ -93,6 +96,7 @@ describe('computePagePermissions', () => {
     expect(compute('grandchild', '5', grants)).toEqual({
       ...EMPTY_PAGE_PERMISSIONS,
       canRead: true,
+      canComment: true,
       canWrite: true,
     });
 
@@ -109,6 +113,7 @@ describe('computePagePermissions', () => {
     expect(compute('grandchild', '5', grants)).toEqual({
       ...EMPTY_PAGE_PERMISSIONS,
       canRead: true,
+      canComment: true,
       canDelete: true,
     });
 
@@ -134,17 +139,31 @@ describe('computePagePermissions', () => {
 });
 
 describe('toggleGrantRight', () => {
-  const none = { canRead: false, canWrite: false, canDelete: false, isAdmin: false };
+  const none = {
+    canRead: false,
+    canComment: false,
+    canWrite: false,
+    canDelete: false,
+    isAdmin: false,
+  };
 
   test('setting a right sets the rights it implies', () => {
     expect(toggleGrantRight(none, 'canWrite', true)).toEqual({
       ...none,
       canRead: true,
+      canComment: true,
       canWrite: true,
+    });
+
+    expect(toggleGrantRight(none, 'canComment', true)).toEqual({
+      ...none,
+      canRead: true,
+      canComment: true,
     });
 
     expect(toggleGrantRight(none, 'isAdmin', true)).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       isAdmin: true,
@@ -152,14 +171,33 @@ describe('toggleGrantRight', () => {
   });
 
   test('clearing write or delete clears admin', () => {
-    const admin = { canRead: true, canWrite: true, canDelete: true, isAdmin: true };
+    const admin = {
+      canRead: true,
+      canComment: true,
+      canWrite: true,
+      canDelete: true,
+      isAdmin: true,
+    };
 
     expect(toggleGrantRight(admin, 'canDelete', false)).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: false,
       isAdmin: false,
     });
+  });
+
+  test('clearing comment clears write, delete and admin', () => {
+    const admin = {
+      canRead: true,
+      canComment: true,
+      canWrite: true,
+      canDelete: true,
+      isAdmin: true,
+    };
+
+    expect(toggleGrantRight(admin, 'canComment', false)).toEqual({ ...none, canRead: true });
   });
 
   test('clearing read clears everything', () => {
@@ -171,11 +209,18 @@ describe('normalizeGrantRights', () => {
   test('applies the implications', () => {
     expect(normalizeGrantRights({ canRead: false, canDelete: true })).toEqual({
       canRead: true,
+      canComment: true,
       canDelete: true,
+    });
+
+    expect(normalizeGrantRights({ canComment: true })).toEqual({
+      canRead: true,
+      canComment: true,
     });
 
     expect(normalizeGrantRights({ isAdmin: true })).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       isAdmin: true,
@@ -223,6 +268,7 @@ describe('board members can read pages', () => {
     expect(run('child', ['b1'], { grantByPageId })).toEqual({
       ...EMPTY_PAGE_PERMISSIONS,
       canRead: true,
+      canComment: true,
       canWrite: true,
     });
     expect(run('root', ['b1'], { grantByPageId }).canWrite).toBe(false);

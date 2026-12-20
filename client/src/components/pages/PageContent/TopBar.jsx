@@ -31,7 +31,11 @@ const TopBar = React.memo(
     canManage,
     canOpenActions,
     isDrawerOpened,
+    commentsCount,
+    isCommentsAvailable,
+    isCommentsOpened,
     presenceRef,
+    onCommentsToggle,
     onDrawerToggle,
     onExpandAll,
     onCollapseAll,
@@ -85,10 +89,27 @@ const TopBar = React.memo(
         saveStateTestId="page-save-state"
         presenceRef={presenceRef}
         actions={
-          cutsTotal > 0 ? (
+          cutsTotal > 0 || isCommentsAvailable ? (
             <>
-              <AppTopBar.Button onClick={onExpandAll}>{t('action.expandAll')}</AppTopBar.Button>
-              <AppTopBar.Button onClick={onCollapseAll}>{t('action.collapseAll')}</AppTopBar.Button>
+              {cutsTotal > 0 && (
+                <>
+                  <AppTopBar.Button onClick={onExpandAll}>{t('action.expandAll')}</AppTopBar.Button>
+                  <AppTopBar.Button onClick={onCollapseAll}>
+                    {t('action.collapseAll')}
+                  </AppTopBar.Button>
+                </>
+              )}
+              {isCommentsAvailable && (
+                <AppTopBar.Button
+                  aria-pressed={isCommentsOpened}
+                  data-testid="page-comments-toggle"
+                  onClick={onCommentsToggle}
+                >
+                  {commentsCount > 0
+                    ? `${t('common.comments')} (${commentsCount})`
+                    : t('common.comments')}
+                </AppTopBar.Button>
+              )}
             </>
           ) : null
         }
@@ -113,7 +134,11 @@ TopBar.propTypes = {
   canManage: PropTypes.bool.isRequired,
   canOpenActions: PropTypes.bool.isRequired,
   isDrawerOpened: PropTypes.bool.isRequired,
+  commentsCount: PropTypes.number.isRequired,
+  isCommentsAvailable: PropTypes.bool.isRequired,
+  isCommentsOpened: PropTypes.bool.isRequired,
   presenceRef: PropTypes.func.isRequired,
+  onCommentsToggle: PropTypes.func.isRequired,
   onDrawerToggle: PropTypes.func.isRequired,
   onExpandAll: PropTypes.func.isRequired,
   onCollapseAll: PropTypes.func.isRequired,

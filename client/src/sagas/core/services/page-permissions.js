@@ -19,6 +19,7 @@ export function* createPagePermission(pageId, data) {
   yield put(
     actions.createPagePermission({
       canRead: false,
+      canComment: false,
       canWrite: false,
       canDelete: false,
       isAdmin: false,

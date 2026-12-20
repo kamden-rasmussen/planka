@@ -1,0 +1,238 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../theme' as *;
+
+:global(#app) {
+  .panel {
+    background: var(--pg-sidebar);
+    border-left: 1px solid var(--pg-border);
+    box-sizing: border-box;
+    color: var(--pg-text);
+    display: flex;
+    flex: 0 0 320px;
+    flex-direction: column;
+    font-size: 13px;
+    min-height: 0;
+    width: 320px;
+
+    @media only screen and (width < 900px) {
+      bottom: 0;
+      box-shadow: -8px 0 24px var(--pg-shadow);
+      max-width: 100%;
+      position: absolute;
+      right: 0;
+      top: 0;
+      z-index: $z-menu;
+    }
+  }
+
+  .header {
+    align-items: center;
+    border-bottom: 1px solid var(--pg-border);
+    display: flex;
+    gap: 8px;
+    padding: 12px 12px 10px 16px;
+  }
+
+  .title {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 auto 0 0;
+  }
+
+  .filters {
+    display: flex;
+    gap: 2px;
+  }
+
+  .filter {
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--pg-muted);
+    cursor: pointer;
+    font: inherit;
+    padding: 3px 8px;
+
+    &:hover {
+      background: var(--pg-hover);
+    }
+  }
+
+  .filterActive {
+    background: var(--pg-accent-soft);
+    color: var(--pg-accent);
+  }
+
+  .close {
+    background: none;
+    border: 0;
+    color: var(--pg-muted);
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0 4px;
+  }
+
+  .list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  .empty {
+    color: var(--pg-muted);
+    margin: 16px 4px;
+  }
+
+  .thread,
+  .composer {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .thread {
+    cursor: pointer;
+  }
+
+  .threadActive {
+    border-color: var(--pg-accent);
+    box-shadow: 0 0 0 1px var(--pg-accent);
+  }
+
+  .quote {
+    border-left: 3px solid var(--pg-mark);
+    color: var(--pg-muted);
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+    padding: 0 0 0 8px;
+  }
+
+  .removed {
+    color: #c92a2a;
+    display: block;
+  }
+
+  .added {
+    color: #2b8a3e;
+    display: block;
+    text-decoration: none;
+  }
+
+  .entry + .entry {
+    border-top: 1px solid var(--pg-border);
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  .entryHeader {
+    align-items: baseline;
+    display: flex;
+    gap: 8px;
+  }
+
+  .author {
+    font-weight: 600;
+  }
+
+  .time {
+    color: var(--pg-faint);
+    font-size: 12px;
+    margin-right: auto;
+  }
+
+  .body {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .status {
+    color: var(--pg-muted);
+    font-style: italic;
+    margin-top: 8px;
+  }
+
+  .threadActions,
+  .composerActions {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  .input {
+    background: var(--pg-bg);
+    border: 1px solid var(--pg-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    color: var(--pg-text);
+    font: inherit;
+    margin-top: 6px;
+    padding: 6px 8px;
+    resize: vertical;
+    width: 100%;
+
+    &:focus {
+      border-color: var(--pg-accent);
+      outline: none;
+    }
+  }
+
+  .replacement {
+    border-color: #2b8a3e;
+  }
+
+  .link {
+    background: none;
+    border: 0;
+    color: var(--pg-accent);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .linkActive {
+    font-weight: 600;
+  }
+
+  .linkDanger {
+    color: var(--pg-muted);
+    font-size: 12px;
+  }
+
+  .primary {
+    background: var(--pg-accent);
+    border: 0;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 12px;
+
+    &:hover:not(:disabled) {
+      background: var(--pg-accent-hover);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+  }
+}

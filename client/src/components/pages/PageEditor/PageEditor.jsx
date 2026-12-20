@@ -17,7 +17,20 @@ import styles from './PageEditor.module.scss';
  * over when the document is reset on the server, or when write access changes.
  */
 
-const PageEditor = React.forwardRef(({ pageId, content, canWrite, onCutsChange }, ref) => {
+const PageEditor = React.forwardRef(
+  (
+    {
+      pageId,
+      content,
+      canWrite,
+      comments,
+      activeCommentId,
+      onCutsChange,
+      onCommentClick,
+      onSelectionChange,
+    },
+    ref,
+  ) => {
   const [sessionIndex, setSessionIndex] = useState(0);
   const [isWriteDenied, setIsWriteDenied] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
@@ -42,6 +55,11 @@ const PageEditor = React.forwardRef(({ pageId, content, canWrite, onCutsChange }
     ref,
     () => ({
       setAllCutsOpen: (isOpen) => sessionRef.current && sessionRef.current.setAllCutsOpen(isOpen),
+      getSelectionAnchor: () => (sessionRef.current ? sessionRef.current.getSelectionAnchor() : null),
+      applySuggestion: (comment) =>
+        sessionRef.current ? sessionRef.current.applySuggestion(comment) : 'missing',
+      scrollToComment: (comment) =>
+        sessionRef.current ? sessionRef.current.scrollToComment(comment) : false,
     }),
     [],
   );
@@ -64,23 +82,36 @@ const PageEditor = React.forwardRef(({ pageId, content, canWrite, onCutsChange }
         pageId={pageId}
         content={content}
         canWrite={isWritable}
+        comments={comments}
+        activeCommentId={activeCommentId}
         onCutsChange={onCutsChange}
+        onCommentClick={onCommentClick}
+        onSelectionChange={onSelectionChange}
         onReset={handleReset}
         onWriteDenied={handleWriteDenied}
       />
     </ThemeProvider>
   );
-});
+  },
+);
 
 PageEditor.propTypes = {
   pageId: PropTypes.string.isRequired,
   content: PropTypes.string,
   canWrite: PropTypes.bool.isRequired,
+  comments: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired })),
+  activeCommentId: PropTypes.string,
   onCutsChange: PropTypes.func.isRequired,
+  onCommentClick: PropTypes.func,
+  onSelectionChange: PropTypes.func,
 };
 
 PageEditor.defaultProps = {
   content: null,
+  comments: [],
+  activeCommentId: null,
+  onCommentClick: undefined,
+  onSelectionChange: undefined,
 };
 
 export default React.memo(PageEditor);

@@ -25,6 +25,7 @@ describe.each(Object.entries(KINDS))('object permissions (%s)', (kind, { objects
   test('owner has everything', () => {
     expect(computeObjectPermissions({ path, userId: '1' })).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       canManage: true,
@@ -45,6 +46,7 @@ describe.each(Object.entries(KINDS))('object permissions (%s)', (kind, { objects
 
     expect(result).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       canManage: true,
@@ -68,7 +70,12 @@ test('the page wrapper keeps the grantByPageId name', () => {
       userId: '2',
       grantByPageId: { p: { canWrite: true } },
     }),
-  ).toEqual({ ...EMPTY_PERMISSIONS, canRead: true, canWrite: true });
+  ).toEqual({
+    ...EMPTY_PERMISSIONS,
+    canRead: true,
+    canComment: true,
+    canWrite: true,
+  });
 });
 
 test('grant helpers are exported from the shared module', () => {

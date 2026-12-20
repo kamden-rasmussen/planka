@@ -128,7 +128,7 @@ module.exports = {
         throw Errors.NOT_ENOUGH_RIGHTS;
       }
 
-      if (!inputs.body.trim()) {
+      if (!inputs.body.trim() && !_.isString(pageComment.suggestedText)) {
         throw Errors.INVALID_UPDATE;
       }
 

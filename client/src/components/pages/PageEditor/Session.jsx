@@ -25,6 +25,12 @@ import entryActions from '../../../entry-actions';
 import PageCollabProvider from '../../../utils/page-collab-provider';
 import Markdown from '../../common/Markdown';
 import Presence from './Presence';
+import {
+  applySuggestion,
+  getSelectionAnchor,
+  refreshComments,
+  scrollToComment,
+} from './comment-plugin';
 import { createCollabExtension, historyOptions, refreshEditable } from './collab-extension';
 import { applyEditorOpenCuts, isSameCuts, setAllEditorCutsOpen } from './cut-state-plugin';
 import { commandMenuActions, toolbarsPreset } from './toolbar-preset';
@@ -61,7 +67,21 @@ const fileUploadHandler = async (file) => ({
 
 // One co-editing session: a Yjs document, its provider and the editor bound to it
 const Session = React.forwardRef(
-  ({ pageId, content, canWrite, onCutsChange, onReset, onWriteDenied }, ref) => {
+  (
+    {
+      pageId,
+      content,
+      canWrite,
+      comments,
+      activeCommentId,
+      onCutsChange,
+      onCommentClick,
+      onSelectionChange,
+      onReset,
+      onWriteDenied,
+    },
+    ref,
+  ) => {
     const currentUser = useSelector(selectors.selectCurrentUser);
     const store = useStore();
     const dispatch = useDispatch();
@@ -87,6 +107,18 @@ const Session = React.forwardRef(
 
     const canWriteRef = useRef(canWrite);
     canWriteRef.current = canWrite;
+
+    const commentsRef = useRef(comments);
+    commentsRef.current = comments;
+
+    const activeCommentIdRef = useRef(activeCommentId);
+    activeCommentIdRef.current = activeCommentId;
+
+    const onCommentClickRef = useRef(onCommentClick);
+    onCommentClickRef.current = onCommentClick;
+
+    const onSelectionChangeRef = useRef(onSelectionChange);
+    onSelectionChangeRef.current = onSelectionChange;
 
     const shareOpenCuts = useCallback(
       (nextOpenCuts) => {
@@ -129,6 +161,12 @@ const Session = React.forwardRef(
             getOpenCuts: () => openCutsRef.current,
             onOpenCutsChange: (nextOpenCuts) => shareOpenCutsRef.current(nextOpenCuts),
             onCutsChange: (total) => onCutsChangeRef.current(total),
+          },
+          comments: {
+            getComments: () => commentsRef.current,
+            getActiveId: () => activeCommentIdRef.current,
+            onCommentClick: (id) => onCommentClickRef.current(id),
+            onSelectionChange: (selection) => onSelectionChangeRef.current(selection),
           },
         }),
       [fragment, awareness],
@@ -177,9 +215,33 @@ const Session = React.forwardRef(
             shareOpenCuts(setAllEditorCutsOpen(view.dom, isOpen));
           }
         },
+        getSelectionAnchor: () => {
+          const view = getView();
+
+          return view ? getSelectionAnchor(view) : null;
+        },
+        applySuggestion: (comment) => {
+          const view = getView();
+
+          return view ? applySuggestion(view, comment) : 'missing';
+        },
+        scrollToComment: (comment) => {
+          const view = getView();
+
+          return view ? scrollToComment(view, comment) : false;
+        },
       }),
       [getView, shareOpenCuts],
     );
+
+    // Redraw the highlights of the comments
+    useEffect(() => {
+      const view = getView();
+
+      if (view && isSynced) {
+        refreshComments(view);
+      }
+    }, [comments, activeCommentId, isSynced, getView]);
 
     // Follow changes of the shared state (from others, or our own once applied)
     useEffect(() => {
@@ -423,13 +485,21 @@ Session.propTypes = {
   pageId: PropTypes.string.isRequired,
   content: PropTypes.string,
   canWrite: PropTypes.bool.isRequired,
+  comments: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired })),
+  activeCommentId: PropTypes.string,
   onCutsChange: PropTypes.func.isRequired,
+  onCommentClick: PropTypes.func,
+  onSelectionChange: PropTypes.func,
   onReset: PropTypes.func.isRequired,
   onWriteDenied: PropTypes.func.isRequired,
 };
 
 Session.defaultProps = {
   content: null,
+  comments: [],
+  activeCommentId: null,
+  onCommentClick: () => {},
+  onSelectionChange: () => {},
 };
 
 export default Session;

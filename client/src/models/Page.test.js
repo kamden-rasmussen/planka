@@ -72,6 +72,7 @@ describe('Page model', () => {
 
     expect(session.Page.withId('100').getPermissionsForUser(me)).toEqual({
       canRead: true,
+      canComment: false,
       canWrite: false,
       canDelete: false,
       canManage: false,
@@ -80,6 +81,7 @@ describe('Page model', () => {
 
     expect(session.Page.withId('102').getPermissionsForUser(me)).toEqual({
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: false,
       canManage: false,
@@ -95,6 +97,7 @@ describe('Page model', () => {
     const session = createSession();
     const all = {
       canRead: true,
+      canComment: true,
       canWrite: true,
       canDelete: true,
       canManage: true,

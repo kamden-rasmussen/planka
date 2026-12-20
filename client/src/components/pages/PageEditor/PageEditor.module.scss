@@ -8,6 +8,29 @@
 $cut-title-height: 38px;
 
 :global(#app) {
+  /* Text with an open comment or suggested change (see comment-plugin.js) */
+  .session {
+    :global {
+      .pg-comment {
+        background: var(--pg-mark);
+        border-bottom: 2px solid transparent;
+        color: var(--pg-mark-text);
+        cursor: pointer;
+      }
+
+      .pg-comment-suggestion {
+        background: rgba(43, 138, 62, 0.22);
+        color: inherit;
+        text-decoration: line-through;
+        text-decoration-color: rgba(201, 42, 42, 0.7);
+      }
+
+      .pg-comment-active {
+        border-bottom-color: var(--pg-accent);
+      }
+    }
+  }
+
   .editor {
     /* The page's own tokens drive Gravity's (light chrome, dark theme) */
     --g-color-text-primary: var(--pg-text);

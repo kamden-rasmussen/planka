@@ -13,6 +13,7 @@ import {
   yUndoPlugin,
 } from 'y-prosemirror';
 
+import { createCommentPlugin } from './comment-plugin';
 import { createCutStatePlugin } from './cut-state-plugin';
 
 /*
@@ -80,12 +81,16 @@ export const refreshEditable = (view) => {
 };
 
 export const createCollabExtension =
-  ({ fragment, awareness, isEditable, cutState }) =>
+  ({ fragment, awareness, isEditable, cutState, comments }) =>
   (builder) => {
     const { Priority } = builder;
 
     if (cutState) {
       builder.addPlugin(() => createCutStatePlugin(cutState), Priority.Low);
+    }
+
+    if (comments) {
+      builder.addPlugin(() => createCommentPlugin(comments), Priority.Low);
     }
 
     builder

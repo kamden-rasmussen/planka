@@ -34,6 +34,7 @@ import notifications from './notifications';
 import notificationServices from './notification-services';
 import pages from './pages';
 import pagePermissions from './page-permissions';
+import pageComments from './page-comments';
 import sheets from './sheets';
 import sheetPermissions from './sheet-permissions';
 import cardLinks from './card-links';
@@ -70,6 +71,7 @@ export default {
   ...notificationServices,
   ...pages,
   ...pagePermissions,
+  ...pageComments,
   ...sheets,
   ...sheetPermissions,
   ...cardLinks,

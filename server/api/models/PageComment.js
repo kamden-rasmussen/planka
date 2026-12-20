@@ -26,7 +26,6 @@ const Statuses = {
  *       required:
  *         - id
  *         - pageId
- *         - body
  *         - status
  *       properties:
  *         id:
@@ -45,7 +44,7 @@ const Statuses = {
  *           description: ID of the author
  *         body:
  *           type: string
- *           description: Text of the comment
+ *           description: Text of the comment (may be empty for a suggested change)
  *         quotedText:
  *           type: string
  *           nullable: true
@@ -86,7 +85,7 @@ module.exports = {
 
     body: {
       type: 'string',
-      required: true,
+      defaultsTo: '',
     },
     quotedText: {
       type: 'string',

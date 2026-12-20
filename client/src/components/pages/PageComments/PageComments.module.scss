@@ -136,7 +136,8 @@
   .entryHeader {
     align-items: baseline;
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 0 8px;
   }
 
   .author {

@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useStore } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 
 import api from '../api';
 import socket from '../api/socket';
@@ -20,8 +20,16 @@ export default (pageId) => {
   const store = useStore();
 
   const [comments, setComments] = useState([]);
-  const [usersById, setUsersById] = useState({});
+  const [fetchedUsersById, setUsersById] = useState({});
   const [isFetched, setIsFetched] = useState(false);
+
+  // The server sends the other users along with the comments, not the current one
+  const currentUser = useSelector(selectors.selectCurrentUser);
+
+  const usersById = useMemo(
+    () => ({ ...fetchedUsersById, [currentUser.id]: currentUser }),
+    [fetchedUsersById, currentUser],
+  );
 
   const pageIdRef = useRef(pageId);
   pageIdRef.current = pageId;

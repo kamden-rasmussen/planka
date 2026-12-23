@@ -1,0 +1,50 @@
+name: Publish image
+
+# Push to the fork branch -> :latest and :sha-<short>   (the sandbox follows :latest)
+# Push a version tag v2.1.1.22 -> :2.1.1.22              (production pins this)
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: gitea.nocandstar.cc
+      IMAGE: gitea.nocandstar.cc/kamden-rasmussen/planka
+    steps:
+      - uses: actions/checkout@v4
+
+      # The job's built-in token is refused by this Gitea's container registry,
+      # so a package-write token is stored as the user-level REGISTRY_TOKEN secret.
+      - name: Log in to the Gitea registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          test -n "$REGISTRY_TOKEN" || { echo "Secret REGISTRY_TOKEN is not set"; exit 1; }
+          echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u kamden-rasmussen --password-stdin
+
+      - name: Work out the image tags
+        id: tags
+        run: |
+          if [ "${{ gitea.ref_type }}" = "tag" ]; then
+            echo "list=-t $IMAGE:${GITEA_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=-t $IMAGE:latest -t $IMAGE:sha-$(echo ${{ gitea.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GITEA_REF_NAME: ${{ gitea.ref_name }}
+
+      - name: Build and push (amd64)
+        run: |
+          docker buildx create --name "ci-${{ gitea.run_id }}" --driver docker-container --use
+          docker buildx build --platform linux/amd64 \
+            --label "org.opencontainers.image.title=planka (modified fork)" \
+            --label "org.opencontainers.image.description=Modified copy of PLANKA 2.1.1. Unofficial; see LICENSE.md." \
+            ${{ steps.tags.outputs.list }} --push .
+
+      - name: Remove the temporary builder
+        if: always()
+        run: docker buildx rm --force "ci-${{ gitea.run_id }}" || true

@@ -26,6 +26,7 @@ export function* fetchPages() {
   let boards;
   let users;
   let boardMembersCanReadPages;
+  let boardMembers;
 
   try {
     ({
@@ -37,6 +38,7 @@ export function* fetchPages() {
         boards,
         users,
         boardMembersCanReadPages,
+        boardMembers,
       },
     } = yield call(request, api.getPages));
   } catch (error) {
@@ -51,7 +53,10 @@ export function* fetchPages() {
       projects,
       projectManagers,
       users,
-      boards,
+      boards.map((board) => ({
+        ...board,
+        pageMemberUserIds: (boardMembers && boardMembers[board.id]) || [],
+      })),
       boardMembersCanReadPages,
     ),
   );
@@ -115,7 +120,10 @@ export function* fetchPagesForCurrentLocation(isReconnect = false) {
 
 // Copies an existing root page (and its sub-pages) of the project into a new page, then files
 // the copy under the wanted board.
-function* createPageFromTemplate(projectId, { templatePageId, boardId, name }) {
+function* createPageFromTemplate(
+  projectId,
+  { templatePageId, boardId, boardMembersCanWrite, name },
+) {
   yield put(actions.duplicatePage(templatePageId));
 
   let page;
@@ -133,10 +141,17 @@ function* createPageFromTemplate(projectId, { templatePageId, boardId, name }) {
 
   yield put(actions.duplicatePage.success(page, pages));
 
-  if ((boardId || null) !== (page.boardId || null)) {
+  // The copy has no board and nobody on it: board members edit it unless the creator said no
+  const isBoardEditable = !!boardId && boardMembersCanWrite !== false;
+
+  if (
+    (boardId || null) !== (page.boardId || null) ||
+    isBoardEditable !== !!page.boardMembersCanWrite
+  ) {
     try {
       const { item: updatedPage } = yield call(request, api.updatePage, page.id, {
         boardId: boardId || null,
+        boardMembersCanWrite: isBoardEditable,
       });
 
       yield put(actions.updatePage.success(updatedPage));

@@ -7,7 +7,7 @@ import React, { useCallback, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon } from 'semantic-ui-react';
+import { Button, Checkbox, Icon } from 'semantic-ui-react';
 import { Popup } from '../../../lib/custom-ui';
 
 import selectors from '../../../selectors';
@@ -36,7 +36,9 @@ const StepTypes = {
  * grants, transfers the ownership and lets the user leave.
  *
  * `adapter` plugs the object type in:
- *   useData(objectId) -> { object, permissions: { canManage, isOwner }, grants, isManager }
+ *   useData(objectId) -> { object, permissions: { canManage, isOwner }, grants, isManager,
+ *       boardAccess } (`boardAccess`, optional: { boardName, isOn, members: [{ id, name }] })
+ *   setBoardAccess(objectId, isOn) -> action (with `boardAccess`)
  *       `object` has `ownerUserId`; each grant is { id, userId, user: { name }, isPersisted,
  *       isInherited, canRead, canComment, canWrite, canDelete, isAdmin }
  *   withComment -> whether the type has the comment right (optional)
@@ -50,10 +52,25 @@ const StepTypes = {
  *   labels: i18n keys { title, confirmTransfer, confirmRemove, leaveTitle, leaveContent,
  *     leaveButton, inherited }
  */
+// What the board setting means right now, for the line under its switch
+const getBoardAccessText = (boardAccess, t) => {
+  if (!boardAccess.isOn) {
+    return t('common.boardMembersOnlyBySharing');
+  }
+
+  if (boardAccess.members.length === 0) {
+    return t('common.boardHasNoMembers');
+  }
+
+  return t('common.boardMembersGetReadWrite', {
+    names: boardAccess.members.map((member) => member.name).join(', '),
+  });
+};
+
 const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
   const selectUserById = useMemo(() => selectors.makeSelectUserById(), []);
 
-  const { object, permissions, grants, isManager } = adapter.useData(objectId);
+  const { object, permissions, grants, isManager, boardAccess } = adapter.useData(objectId);
   const currentUserId = useSelector(selectors.selectCurrentUserId);
 
   const ownerUser = useSelector(
@@ -249,6 +266,20 @@ const ObjectPermissionsStep = React.memo(({ objectId, adapter, onClose }) => {
             />
           )}
         </div>
+        {boardAccess && (
+          <>
+            <div className={styles.sectionTitle}>{t('common.boardAccess')}</div>
+            <Checkbox
+              toggle
+              checked={boardAccess.isOn}
+              disabled={!canManage}
+              label={t('common.everyoneOnBoardCanEdit', { board: boardAccess.boardName })}
+              className={styles.boardToggle}
+              onChange={(_, { checked }) => dispatch(adapter.setBoardAccess(objectId, checked))}
+            />
+            <div className={styles.boardMembers}>{getBoardAccessText(boardAccess, t)}</div>
+          </>
+        )}
         {ownPagePermissions.length > 0 && (
           <>
             <div className={styles.sectionTitle}>{t('common.sharedWith')}</div>

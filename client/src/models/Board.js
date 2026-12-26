@@ -28,6 +28,7 @@ export default class extends BaseModel {
     position: attr(),
     name: attr(),
     defaultView: attr(),
+    pageMemberUserIds: attr(), // ids of the members, as listed with the pages (not the live list)
     defaultCardType: attr(),
     limitCardTypesToDefaultOne: attr(),
     alwaysDisplayCardCreator: attr(),

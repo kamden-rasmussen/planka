@@ -23,6 +23,7 @@ const pageAdapter = {
     );
     const selectGrants = useMemo(() => selectors.makeSelectPermissionsForPage(), []);
     const selectIsManager = useMemo(() => selectors.makeSelectIsCurrentUserManagerForPage(), []);
+    const selectBoardAccess = useMemo(() => selectors.makeSelectBoardAccessByPageId(), []);
 
     return {
       object: useSelector((state) => selectPageById(state, pageId)),
@@ -30,10 +31,13 @@ const pageAdapter = {
       grants: useSelector((state) => selectGrants(state, pageId)),
       // Instance admin or project manager
       isManager: useSelector((state) => selectIsManager(state, pageId)),
+      // The board whose members can edit a root page (null for sub-pages and pages without one)
+      boardAccess: useSelector((state) => selectBoardAccess(state, pageId)),
     };
   },
 
   withComment: true,
+  setBoardAccess: (pageId, isOn) => entryActions.updatePage(pageId, { boardMembersCanWrite: isOn }),
   getInheritedLabel: (grant) => grant.page.name,
   createGrant: (pageId, data) => entryActions.createPagePermission(pageId, data),
   updateGrant: (id, data) => entryActions.updatePagePermission(id, data),

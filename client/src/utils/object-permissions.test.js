@@ -84,3 +84,27 @@ test('grant helpers are exported from the shared module', () => {
     false,
   );
 });
+
+describe('board members can edit', () => {
+  const root = { id: 'r', ownerUserId: '1', boardId: 'b1', boardMembersCanWrite: true };
+  const child = { id: 'c', ownerUserId: '1', parentId: 'r' };
+  const compute = (path, memberBoardIds) =>
+    computeObjectPermissions({ path, userId: '9', memberBoardIds });
+
+  test('gives members of the board of the root page read, comment and write on the subtree', () => {
+    expect(compute([root], ['b1'])).toEqual({
+      ...EMPTY_PERMISSIONS,
+      canRead: true,
+      canComment: true,
+      canWrite: true,
+    });
+    expect(compute([child, root], ['b1']).canWrite).toBe(true);
+  });
+
+  test('gives nothing to other users, or when the setting is off', () => {
+    expect(compute([root], ['b2'])).toEqual(EMPTY_PERMISSIONS);
+    expect(compute([root], null)).toEqual(EMPTY_PERMISSIONS);
+    expect(compute([{ ...root, boardMembersCanWrite: false }], ['b1'])).toEqual(EMPTY_PERMISSIONS);
+    expect(compute([{ ...root, boardId: null }], ['b1'])).toEqual(EMPTY_PERMISSIONS);
+  });
+});

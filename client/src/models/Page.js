@@ -20,6 +20,7 @@ export default class extends BaseModel {
     name: attr(),
     content: attr(),
     openCuts: attr(), // keys of the open toggles, shared by everyone reading the page
+    boardMembersCanWrite: attr(), // a root page: everyone on its board can edit it
     isTab: attr(), // a tab of the parent page (in its tab bar, not in the page tree)
     tabName: attr(), // label of the page's own (first) tab, null for the default
     boardId: attr(),
@@ -263,14 +264,17 @@ export default class extends BaseModel {
       }
     });
 
+    const memberBoardIds = userModel.boardMemberships
+      .toRefArray()
+      .map((boardMembership) => boardMembership.boardId);
+
     return computePagePermissions({
       grantByPageId,
       path: pathModels.map((pageModel) => pageModel.ref),
       userId: userModel.id,
       isOverride: this.isManagerForUser(userModel),
-      boardIds: boardMembersCanReadPages
-        ? userModel.boardMemberships.toRefArray().map((boardMembership) => boardMembership.boardId)
-        : null,
+      boardIds: boardMembersCanReadPages ? memberBoardIds : null,
+      memberBoardIds,
     });
   }
 

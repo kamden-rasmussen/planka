@@ -116,6 +116,7 @@ export const selectPagesHomeGroupsForCurrentUser = createSelector(
           id: board.id,
           name: board.name,
           position: board.position,
+          memberUserIds: board.pageMemberUserIds || [],
         });
       });
 
@@ -195,6 +196,38 @@ export const makeSelectBoardsForProjectId = () =>
   );
 
 export const selectBoardsForProjectId = makeSelectBoardsForProjectId();
+
+// The board a root page is filed under and who is on it, for the "board members can edit" setting:
+// { boardName, isOn, members: [{ id, name }] }, or null for sub-pages and pages without a board
+export const makeSelectBoardAccessByPageId = () =>
+  createSelector(
+    orm,
+    (_, pageId) => pageId,
+    ({ Page, Board, User }, pageId) => {
+      const pageModel = Page.withId(pageId);
+
+      if (!pageModel || pageModel.parentId || !pageModel.boardId) {
+        return null;
+      }
+
+      const boardModel = Board.withId(pageModel.boardId);
+
+      if (!boardModel) {
+        return null;
+      }
+
+      return {
+        boardName: boardModel.name,
+        isOn: !!pageModel.boardMembersCanWrite,
+        members: (boardModel.pageMemberUserIds || [])
+          .map((userId) => User.withId(userId))
+          .filter(Boolean)
+          .map((userModel) => ({ id: userModel.id, name: userModel.name })),
+      };
+    },
+  );
+
+export const selectBoardAccessByPageId = makeSelectBoardAccessByPageId();
 
 // { canRead, canWrite, canDelete, canManage, isOwner } of the current user on the page
 export const makeSelectCurrentUserPermissionsForPage = () =>
@@ -421,6 +454,8 @@ export const makeSelectTabsByPageId = () =>
 export const selectTabsByPageId = makeSelectTabsByPageId();
 
 export default {
+  makeSelectBoardAccessByPageId,
+  selectBoardAccessByPageId,
   selectIsPagesFetching,
   selectIsPagesFetched,
   makeSelectPageById,

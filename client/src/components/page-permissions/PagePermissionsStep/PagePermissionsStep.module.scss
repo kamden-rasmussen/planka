@@ -4,6 +4,18 @@
  */
 
 :global(#app) {
+  .boardMembers {
+    color: rgba(0, 0, 0, 0.6);
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 4px 0 4px 52px;
+    overflow-wrap: anywhere;
+  }
+
+  .boardToggle {
+    margin: 4px;
+  }
+
   .button {
     margin-top: 8px;
   }

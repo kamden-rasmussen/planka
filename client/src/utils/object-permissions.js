@@ -60,6 +60,20 @@ export const isBoardReader = (path, boardIds) => {
   return !!(root && root.boardId && boardIds && boardIds.includes(root.boardId));
 };
 
+// Whether the root page of `path` lets the members of its board edit it (`boardMembersCanWrite`)
+// and the user is one of them. `memberBoardIds`: the ids of the boards the user is a member of.
+export const isBoardWriter = (path, memberBoardIds) => {
+  const root = path[path.length - 1];
+
+  return !!(
+    root &&
+    root.boardMembersCanWrite &&
+    root.boardId &&
+    memberBoardIds &&
+    memberBoardIds.includes(root.boardId)
+  );
+};
+
 // `path` - the page followed by its (known) ancestors.
 // `grantByObjectId` - the grants of the user, by page id.
 // `isOverride` - whether the user is an instance admin or a manager of the page's project.
@@ -69,6 +83,7 @@ export const computeObjectPermissions = ({
   grantByObjectId = {},
   isOverride = false,
   boardIds = null,
+  memberBoardIds = null,
 }) => {
   const permissions = { ...EMPTY_PERMISSIONS };
 
@@ -99,6 +114,15 @@ export const computeObjectPermissions = ({
 
   if (isBoardReader(path, boardIds)) {
     permissions.canRead = true; // Read only
+  }
+
+  if (isBoardWriter(path, memberBoardIds)) {
+    // Not delete, not manage
+    Object.assign(permissions, {
+      canRead: true,
+      canComment: true,
+      canWrite: true,
+    });
   }
 
   if (isOverride) {

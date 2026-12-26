@@ -6,11 +6,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Modal } from 'semantic-ui-react';
 
 import entryActions from '../../../entry-actions';
+import selectors from '../../../selectors';
 
 import styles from './NewPageModal.module.scss';
 
@@ -30,6 +31,9 @@ const NewPageModal = React.memo(({ projects, defaultProjectId, onClose }) => {
   const [projectId, setProjectId] = useState(defaultProjectId || (projects[0] && projects[0].id));
   const [boardId, setBoardId] = useState('');
   const [templateId, setTemplateId] = useState(BLANK);
+  const [boardMembersCanWrite, setBoardMembersCanWrite] = useState(true);
+
+  const users = useSelector(selectors.selectUsers);
 
   const project = useMemo(
     () => projects.find((projectItem) => projectItem.id === projectId),
@@ -59,6 +63,7 @@ const NewPageModal = React.memo(({ projects, defaultProjectId, onClose }) => {
 
       if (boardId) {
         data.boardId = boardId;
+        data.boardMembersCanWrite = boardMembersCanWrite;
       }
 
       if (templateId !== BLANK) {
@@ -68,7 +73,7 @@ const NewPageModal = React.memo(({ projects, defaultProjectId, onClose }) => {
       dispatch(entryActions.createPage(projectId, data));
       onClose();
     },
-    [name, boardId, templateId, projectId, onClose, dispatch],
+    [name, boardId, boardMembersCanWrite, templateId, projectId, onClose, dispatch],
   );
 
   useEffect(() => {
@@ -76,6 +81,16 @@ const NewPageModal = React.memo(({ projects, defaultProjectId, onClose }) => {
   }, []);
 
   const templates = project ? project.templates : [];
+
+  // Who gets access by default: the members of the chosen board
+  const chosenBoard = project && project.boards.find((boardItem) => boardItem.id === boardId);
+
+  const boardMemberNames = chosenBoard
+    ? chosenBoard.memberUserIds
+        .map((userId) => users.find((user) => user.id === userId))
+        .filter(Boolean)
+        .map((user) => user.name)
+    : [];
 
   const getBoardName = (id) => {
     const board = project && project.boards.find((boardItem) => boardItem.id === id);
@@ -163,6 +178,26 @@ const NewPageModal = React.memo(({ projects, defaultProjectId, onClose }) => {
             ))}
           </div>
         </fieldset>
+        {chosenBoard ? (
+          <div className={styles.access}>
+            <label htmlFor="new-page-board-access" className={styles.accessToggle}>
+              <input
+                id="new-page-board-access"
+                type="checkbox"
+                checked={boardMembersCanWrite}
+                onChange={(event) => setBoardMembersCanWrite(event.target.checked)}
+              />
+              {t('common.newPageEveryoneOnBoardCanEdit', { board: chosenBoard.name })}
+            </label>
+            {boardMembersCanWrite && boardMemberNames.length > 0 && (
+              <p className={styles.accessMemo}>
+                {t('common.newPageBoardMembers', { names: boardMemberNames.join(', ') })}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className={styles.note}>{t('common.newPageOnlyYou')}</p>
+        )}
         <p className={styles.note}>{t('common.youWillOwnThisPage')}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.cancelButton} onClick={onClose}>

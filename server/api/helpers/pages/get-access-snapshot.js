@@ -43,8 +43,18 @@ module.exports = {
 
     let boardMemberUserIdsByBoardId = null;
 
-    if (isBoardReadEnabled) {
-      const boardIds = _.uniq(pages.map((page) => page.boardId).filter(Boolean));
+    // Members of the board of a root page with `boardMembersCanWrite` can read it too
+    const writeBoardIds = _.uniq(
+      pages
+        .filter((page) => !page.parentId && page.boardMembersCanWrite)
+        .map((page) => page.boardId)
+        .filter(Boolean),
+    );
+
+    if (isBoardReadEnabled || writeBoardIds.length > 0) {
+      const boardIds = isBoardReadEnabled
+        ? _.uniq(pages.map((page) => page.boardId).filter(Boolean))
+        : writeBoardIds;
       const boardMemberships = await BoardMembership.qm.getByBoardIds(boardIds);
 
       boardMemberUserIdsByBoardId = {};
@@ -66,6 +76,7 @@ module.exports = {
         getPagePath(page.id, pageById),
         grantsByPageId,
         boardMemberUserIdsByBoardId,
+        !!isBoardReadEnabled,
       );
       overrideUserIds.forEach((userId) => readerUserIds.add(userId));
 

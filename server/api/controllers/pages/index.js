@@ -59,9 +59,21 @@
  *                       description: Boards the user can see (boards of managed and, for admins, shared projects, and boards the user is a member of), including the boards of the projects where the current user can create root pages
  *                       items:
  *                         $ref: '#/components/schemas/Board'
+ *                     memberBoardIds:
+ *                       type: array
+ *                       description: IDs of the boards the current user is a member of
+ *                       items:
+ *                         type: string
+ *                     boardMembers:
+ *                       type: object
+ *                       description: IDs of the members of each of those boards, by board ID (who gets access to a page that lets its board members edit it)
+ *                       additionalProperties:
+ *                         type: array
+ *                         items:
+ *                           type: string
  *                     users:
  *                       type: array
- *                       description: Users referenced by the page permissions, page owners/creators/updaters and project managers
+ *                       description: Users referenced by the page permissions, page owners/creators/updaters, project managers and board members
  *                       items:
  *                         $ref: '#/components/schemas/User'
  *       401:
@@ -97,7 +109,15 @@ module.exports = {
       const boardIds = await sails.helpers.pages.getReadableBoardIds(currentUser.id);
       const boardPages = boardIds ? await Page.qm.getRootsByBoardIds(boardIds) : [];
 
-      const topPages = [...ownedPages, ...grantedPages, ...boardPages].filter(
+      // Root pages that let the members of their board edit them
+      const memberships = await BoardMembership.qm.getByUserId(currentUser.id);
+
+      const boardWritePages = await Page.qm.getRootsByBoardIds(
+        sails.helpers.utils.mapRecords(memberships, 'boardId'),
+        { boardMembersCanWrite: true },
+      );
+
+      const topPages = [...ownedPages, ...grantedPages, ...boardPages, ...boardWritePages].filter(
         (page) => !managerProjectIds.includes(page.projectId),
       );
 
@@ -153,9 +173,24 @@ module.exports = {
       'id',
     ]);
 
+    // Who is on each of those boards: the people who get access to a page filed under it that
+    // lets its board members edit it
+    const allBoardMemberships = await BoardMembership.qm.getByBoardIds(
+      sails.helpers.utils.mapRecords(boards),
+    );
+
+    const boardMembers = {};
+
+    allBoardMemberships.forEach((boardMembership) => {
+      (boardMembers[boardMembership.boardId] || (boardMembers[boardMembership.boardId] = [])).push(
+        boardMembership.userId,
+      );
+    });
+
     const userIds = _.union(
       sails.helpers.utils.mapRecords(pagePermissions, 'userId'),
       sails.helpers.utils.mapRecords(projectManagers, 'userId'),
+      sails.helpers.utils.mapRecords(allBoardMemberships, 'userId'),
       sails.helpers.utils.mapRecords(pages, 'ownerUserId', true, true),
       sails.helpers.utils.mapRecords(pages, 'createdById', true, true),
       sails.helpers.utils.mapRecords(pages, 'updatedById', true, true),
@@ -167,6 +202,10 @@ module.exports = {
       items: pages,
       included: {
         boardMembersCanReadPages: !!(config && config.boardMembersCanReadPages),
+        // The boards the current user is a member of (their members can edit some pages)
+        memberBoardIds: sails.helpers.utils.mapRecords(boardMemberships, 'boardId'),
+        // User ids by board id
+        boardMembers,
         pagePermissions,
         projects,
         projectManagers,

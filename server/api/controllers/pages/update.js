@@ -89,6 +89,9 @@ const { idInput } = require('../../../utils/inputs');
 const pageCollab = require('../../../utils/page-collab');
 
 const Errors = {
+  NOT_A_ROOT_PAGE: {
+    notARootPage: 'Only a root page has a board access setting',
+  },
   INVALID_TAB: {
     invalidTab: 'A tab stays with its page, has no tab name and no sub-pages',
   },
@@ -149,6 +152,10 @@ module.exports = {
       allowNull: true,
     },
     ownerUserId: idInput,
+    // Whether the members of the board of a root page can edit it
+    boardMembersCanWrite: {
+      type: 'boolean',
+    },
     fromCollab: {
       type: 'boolean',
     },
@@ -177,6 +184,9 @@ module.exports = {
       responseType: 'unprocessableEntity',
     },
     parentPageMustNotBePageItselfOrDescendant: {
+      responseType: 'unprocessableEntity',
+    },
+    notARootPage: {
       responseType: 'unprocessableEntity',
     },
     invalidTab: {
@@ -349,6 +359,21 @@ module.exports = {
 
         values.boardId = board.id;
       }
+    }
+
+    if (
+      !_.isUndefined(inputs.boardMembersCanWrite) &&
+      inputs.boardMembersCanWrite !== page.boardMembersCanWrite
+    ) {
+      if (!willBeRoot) {
+        throw Errors.NOT_A_ROOT_PAGE;
+      }
+
+      if (!permissions.canManage) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+
+      values.boardMembersCanWrite = inputs.boardMembersCanWrite;
     }
 
     page = await sails.helpers.pages.updateOne.with({

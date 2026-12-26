@@ -95,6 +95,9 @@ module.exports = {
 
     // Page first, then its ancestors
     const path = [page, ...ancestors];
+
+    const boardMemberships = isOverride ? [] : await BoardMembership.qm.getByUserId(currentUser.id);
+    const memberBoardIds = sails.helpers.utils.mapRecords(boardMemberships, 'boardId');
     const grants = await PagePermission.qm.getByPageIds(sails.helpers.utils.mapRecords(path));
     const grantByPageId = _.keyBy(
       grants.filter((grant) => grant.userId === currentUser.id),
@@ -110,6 +113,7 @@ module.exports = {
               grantByPageId,
               isOverride,
               boardIds,
+              memberBoardIds,
               path: path.slice(index),
               userId: currentUser.id,
             }).canRead,

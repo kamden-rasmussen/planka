@@ -56,6 +56,9 @@
  *                 nullable: true
  *                 description: ID of a board of the project to file a root page under (not allowed for sub-pages)
  *                 example: "1357158568008091268"
+ *               boardMembersCanWrite:
+ *                 type: boolean
+ *                 description: With a board, whether every member of the board can edit the page (read, comment and write). Defaults to true.
  *     responses:
  *       200:
  *         description: Page created successfully
@@ -132,6 +135,10 @@ module.exports = {
     },
     // A tab of the page `parentId`
     isTab: {
+      type: 'boolean',
+    },
+    // Root page under a board: whether the members of the board can edit it. On unless told so.
+    boardMembersCanWrite: {
       type: 'boolean',
     },
   },
@@ -221,6 +228,9 @@ module.exports = {
       }
 
       values.boardId = board.id;
+      values.boardMembersCanWrite = _.isUndefined(inputs.boardMembersCanWrite)
+        ? true
+        : inputs.boardMembersCanWrite;
     }
 
     const page = await sails.helpers.pages.createOne.with({

@@ -61,16 +61,32 @@ const isBoardReader = (path, boardIds) => {
   return !!(root && root.boardId && boardIds && boardIds.includes(root.boardId));
 };
 
+// Whether the root page of `path` lets the members of its board edit it (`boardMembersCanWrite`)
+// and the user is one of them. `memberBoardIds` - ids of the boards the user is a member of.
+const isBoardWriter = (path, memberBoardIds) => {
+  const root = path[path.length - 1];
+
+  return !!(
+    root &&
+    root.boardMembersCanWrite &&
+    root.boardId &&
+    memberBoardIds &&
+    memberBoardIds.includes(root.boardId)
+  );
+};
+
 // `path` - the page followed by its ancestors.
 // `grantByObjectId` - the grants of the user, by page id.
 // `isOverride` - whether the user is an instance admin or a manager of the page's project.
 // `boardIds` - ids of the boards the user is a member of, when board members can read pages.
+// `memberBoardIds` - ids of the boards the user is a member of (for `boardMembersCanWrite`).
 const computePermissions = ({
   path,
   userId,
   grantByObjectId = {},
   isOverride = false,
   boardIds = null,
+  memberBoardIds = null,
 }) => {
   const permissions = makeEmptyPermissions();
 
@@ -103,6 +119,13 @@ const computePermissions = ({
     permissions.canRead = true; // Read only
   }
 
+  if (isBoardWriter(path, memberBoardIds)) {
+    // Not delete, not manage
+    permissions.canRead = true;
+    permissions.canComment = true;
+    permissions.canWrite = true;
+  }
+
   if (isOverride) {
     Object.assign(permissions, {
       canRead: true,
@@ -118,8 +141,14 @@ const computePermissions = ({
 
 // Ids of the users who can read the last page of `path` through ownership or grants (admins and
 // project managers not included). `boardMemberUserIdsByBoardId` is given when board members can
-// read pages.
-const getReaderUserIds = (path, grantsByObjectId, boardMemberUserIdsByBoardId = null) => {
+// read pages or can edit some; `isBoardReadEnabled` tells whether they can read all of them
+// (else only the members of the board of a root page with `boardMembersCanWrite` can).
+const getReaderUserIds = (
+  path,
+  grantsByObjectId,
+  boardMemberUserIdsByBoardId = null,
+  isBoardReadEnabled = true,
+) => {
   const userIds = new Set();
 
   path.forEach((page) => {
@@ -136,7 +165,12 @@ const getReaderUserIds = (path, grantsByObjectId, boardMemberUserIdsByBoardId = 
 
   const root = path[path.length - 1];
 
-  if (root && root.boardId && boardMemberUserIdsByBoardId) {
+  if (
+    root &&
+    root.boardId &&
+    boardMemberUserIdsByBoardId &&
+    (isBoardReadEnabled || root.boardMembersCanWrite)
+  ) {
     (boardMemberUserIdsByBoardId[root.boardId] || []).forEach((userId) => userIds.add(userId));
   }
 
@@ -145,6 +179,7 @@ const getReaderUserIds = (path, grantsByObjectId, boardMemberUserIdsByBoardId = 
 
 module.exports = {
   isBoardReader,
+  isBoardWriter,
   makeEmptyPermissions,
   getGrantRights,
   getObjectPath,

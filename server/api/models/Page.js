@@ -51,6 +51,10 @@
  *           nullable: true
  *           description: ID of the board a root page is filed under (null for pages without a board and for sub-pages, which follow their root page)
  *           example: "1357158568008091268"
+ *         boardMembersCanWrite:
+ *           type: boolean
+ *           description: Whether every member of the board a root page is filed under can edit it and its sub-pages (read, comment and write, not delete or manage)
+ *           example: true
  *         position:
  *           type: number
  *           description: Position of the page among its siblings
@@ -166,6 +170,11 @@ module.exports = {
     boardId: {
       model: 'Board',
       columnName: 'board_id',
+    },
+    boardMembersCanWrite: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'board_members_can_write',
     },
     ownerUserId: {
       model: 'User',

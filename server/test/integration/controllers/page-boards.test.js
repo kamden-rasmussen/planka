@@ -261,8 +261,12 @@ describe('Page boards (controllers)', () => {
   });
 
   describe('permissions', () => {
-    it('does not grant page access through board membership', async () => {
-      const page = await createPage('manager', { name: 'Private', boardId: board.id });
+    it('does not grant page access through board membership when board members cannot edit it', async () => {
+      const page = await createPage('manager', {
+        name: 'Private',
+        boardId: board.id,
+        boardMembersCanWrite: false,
+      });
 
       const showResponse = await api.member.get(`/pages/${page.id}`);
       expect(showResponse.status).to.equal(404);

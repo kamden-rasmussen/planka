@@ -5,7 +5,8 @@
 
 // Resolves to { canRead, canWrite, canDelete, canManage, isOwner } of the user on the page: the
 // union of the owner rights and grants on the page and all of its ancestors. Instance admins and
-// managers of the page's project have every right. When the instance setting
+// managers of the page's project have every right. Members of the board a root page with
+// `boardMembersCanWrite` is filed under can read, comment and write. When the instance setting
 // `boardMembersCanReadPages` is on, members of the board a root page is filed under can read it. See utils/page-permissions.js.
 
 const { computePermissions } = require('../../../utils/page-permissions');
@@ -35,6 +36,7 @@ module.exports = {
 
     let grantByPageId = {};
     let boardIds = null;
+    let memberBoardIds = null;
 
     if (!isOverride) {
       boardIds = await sails.helpers.pages.getReadableBoardIds(user.id);
@@ -45,6 +47,15 @@ module.exports = {
       );
 
       grantByPageId = _.keyBy(grants, 'pageId');
+
+      // Only needed when the page lets the members of its board edit it
+      const root = _.last(path);
+
+      if (root.boardMembersCanWrite && root.boardId) {
+        const boardMemberships = await BoardMembership.qm.getByUserId(user.id);
+
+        memberBoardIds = sails.helpers.utils.mapRecords(boardMemberships, 'boardId');
+      }
     }
 
     return computePermissions({
@@ -52,6 +63,7 @@ module.exports = {
       grantByPageId,
       isOverride,
       boardIds,
+      memberBoardIds,
       userId: user.id,
     });
   },

@@ -45,8 +45,14 @@ module.exports = {
     const isBoardChanged =
       !_.isUndefined(values.boardId) && (values.boardId || null) !== (record.boardId || null);
 
-    // Moves and ownership transfers change who can read the page and its subtree
-    const isAccessChanged = isParentChanged || isOwnerChanged || isBoardChanged;
+    const isBoardWriteChanged =
+      !_.isUndefined(values.boardMembersCanWrite) &&
+      values.boardMembersCanWrite !== record.boardMembersCanWrite;
+
+    // Moves, ownership transfers and board access settings change who can read the page and its
+    // subtree
+    const isAccessChanged =
+      isParentChanged || isOwnerChanged || isBoardChanged || isBoardWriteChanged;
 
     const parentId = isParentChanged ? (parent && parent.id) || null : record.parentId || null;
 

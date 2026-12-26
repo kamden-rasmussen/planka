@@ -10,6 +10,7 @@ const objectPermissions = require('./object-permissions');
 
 module.exports = {
   isBoardReader: objectPermissions.isBoardReader,
+  isBoardWriter: objectPermissions.isBoardWriter,
   makeEmptyPermissions: objectPermissions.makeEmptyPermissions,
   getGrantRights: objectPermissions.getGrantRights,
   getPagePath: objectPermissions.getObjectPath,

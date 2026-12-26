@@ -4,10 +4,10 @@
  */
 
 // Runs `run` (an async function making a change that can alter who can read pages through the
-// instance setting `boardMembersCanReadPages`: a board membership or a filing board changes, or the
+// instance setting `boardMembersCanReadPages` or a page's `boardMembersCanWrite`: a board membership or a filing board changes, or the
 // setting itself) and fans out the access changes it caused in the given projects: `pageCreate`
 // for users who gained read access, `pageDelete` for those who lost it (see
-// broadcastAccessChanges). Does nothing more than `run` when the setting is off, unless `force`
+// broadcastAccessChanges). Does nothing more than `run` when neither applies, unless `force`
 // is set (the setting is being changed by `run`). Resolves to the result of `run`.
 
 module.exports = {
@@ -34,6 +34,11 @@ module.exports = {
     if (!isTracked) {
       const config = await Config.qm.getOneMain();
       isTracked = !!(config && config.boardMembersCanReadPages);
+    }
+
+    // Also when some page lets the members of its board edit it
+    if (!isTracked && projectIds.length > 0) {
+      isTracked = await Page.qm.hasBoardWriteRootsByProjectIds(projectIds);
     }
 
     if (!isTracked || projectIds.length === 0) {

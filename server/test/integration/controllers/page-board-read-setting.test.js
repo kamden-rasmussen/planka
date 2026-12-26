@@ -33,9 +33,12 @@ describe('Board members can read pages setting (controllers)', () => {
       boardMembersCanReadPages: value,
     });
 
+  // These tests are about the instance setting alone: board members editing is off (see
+  // page-board-write.test.js)
   const createPage = async (values) => {
     const response = await api.manager.post(`/projects/${project.id}/pages`, {
       position: 65536,
+      boardMembersCanWrite: false,
       ...values,
     });
 

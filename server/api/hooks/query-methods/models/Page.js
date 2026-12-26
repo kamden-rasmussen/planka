@@ -51,11 +51,20 @@ const getByOwnerUserId = (ownerUserId, { sort = ['position', 'id'] } = {}) =>
     { sort },
   );
 
-const getRootsByBoardIds = (boardIds) =>
+const getRootsByBoardIds = (boardIds, { boardMembersCanWrite } = {}) =>
   defaultFind({
     boardId: boardIds,
     parentId: null,
+    ...(boardMembersCanWrite && { boardMembersCanWrite: true }),
   });
+
+// Whether any root page of the projects lets the members of its board edit it
+const hasBoardWriteRootsByProjectIds = async (projectIds) =>
+  (await Page.count({
+    projectId: projectIds,
+    parentId: null,
+    boardMembersCanWrite: true,
+  })) > 0;
 
 // parentId === null means root pages of the project
 const getByProjectIdAndParentId = (
@@ -146,6 +155,7 @@ module.exports = {
   getByProjectIds,
   getByOwnerUserId,
   getRootsByBoardIds,
+  hasBoardWriteRootsByProjectIds,
   getByProjectIdAndParentId,
   getDescendantsByIds,
   getAncestorsById,

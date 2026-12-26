@@ -106,6 +106,7 @@ export const selectSheetsHomeGroupsForCurrentUser = createSelector(
           id: board.id,
           name: board.name,
           position: board.position,
+          memberUserIds: board.pageMemberUserIds || [],
         });
       });
 
@@ -164,6 +165,36 @@ export const selectSheetsHomeGroupsForCurrentUser = createSelector(
       .sort((a, b) => (a.projectName || '').localeCompare(b.projectName || ''));
   },
 );
+
+// The board a sheet is filed under and who is on it, for the "board members can edit" setting:
+// { boardName, isOn, members: [{ id, name }] }, or null for tabs and sheets without a board
+export const makeSelectBoardAccessBySheetId = () =>
+  createSelector(
+    orm,
+    (_, sheetId) => sheetId,
+    ({ Sheet, Board, User }, sheetId) => {
+      const sheetModel = Sheet.withId(sheetId);
+
+      if (!sheetModel || sheetModel.parentId || !sheetModel.boardId) {
+        return null;
+      }
+
+      const boardModel = Board.withId(sheetModel.boardId);
+
+      if (!boardModel) {
+        return null;
+      }
+
+      return {
+        boardName: boardModel.name,
+        isOn: !!sheetModel.boardMembersCanWrite,
+        members: (boardModel.pageMemberUserIds || [])
+          .map((userId) => User.withId(userId))
+          .filter(Boolean)
+          .map((userModel) => ({ id: userModel.id, name: userModel.name })),
+      };
+    },
+  );
 
 // { canRead, canWrite, canDelete, canManage, isOwner } of the current user on the sheet
 export const makeSelectCurrentUserPermissionsForSheet = () =>
@@ -346,6 +377,7 @@ export const selectKnownUsersForSheets = createSelector(orm, ({ User }) =>
 );
 
 export default {
+  makeSelectBoardAccessBySheetId,
   selectIsSheetsFetching,
   selectIsSheetsFetched,
   makeSelectSheetById,

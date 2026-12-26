@@ -23,6 +23,7 @@ export default class extends BaseModel {
     isTab: attr(),
     tabName: attr(), // label of the sheet's own (first) tab, null for the default
     boardId: attr(),
+    boardMembersCanWrite: attr(), // everyone on its board can edit it (and its tabs)
     ownerUserId: attr(),
     createdById: attr(),
     updatedById: attr(),
@@ -217,14 +218,17 @@ export default class extends BaseModel {
       }
     });
 
+    const memberBoardIds = userModel.boardMemberships
+      .toRefArray()
+      .map((boardMembership) => boardMembership.boardId);
+
     return computeObjectPermissions({
       grantByObjectId,
       path: pathModels.map((sheetModel) => sheetModel.ref),
       userId: userModel.id,
       isOverride: this.isManagerForUser(userModel),
-      boardIds: boardMembersCanRead
-        ? userModel.boardMemberships.toRefArray().map((boardMembership) => boardMembership.boardId)
-        : null,
+      boardIds: boardMembersCanRead ? memberBoardIds : null,
+      memberBoardIds,
     });
   }
 

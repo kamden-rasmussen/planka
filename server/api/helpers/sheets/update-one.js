@@ -41,7 +41,11 @@ module.exports = {
     const isBoardChanged =
       !_.isUndefined(values.boardId) && (values.boardId || null) !== (record.boardId || null);
 
-    const isAccessChanged = isOwnerChanged || isBoardChanged;
+    const isBoardWriteChanged =
+      !_.isUndefined(values.boardMembersCanWrite) &&
+      values.boardMembersCanWrite !== record.boardMembersCanWrite;
+
+    const isAccessChanged = isOwnerChanged || isBoardChanged || isBoardWriteChanged;
 
     const prevSnapshot = isAccessChanged
       ? await sails.helpers.sheets.getAccessSnapshot(record.projectId)

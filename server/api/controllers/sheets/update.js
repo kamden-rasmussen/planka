@@ -163,6 +163,10 @@ module.exports = {
       allowNull: true,
     },
     ownerUserId: idInput,
+    // Whether the members of the board of the sheet can edit it
+    boardMembersCanWrite: {
+      type: 'boolean',
+    },
     data: {
       type: 'json',
     },
@@ -295,6 +299,21 @@ module.exports = {
 
         values.boardId = board.id;
       }
+    }
+
+    if (
+      !_.isUndefined(inputs.boardMembersCanWrite) &&
+      inputs.boardMembersCanWrite !== sheet.boardMembersCanWrite
+    ) {
+      if (sheet.isTab) {
+        throw Errors.INVALID_TAB;
+      }
+
+      if (!permissions.canManage) {
+        throw Errors.NOT_ENOUGH_RIGHTS;
+      }
+
+      values.boardMembersCanWrite = inputs.boardMembersCanWrite;
     }
 
     sheet = await sails.helpers.sheets.updateOne.with({

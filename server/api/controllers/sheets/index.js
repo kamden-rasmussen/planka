@@ -99,9 +99,20 @@ module.exports = {
       const boardIds = await sails.helpers.sheets.getReadableBoardIds(currentUser.id);
       const boardSheets = boardIds ? await Sheet.qm.getByBoardIds(boardIds) : [];
 
-      const topSheets = [...ownedSheets, ...grantedSheets, ...boardSheets].filter(
-        (sheet) => !managerProjectIds.includes(sheet.projectId),
+      // Sheets that let the members of their board edit them
+      const memberships = await BoardMembership.qm.getByUserId(currentUser.id);
+
+      const boardWriteSheets = await Sheet.qm.getByBoardIds(
+        sails.helpers.utils.mapRecords(memberships, 'boardId'),
+        { boardMembersCanWrite: true },
       );
+
+      const topSheets = [
+        ...ownedSheets,
+        ...grantedSheets,
+        ...boardSheets,
+        ...boardWriteSheets,
+      ].filter((sheet) => !managerProjectIds.includes(sheet.projectId));
 
       // And their tabs
       const tabs = await Sheet.qm.getByParentIds(
@@ -156,9 +167,24 @@ module.exports = {
       'id',
     ]);
 
+    // Who is on each of those boards: the people who get access to a sheet filed under it that
+    // lets its board members edit it
+    const allBoardMemberships = await BoardMembership.qm.getByBoardIds(
+      sails.helpers.utils.mapRecords(boards),
+    );
+
+    const boardMembers = {};
+
+    allBoardMemberships.forEach((boardMembership) => {
+      (boardMembers[boardMembership.boardId] || (boardMembers[boardMembership.boardId] = [])).push(
+        boardMembership.userId,
+      );
+    });
+
     const userIds = _.union(
       sails.helpers.utils.mapRecords(sheetPermissions, 'userId'),
       sails.helpers.utils.mapRecords(projectManagers, 'userId'),
+      sails.helpers.utils.mapRecords(allBoardMemberships, 'userId'),
       sails.helpers.utils.mapRecords(sheets, 'ownerUserId', true, true),
       sails.helpers.utils.mapRecords(sheets, 'createdById', true, true),
       sails.helpers.utils.mapRecords(sheets, 'updatedById', true, true),
@@ -170,6 +196,10 @@ module.exports = {
       items: sheets,
       included: {
         boardMembersCanReadPages: !!(config && config.boardMembersCanReadPages),
+        // The boards the current user is a member of (their members can edit some sheets)
+        memberBoardIds: sails.helpers.utils.mapRecords(boardMemberships, 'boardId'),
+        // User ids by board id
+        boardMembers,
         sheetPermissions,
         projects,
         projectManagers,

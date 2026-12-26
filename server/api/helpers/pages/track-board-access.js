@@ -36,9 +36,11 @@ module.exports = {
       isTracked = !!(config && config.boardMembersCanReadPages);
     }
 
-    // Also when some page lets the members of its board edit it
+    // Also when some page or sheet lets the members of its board edit it
     if (!isTracked && projectIds.length > 0) {
-      isTracked = await Page.qm.hasBoardWriteRootsByProjectIds(projectIds);
+      isTracked =
+        (await Page.qm.hasBoardWriteRootsByProjectIds(projectIds)) ||
+        (await Sheet.qm.hasBoardWriteSheetsByProjectIds(projectIds));
     }
 
     if (!isTracked || projectIds.length === 0) {

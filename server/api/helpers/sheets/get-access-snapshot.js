@@ -43,8 +43,18 @@ module.exports = {
 
     let boardMemberUserIdsByBoardId = null;
 
-    if (isBoardReadEnabled) {
-      const boardIds = _.uniq(sheets.map((sheet) => sheet.boardId).filter(Boolean));
+    // Members of the board of a sheet with `boardMembersCanWrite` can read it too
+    const writeBoardIds = _.uniq(
+      sheets
+        .filter((sheet) => !sheet.parentId && sheet.boardMembersCanWrite)
+        .map((sheet) => sheet.boardId)
+        .filter(Boolean),
+    );
+
+    if (isBoardReadEnabled || writeBoardIds.length > 0) {
+      const boardIds = isBoardReadEnabled
+        ? _.uniq(sheets.map((sheet) => sheet.boardId).filter(Boolean))
+        : writeBoardIds;
       const boardMemberships = await BoardMembership.qm.getByBoardIds(boardIds);
 
       boardMemberUserIdsByBoardId = {};
@@ -66,6 +76,7 @@ module.exports = {
         getObjectPath(sheet.id, sheetById),
         grantsBySheetId,
         boardMemberUserIdsByBoardId,
+        !!isBoardReadEnabled,
       );
       overrideUserIds.forEach((userId) => readerUserIds.add(userId));
 

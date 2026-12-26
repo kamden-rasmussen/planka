@@ -130,6 +130,10 @@ module.exports = {
       ...idInput,
       allowNull: true,
     },
+    // With a board: whether the members of the board can edit the sheet. On unless told so.
+    boardMembersCanWrite: {
+      type: 'boolean',
+    },
     templateSheetId: {
       ...idInput,
       allowNull: true,
@@ -227,6 +231,9 @@ module.exports = {
       }
 
       values.boardId = board.id;
+      values.boardMembersCanWrite = _.isUndefined(inputs.boardMembersCanWrite)
+        ? true
+        : inputs.boardMembersCanWrite;
     }
 
     let template = null;

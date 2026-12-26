@@ -44,6 +44,10 @@
  *           nullable: true
  *           description: ID of the board the sheet is filed under (null for sheets without a board)
  *           example: "1357158568008091268"
+ *         boardMembersCanWrite:
+ *           type: boolean
+ *           description: Whether every member of the board the sheet is filed under can edit it and its tabs (read and write, not delete or manage)
+ *           example: true
  *         parentId:
  *           type: string
  *           nullable: true
@@ -147,6 +151,11 @@ module.exports = {
     boardId: {
       model: 'Board',
       columnName: 'board_id',
+    },
+    boardMembersCanWrite: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'board_members_can_write',
     },
     ownerUserId: {
       model: 'User',

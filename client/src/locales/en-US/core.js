@@ -128,6 +128,8 @@ export default {
       boardMembersGetReadWrite: 'Read and write for: {{names}}',
       boardMembersOnlyBySharing: 'Board members only get access when you share the page with them.',
       everyoneOnBoardCanEdit: 'Everyone on {{board}} can edit',
+      newSheetEveryoneOnBoardCanEdit: 'Everyone on {{board}} can read and write this sheet',
+      newSheetOnlyYou: 'Only you can see this sheet until you share it.',
       newPageBoardMembers: 'Gives read and write access to: {{names}}',
       newPageEveryoneOnBoardCanEdit: 'Everyone on {{board}} can read and write this page',
       newPageOnlyYou: 'Only you can see this page until you share it.',

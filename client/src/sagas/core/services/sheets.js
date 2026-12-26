@@ -29,6 +29,7 @@ export function* fetchSheets() {
   let boards;
   let users;
   let boardMembersCanReadSheets;
+  let boardMembers;
 
   try {
     ({
@@ -40,6 +41,7 @@ export function* fetchSheets() {
         boards,
         users,
         boardMembersCanReadPages: boardMembersCanReadSheets,
+        boardMembers,
       },
     } = yield call(request, api.getSheets));
   } catch (error) {
@@ -54,7 +56,10 @@ export function* fetchSheets() {
       projects,
       projectManagers,
       users,
-      boards,
+      boards.map((board) => ({
+        ...board,
+        pageMemberUserIds: (boardMembers && boardMembers[board.id]) || [],
+      })),
       boardMembersCanReadSheets,
     ),
   );

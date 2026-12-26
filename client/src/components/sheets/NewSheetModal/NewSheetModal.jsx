@@ -6,11 +6,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Modal } from 'semantic-ui-react';
 
 import entryActions from '../../../entry-actions';
+import selectors from '../../../selectors';
 import { parseCsv, tableToSnapshot } from '../../../utils/sheet-csv';
 
 import styles from './NewSheetModal.module.scss';
@@ -34,6 +35,9 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
   const [includeRows, setIncludeRows] = useState(true);
   const [csv, setCsv] = useState(null);
   const [csvName, setCsvName] = useState('');
+  const [boardMembersCanWrite, setBoardMembersCanWrite] = useState(true);
+
+  const users = useSelector(selectors.selectUsers);
 
   const project = useMemo(
     () => projects.find((projectItem) => projectItem.id === projectId),
@@ -63,6 +67,7 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
 
       if (boardId) {
         data.boardId = boardId;
+        data.boardMembersCanWrite = boardMembersCanWrite;
       }
 
       if (templateId !== BLANK) {
@@ -75,7 +80,17 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
       dispatch(entryActions.createSheet(projectId, data));
       onClose();
     },
-    [name, boardId, templateId, includeRows, csv, projectId, onClose, dispatch],
+    [
+      name,
+      boardId,
+      boardMembersCanWrite,
+      templateId,
+      includeRows,
+      csv,
+      projectId,
+      onClose,
+      dispatch,
+    ],
   );
 
   useEffect(() => {
@@ -108,6 +123,16 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
   }, []);
 
   const templates = project ? project.templates : [];
+
+  // Who gets access by default: the members of the chosen board
+  const chosenBoard = project && project.boards.find((boardItem) => boardItem.id === boardId);
+
+  const boardMemberNames = chosenBoard
+    ? chosenBoard.memberUserIds
+        .map((userId) => users.find((user) => user.id === userId))
+        .filter(Boolean)
+        .map((user) => user.name)
+    : [];
 
   const getBoardName = (id) => {
     const board = project && project.boards.find((boardItem) => boardItem.id === id);
@@ -217,6 +242,26 @@ const NewSheetModal = React.memo(({ projects, defaultProjectId, onClose }) => {
             />{' '}
             {t('common.includeRows')}
           </label>
+        )}
+        {chosenBoard ? (
+          <div className={styles.access}>
+            <label htmlFor="new-sheet-board-access" className={styles.accessToggle}>
+              <input
+                id="new-sheet-board-access"
+                type="checkbox"
+                checked={boardMembersCanWrite}
+                onChange={(event) => setBoardMembersCanWrite(event.target.checked)}
+              />
+              {t('common.newSheetEveryoneOnBoardCanEdit', { board: chosenBoard.name })}
+            </label>
+            {boardMembersCanWrite && boardMemberNames.length > 0 && (
+              <p className={styles.accessMemo}>
+                {t('common.newPageBoardMembers', { names: boardMemberNames.join(', ') })}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className={styles.note}>{t('common.newSheetOnlyYou')}</p>
         )}
         <p className={styles.note}>{t('common.youWillOwnThisSheet')}</p>
         <div className={styles.actions}>

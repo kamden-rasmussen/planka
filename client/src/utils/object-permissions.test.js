@@ -108,3 +108,12 @@ describe('board members can edit', () => {
     expect(compute([{ ...root, boardId: null }], ['b1'])).toEqual(EMPTY_PERMISSIONS);
   });
 });
+
+test('board members can edit a sheet through its tab', () => {
+  const sheet = { id: 's', ownerUserId: '1', boardId: 'b1', boardMembersCanWrite: true };
+  const tab = { id: 't', ownerUserId: '1', parentId: 's' };
+
+  expect(
+    computeObjectPermissions({ path: [tab, sheet], userId: '9', memberBoardIds: ['b1'] }).canWrite,
+  ).toBe(true);
+});

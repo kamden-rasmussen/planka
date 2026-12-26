@@ -22,15 +22,20 @@ const sheetAdapter = {
     );
     const selectGrants = useMemo(() => selectors.makeSelectPermissionsForSheet(), []);
     const selectIsManager = useMemo(() => selectors.makeSelectIsCurrentUserManagerForSheet(), []);
+    const selectBoardAccess = useMemo(() => selectors.makeSelectBoardAccessBySheetId(), []);
 
     return {
       object: useSelector((state) => selectSheetById(state, sheetId)),
       permissions: useSelector((state) => selectPermissions(state, sheetId)),
       grants: useSelector((state) => selectGrants(state, sheetId)),
       isManager: useSelector((state) => selectIsManager(state, sheetId)),
+      // The board whose members can edit the sheet (null for tabs and sheets without one)
+      boardAccess: useSelector((state) => selectBoardAccess(state, sheetId)),
     };
   },
 
+  setBoardAccess: (sheetId, isOn) =>
+    entryActions.updateSheet(sheetId, { boardMembersCanWrite: isOn }),
   getInheritedLabel: (grant) => grant.sheet.name,
   createGrant: (sheetId, data) => entryActions.createSheetPermission(sheetId, data),
   updateGrant: (id, data) => entryActions.updateSheetPermission(id, data),

@@ -45,10 +45,18 @@ const getByOwnerUserId = (ownerUserId, { sort = ['position', 'id'] } = {}) =>
     { sort },
   );
 
-const getByBoardIds = (boardIds) =>
+const getByBoardIds = (boardIds, { boardMembersCanWrite } = {}) =>
   defaultFind({
     boardId: boardIds,
+    ...(boardMembersCanWrite && { boardMembersCanWrite: true }),
   });
+
+// Whether any sheet of the projects lets the members of its board edit it
+const hasBoardWriteSheetsByProjectIds = async (projectIds) =>
+  (await Sheet.count({
+    projectId: projectIds,
+    boardMembersCanWrite: true,
+  })) > 0;
 
 // The tabs of the sheets
 const getByParentIds = (parentIds, { sort = ['position', 'id'] } = {}) =>
@@ -108,6 +116,7 @@ module.exports = {
   getByProjectIds,
   getByOwnerUserId,
   getByBoardIds,
+  hasBoardWriteSheetsByProjectIds,
   getByParentIds,
   getOneById,
   getDataById,

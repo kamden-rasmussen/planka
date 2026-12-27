@@ -116,6 +116,19 @@ export const selectIsBoardWithIdAvailableForCurrentUser = createSelector(
   },
 );
 
+// Every board the current user can read, to reference from a page
+export const selectReferenceBoards = createSelector(orm, ({ Board }) =>
+  Board.all()
+    .toModelArray()
+    .filter((boardModel) => !isLocalId(boardModel.id) && boardModel.name !== undefined)
+    .map((boardModel) => ({
+      id: boardModel.id,
+      name: boardModel.name,
+      projectId: boardModel.projectId,
+      projectName: boardModel.project ? boardModel.project.name : '',
+    })),
+);
+
 export const selectCurrentBoard = createSelector(
   orm,
   (state) => selectPath(state).boardId,
@@ -475,6 +488,7 @@ export default {
   makeSelectNotificationServiceIdsByBoardId,
   selectNotificationServiceIdsByBoardId,
   selectIsBoardWithIdAvailableForCurrentUser,
+  selectReferenceBoards,
   selectCurrentBoard,
   selectMembershipsForCurrentBoard,
   selectMemberUserIdsForCurrentBoard,

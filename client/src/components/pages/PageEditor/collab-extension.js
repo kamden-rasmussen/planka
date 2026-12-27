@@ -15,6 +15,7 @@ import {
 
 import { createCommentPlugin } from './comment-plugin';
 import { createCutStatePlugin } from './cut-state-plugin';
+import { createReferencePlugin } from './reference-plugin';
 
 /*
  * Gravity markdown editor (WYSIWYG) extension that binds the ProseMirror document to a
@@ -81,7 +82,7 @@ export const refreshEditable = (view) => {
 };
 
 export const createCollabExtension =
-  ({ fragment, awareness, isEditable, cutState, comments }) =>
+  ({ fragment, awareness, isEditable, cutState, comments, references }) =>
   (builder) => {
     const { Priority } = builder;
 
@@ -91,6 +92,10 @@ export const createCollabExtension =
 
     if (comments) {
       builder.addPlugin(() => createCommentPlugin(comments), Priority.Low);
+    }
+
+    if (references) {
+      builder.addPlugin(() => createReferencePlugin(references), Priority.High);
     }
 
     builder

@@ -14,13 +14,17 @@ import React, {
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useDispatch, useSelector, useStore } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Loader } from 'semantic-ui-react';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { MarkdownEditorView, useMarkdownEditor } from '@gravity-ui/markdown-editor';
 
+import { push } from '../../../lib/redux-router';
+
 import selectors from '../../../selectors';
+import Config from '../../../constants/Config';
 import entryActions from '../../../entry-actions';
 import PageCollabProvider from '../../../utils/page-collab-provider';
 import Markdown from '../../common/Markdown';
@@ -33,7 +37,9 @@ import {
 } from './comment-plugin';
 import { createCollabExtension, historyOptions, refreshEditable } from './collab-extension';
 import { applyEditorOpenCuts, isSameCuts, setAllEditorCutsOpen } from './cut-state-plugin';
-import { commandMenuActions, toolbarsPreset } from './toolbar-preset';
+import { createToolbars } from './toolbar-preset';
+import { insertReference } from './reference-plugin';
+import ReferencePicker from './ReferencePicker';
 import { getUserColor } from './user-color';
 
 import styles from './PageEditor.module.scss';
@@ -85,6 +91,10 @@ const Session = React.forwardRef(
     const currentUser = useSelector(selectors.selectCurrentUser);
     const store = useStore();
     const dispatch = useDispatch();
+    const [t] = useTranslation();
+
+    // The "/card" or "/board" being completed: { type, rect }
+    const [reference, setReference] = useState(null);
 
     const [isSynced, setIsSynced] = useState(false);
     const [isEmpty, setIsEmpty] = useState(true);
@@ -100,6 +110,11 @@ const Session = React.forwardRef(
     const openCuts = useSelector((state) => {
       const page = selectPageById(state, pageId);
       return page ? page.openCuts : undefined;
+    });
+
+    const projectId = useSelector((state) => {
+      const page = selectPageById(state, pageId);
+      return page ? page.projectId : undefined;
     });
 
     const openCutsRef = useRef(openCuts);
@@ -162,6 +177,16 @@ const Session = React.forwardRef(
             onOpenCutsChange: (nextOpenCuts) => shareOpenCutsRef.current(nextOpenCuts),
             onCutsChange: (total) => onCutsChangeRef.current(total),
           },
+          references: {
+            basePath: Config.BASE_PATH,
+            onOpen: (path, isNewTab) => {
+              if (isNewTab) {
+                window.open(path, '_blank', 'noopener');
+              } else {
+                dispatch(push(path));
+              }
+            },
+          },
           comments: {
             getComments: () => commentsRef.current,
             getActiveId: () => activeCommentIdRef.current,
@@ -169,7 +194,28 @@ const Session = React.forwardRef(
             onSelectionChange: (selection) => onSelectionChangeRef.current(selection),
           },
         }),
-      [fragment, awareness],
+      [fragment, awareness, dispatch],
+    );
+
+    // Set once the editor exists: the menu entries are built before it
+    const getViewRef = useRef(null);
+
+    const { toolbarsPreset, commandMenuActions } = useMemo(
+      () =>
+        createToolbars({
+          titles: {
+            card: () => t('common.card'),
+            board: () => t('common.board'),
+          },
+          onReference: (type) => {
+            const view = getViewRef.current();
+
+            if (view) {
+              setReference({ type, rect: view.coordsAtPos(view.state.selection.from) });
+            }
+          },
+        }),
+      [t],
     );
 
     const editor = useMarkdownEditor({
@@ -204,6 +250,33 @@ const Session = React.forwardRef(
 
     // eslint-disable-next-line no-underscore-dangle
     const getView = useCallback(() => editor._wysiwygView, [editor]);
+    getViewRef.current = getView;
+
+    const handleReferenceSelect = useCallback(
+      (item) => {
+        setReference(null);
+
+        const view = getView();
+
+        if (view) {
+          insertReference(view, item);
+        }
+      },
+      [getView],
+    );
+
+    const handleReferenceClose = useCallback(
+      (isFocusReturned) => {
+        setReference(null);
+
+        const view = getView();
+
+        if (view && isFocusReturned) {
+          view.focus();
+        }
+      },
+      [getView],
+    );
 
     useImperativeHandle(
       ref,
@@ -476,6 +549,15 @@ const Session = React.forwardRef(
             className={styles.editor}
           />
         </div>
+        {reference && (
+          <ReferencePicker
+            type={reference.type}
+            projectId={projectId}
+            rect={reference.rect}
+            onSelect={handleReferenceSelect}
+            onClose={handleReferenceClose}
+          />
+        )}
       </div>
     );
   },

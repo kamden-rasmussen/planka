@@ -10,6 +10,7 @@ import { full as fullPreset } from '@gravity-ui/markdown-editor/_/modules/toolba
 import { ActionName } from '@gravity-ui/markdown-editor/_/bundle/config/action-names';
 import { getContextualToolbarsConfig } from '@gravity-ui/markdown-editor/_/bundle/toolbar/utils/toolbarsConfigs';
 import { ToolbarName } from '@gravity-ui/markdown-editor/_/modules/toolbars/constants';
+import { ToolbarDataType } from '@gravity-ui/markdown-editor/_/bundle/toolbar/types';
 /* eslint-enable import/no-unresolved */
 
 import { REDO_ACTION, UNDO_ACTION } from './collab-extension';
@@ -64,6 +65,39 @@ items[ActionName.cut] = {
   view: { ...fullPreset.items[ActionName.cut].view, icon: { data: ToggleIcon } },
 };
 
+function CardIcon(props) {
+  return createElement(
+    'svg',
+    { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', ...props },
+    createElement('path', { d: 'M2.5 3.5h11v9h-11zM5 6.5h6M5 9.5h3' }),
+  );
+}
+
+function BoardIcon(props) {
+  return createElement(
+    'svg',
+    { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', ...props },
+    createElement('path', { d: 'M2.5 2.5h11v11h-11zM6 2.5v11M10 2.5v11' }),
+  );
+}
+
+const CARD_REFERENCE = 'card';
+const BOARD_REFERENCE = 'board';
+
+// The id and title are what typing "/card" or "/board" matches
+const makeReferenceItem = (type, title, icon, onReference) => ({
+  view: {
+    type: ToolbarDataType.SingleButton,
+    title,
+    icon: { data: icon },
+  },
+  wysiwyg: {
+    exec: () => onReference(type),
+    isActive: () => false,
+    isEnable: () => true,
+  },
+});
+
 /*
  * Light editor chrome: no heavy toolbar. Formatting is in the floating toolbar shown on a text
  * selection, blocks are inserted with the "/" menu. The main toolbar only keeps undo and redo (the
@@ -90,13 +124,25 @@ const orders = {
       ActionName.mark,
       ActionName.horizontalRule,
     ],
+    [CARD_REFERENCE, BOARD_REFERENCE],
   ],
 };
 
-export const toolbarsPreset = {
-  items,
-  orders,
-};
+// onReference(type: 'card' | 'board'), titles: { card, board }
+// eslint-disable-next-line import/prefer-default-export
+export const createToolbars = ({ onReference, titles }) => {
+  const toolbarsPreset = {
+    items: {
+      ...items,
+      [CARD_REFERENCE]: makeReferenceItem(CARD_REFERENCE, titles.card, CardIcon, onReference),
+      [BOARD_REFERENCE]: makeReferenceItem(BOARD_REFERENCE, titles.board, BoardIcon, onReference),
+    },
+    orders,
+  };
 
-// The "/" block menu, from the slash order above
-export const commandMenuActions = getContextualToolbarsConfig(toolbarsPreset).slash;
+  return {
+    toolbarsPreset,
+    // The "/" block menu, from the slash order above
+    commandMenuActions: getContextualToolbarsConfig(toolbarsPreset).slash,
+  };
+};

@@ -7,6 +7,7 @@ const buildSearchParts = require('../../../../utils/build-query-parts');
 const { makeRowToModelTransformer } = require('../helpers');
 
 const LIMIT = 50;
+const REFERENCE_LIMIT = 20;
 
 const transformRowToModel = makeRowToModelTransformer(Card);
 
@@ -232,8 +233,50 @@ const delete_ = (criteria) => Card.destroy(criteria).fetch();
 
 const deleteOne = (criteria) => Card.destroyOne(criteria);
 
+// Name search for references: cards of the project first, then the latest changed
+const searchByBoardIds = async (boardIds, { searchParts, projectId }) => {
+  if (boardIds.length === 0) {
+    return [];
+  }
+
+  const queryValues = [];
+  const addValue = (value) => {
+    queryValues.push(value);
+    return `$${queryValues.length}`;
+  };
+
+  let query =
+    'SELECT card.id, card.name, board.name AS board_name, list.name AS list_name FROM card';
+
+  query += ' JOIN board ON board.id = card.board_id JOIN list ON list.id = card.list_id';
+  query += ` WHERE card.board_id IN (${boardIds.map(addValue).join(', ')})`;
+  query += ` AND list.type != ${addValue(List.Types.TRASH)}`;
+
+  searchParts.forEach((searchPart) => {
+    query += ` AND card.name ILIKE '%' || ${addValue(searchPart)} || '%'`;
+  });
+
+  query += ' ORDER BY ';
+
+  if (projectId) {
+    query += `(board.project_id = ${addValue(projectId)}) DESC, `;
+  }
+
+  query += `COALESCE(card.updated_at, card.created_at) DESC, card.id DESC LIMIT ${REFERENCE_LIMIT}`;
+
+  const queryResult = await sails.sendNativeQuery(query, queryValues);
+
+  return queryResult.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    boardName: row.board_name,
+    listName: row.list_name,
+  }));
+};
+
 module.exports = {
   createOne,
+  searchByBoardIds,
   getByIds,
   getByBoardId,
   getByListId,

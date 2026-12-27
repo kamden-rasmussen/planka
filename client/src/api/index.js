@@ -38,6 +38,7 @@ import pageComments from './page-comments';
 import sheets from './sheets';
 import sheetPermissions from './sheet-permissions';
 import cardLinks from './card-links';
+import cardReferences from './card-references';
 
 export { http, socket };
 
@@ -75,4 +76,5 @@ export default {
   ...sheets,
   ...sheetPermissions,
   ...cardLinks,
+  ...cardReferences,
 };

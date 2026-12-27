@@ -68,6 +68,9 @@ const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
 
 const Errors = {
+  STALE_DOCUMENT: {
+    staleDocument: 'Document was replaced',
+  },
   SOCKET_REQUIRED: {
     socketRequired: 'Socket connection required',
   },
@@ -95,6 +98,9 @@ module.exports = {
     sheetNotFound: {
       responseType: 'notFound',
     },
+    staleDocument: {
+      responseType: 'conflict',
+    },
   },
 
   async fn(inputs) {
@@ -119,13 +125,33 @@ module.exports = {
       throw Errors.SHEET_NOT_FOUND; // Forbidden
     }
 
-    const item = await sheetCollab.join({
-      id: sheet.id,
-      req: this.req,
-      userId: currentUser.id,
-      canWrite,
-      stateVector: inputs.stateVector,
-    });
+    let item;
+    try {
+      item = await sheetCollab.join({
+        id: sheet.id,
+        req: this.req,
+        userId: currentUser.id,
+        canWrite,
+        stateVector: inputs.stateVector,
+      });
+    } catch (error) {
+      if (error === 'staleDocument') {
+        throw Errors.STALE_DOCUMENT;
+      }
+
+      throw error;
+    }
+
+    // This client is going to build the document from the sheet it holds, which is out of date if it
+    // missed an update while disconnected: send the current one, ahead of the response
+    if (item.needsInit) {
+      sails.sockets.broadcast(sails.sockets.getId(this.req), 'sheetUpdate', {
+        item: {
+          ...(await Sheet.qm.getOneById(sheet.id)),
+          data: await Sheet.qm.getDataById(sheet.id),
+        },
+      });
+    }
 
     return {
       item,

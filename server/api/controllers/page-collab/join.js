@@ -68,6 +68,9 @@ const { idInput } = require('../../../utils/inputs');
 const pageCollab = require('../../../utils/page-collab');
 
 const Errors = {
+  STALE_DOCUMENT: {
+    staleDocument: 'Document was replaced',
+  },
   SOCKET_REQUIRED: {
     socketRequired: 'Socket connection required',
   },
@@ -95,6 +98,9 @@ module.exports = {
     pageNotFound: {
       responseType: 'notFound',
     },
+    staleDocument: {
+      responseType: 'conflict',
+    },
   },
 
   async fn(inputs) {
@@ -119,13 +125,30 @@ module.exports = {
       throw Errors.PAGE_NOT_FOUND; // Forbidden
     }
 
-    const item = await pageCollab.join({
-      id: page.id,
-      req: this.req,
-      userId: currentUser.id,
-      canWrite,
-      stateVector: inputs.stateVector,
-    });
+    let item;
+    try {
+      item = await pageCollab.join({
+        id: page.id,
+        req: this.req,
+        userId: currentUser.id,
+        canWrite,
+        stateVector: inputs.stateVector,
+      });
+    } catch (error) {
+      if (error === 'staleDocument') {
+        throw Errors.STALE_DOCUMENT;
+      }
+
+      throw error;
+    }
+
+    // This client is going to build the document from the page it holds, which is out of date if it
+    // missed an update while disconnected: send the current one, ahead of the response
+    if (item.needsInit) {
+      sails.sockets.broadcast(sails.sockets.getId(this.req), 'pageUpdate', {
+        item: await Page.qm.getOneById(page.id),
+      });
+    }
 
     return {
       item,

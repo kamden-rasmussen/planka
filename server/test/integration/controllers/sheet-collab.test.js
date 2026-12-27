@@ -81,7 +81,7 @@ const connect = (accessToken) =>
 
     const events = [];
 
-    ['sheetDocUpdate', 'sheetAwareness', 'sheetDocReset'].forEach((event) => {
+    ['sheetDocUpdate', 'sheetAwareness', 'sheetDocReset', 'sheetUpdate'].forEach((event) => {
       socket.on(event, (data) => events.push({ event, data }));
     });
 
@@ -419,6 +419,29 @@ describe('Sheet collab (controllers)', () => {
     expect(rejoin.status).to.equal(404);
   });
 
+  it('resets a client that rejoins with a replaced document', async () => {
+    const sheet = await createSheet({ name: 'Asleep' });
+    const sleeper = await connectAs('manager');
+    const doc = new Y.Doc();
+
+    await sleeper.post(`/sheets/${sheet.id}/collab/join`);
+    await sleeper.post(`/sheets/${sheet.id}/collab/update`, {
+      update: encode(makeRowUpdate(doc, 'r1', 'Old')),
+    });
+    await sheetCollab.reset(sheet.id);
+
+    const client = await connectAs('manager');
+    const response = await client.post(`/sheets/${sheet.id}/collab/join`, {
+      stateVector: encode(Y.encodeStateVector(doc)),
+    });
+
+    expect(response.status).to.equal(409);
+    await client.waitFor('sheetDocReset', (data) => data.sheetId === sheet.id);
+    expect(
+      await sheetCollab.isSnapshotCurrent(sheet.id, encode(Y.encodeSnapshot(Y.snapshot(doc)))),
+    ).to.equal(false);
+  });
+
   it('tells the clients to rejoin when the data is replaced through the API', async () => {
     const sheet = await createSheet({ name: 'Reset' });
     const manager = await connectAs('manager');
@@ -437,5 +460,11 @@ describe('Sheet collab (controllers)', () => {
 
     const rejoin = await manager.post(`/sheets/${sheet.id}/collab/join`);
     expect(rejoin.body.item.needsInit).to.equal(true);
+
+    // The first join got the empty sheet; this one, the replaced data
+    await manager.waitFor(
+      'sheetUpdate',
+      ({ item }) => !!item.data && item.data.rows.some((row) => row.id === 'r1'),
+    );
   });
 });

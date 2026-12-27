@@ -69,7 +69,7 @@ const connect = (accessToken) =>
 
     const events = [];
 
-    ['pageDocUpdate', 'pageAwareness', 'pageDocReset'].forEach((event) => {
+    ['pageDocUpdate', 'pageAwareness', 'pageDocReset', 'pageUpdate'].forEach((event) => {
       socket.on(event, (data) => events.push({ event, data }));
     });
 
@@ -591,6 +591,101 @@ describe('Page collab (controllers)', () => {
     const rejoinResponse = await manager.post(`/pages/${page.id}/collab/join`);
     expect(rejoinResponse.body.item.needsInit).to.equal(true);
     expect(getText(decode(rejoinResponse.body.item.state))).to.equal('');
+  });
+
+  describe('a client that missed the reset', () => {
+    // Joins, builds the document, then the content is replaced through the API
+    const buildAndReplace = async (name) => {
+      const page = await createPage({ name, content: 'Old' });
+      const sleeper = await connectAs('manager');
+      const doc = new Y.Doc();
+
+      await sleeper.post(`/pages/${page.id}/collab/join`);
+      await sleeper.post(`/pages/${page.id}/collab/update`, {
+        update: encode(makeParagraphUpdate(doc, 'Old')),
+      });
+
+      const response = await api.manager.patch(`/pages/${page.id}`, { content: 'New' });
+      expect(response.status).to.equal(200);
+      await sleeper.waitFor('pageDocReset');
+
+      return { page, doc };
+    };
+
+    const rejoin = async (page, doc) => {
+      const client = await connectAs('manager');
+      const response = await client.post(`/pages/${page.id}/collab/join`, {
+        stateVector: encode(Y.encodeStateVector(doc)),
+      });
+
+      return { client, response };
+    };
+
+    const patchSnapshot = (page, content, doc) =>
+      api.manager.patch(`/pages/${page.id}`, {
+        content,
+        fromCollab: true,
+        docSnapshot: encode(Y.encodeSnapshot(Y.snapshot(doc))),
+      });
+
+    it('is told to reset when it rejoins, and cannot overwrite the content', async () => {
+      const { page, doc } = await buildAndReplace('Asleep');
+      const { client, response } = await rejoin(page, doc);
+
+      expect(response.status).to.equal(409);
+      await client.waitFor('pageDocReset', (data) => data.pageId === page.id);
+      expect(pageCollab.getRoom(page.id)).to.equal(undefined);
+
+      const snapshot = await patchSnapshot(page, 'Old', doc);
+      expect(snapshot.body.item.content).to.equal('New');
+    });
+
+    it('gets the current page before building the document again', async () => {
+      const { page } = await buildAndReplace('Asleep, first back');
+      const client = await connectAs('manager');
+
+      const response = await client.post(`/pages/${page.id}/collab/join`);
+      expect(response.body.item.needsInit).to.equal(true);
+
+      const { item } = await client.waitFor('pageUpdate');
+      expect(item).to.include({ id: page.id, content: 'New' });
+    });
+
+    it('cannot merge its document into the rebuilt one', async () => {
+      const { page, doc } = await buildAndReplace('Asleep, rebuilt by another');
+
+      const other = await connectAs('manager');
+      await other.post(`/pages/${page.id}/collab/join`);
+      await other.post(`/pages/${page.id}/collab/update`, {
+        update: encode(makeParagraphUpdate(new Y.Doc(), 'New')),
+      });
+
+      const { response } = await rejoin(page, doc);
+
+      expect(response.status).to.equal(409);
+      expect(getText(Y.encodeStateAsUpdate(pageCollab.getRoom(page.id).doc))).to.equal(
+        '<paragraph>New</paragraph>',
+      );
+      expect(pageCollab.getRoom(page.id).members.size).to.equal(1);
+    });
+
+    it('does not load the replaced document while it is being reset', async () => {
+      const { page } = await buildAndReplace('Race');
+      const manager = await connectAs('manager');
+
+      await manager.post(`/pages/${page.id}/collab/join`);
+      await manager.post(`/pages/${page.id}/collab/update`, {
+        update: encode(makeParagraphUpdate(new Y.Doc(), 'Old again')),
+      });
+
+      const reset = pageCollab.reset(page.id);
+      await manager.waitFor('pageDocReset', () => true);
+      const response = await manager.post(`/pages/${page.id}/collab/join`);
+      await reset;
+
+      expect(response.body.item.needsInit).to.equal(true);
+      expect(getText(decode(response.body.item.state))).to.equal('');
+    });
   });
 
   it('copies the document when duplicating', async () => {

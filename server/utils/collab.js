@@ -36,6 +36,8 @@ const rooms = new Map(); // key -> room
 const loadingRooms = new Map(); // key -> Promise<room>
 const resetCounters = new Map(); // key -> number, invalidates rooms being loaded
 const socketKeys = new Map(); // socketId -> Set<key>
+const resets = new Map(); // key -> Promise of the reset in progress
+const mutationLocks = new Map(); // key -> Promise, serializes the server-side mutations of a doc
 
 const getKey = (type, id) => `${type}:${id}`;
 
@@ -182,6 +184,12 @@ const createRoom = (type, id, state) => {
 
 const getRoom = async (type, id) => {
   const key = getKey(type, id);
+
+  // The stored state is about to be cleared: loading it now would bring the old content back
+  while (resets.has(key)) {
+    // eslint-disable-next-line no-await-in-loop
+    await resets.get(key).catch(() => {});
+  }
 
   if (rooms.has(key)) {
     return rooms.get(key);
@@ -351,15 +359,52 @@ const ensureSweep = () => {
   }
 };
 
+// Whether a client's document (`stateVector`, base64) was built from another one than `doc`: the
+// content was replaced while it was away. Syncing the two would keep both contents.
+const isForeignDoc = (doc, stateVector) => {
+  let clientIds;
+  try {
+    clientIds = [...Y.decodeStateVector(decode(stateVector)).keys()];
+  } catch (error) {
+    return false;
+  }
+
+  if (clientIds.length === 0) {
+    return false;
+  }
+
+  const serverStateVector = Y.decodeStateVector(Y.encodeStateVector(doc));
+
+  return !clientIds.some((clientId) => serverStateVector.has(clientId));
+};
+
 /* Public API */
 
 // `stateVector` (base64, optional) is the joining client's state vector: only the missing part of
 // the document is returned then. `needsInit` is given to exactly one writer when the document has
 // never been built: that client builds it from the markdown content and pushes it.
+// A client that comes back with a document that has been replaced meanwhile (it may have missed the
+// reset event) is told to reset, and 'staleDocument' is thrown.
 const join = async ({ type, id, req, userId, canWrite, stateVector }) => {
   const key = getKey(type, id);
   const socketId = sails.sockets.getId(req);
-  const room = await getRoom(type, id);
+  let room;
+  do {
+    // eslint-disable-next-line no-await-in-loop
+    room = await getRoom(type, id);
+  } while (room.isClosed);
+
+  if (stateVector && isForeignDoc(room.doc, stateVector)) {
+    if (room.members.has(socketId)) {
+      await removeMember(room, socketId);
+    } else if (room.members.size === 0 && !room.isDirty && !mutationLocks.has(key)) {
+      closeRoom(room);
+    }
+
+    sails.sockets.broadcast(socketId, getConfig(type).events.RESET, getPayload(type, id));
+
+    throw 'staleDocument';
+  }
 
   sails.sockets.join(req, getRoomName(type, id));
 
@@ -545,8 +590,9 @@ const leave = async ({ type, id, req }) => {
 };
 
 // Drops the in-memory documents (deleted objects, or a reset). Sockets are removed from the rooms;
-// with `notify`, they are told to rejoin first.
-const drop = async (type, ids, { notify = false } = {}) => {
+// with `notify`, they are told to rejoin first. `clearState` also erases the stored documents,
+// before anyone is told.
+const drop = async (type, ids, { notify = false, clearState = false } = {}) => {
   // eslint-disable-next-line no-restricted-syntax
   for (const id of ids) {
     const key = getKey(type, id);
@@ -570,6 +616,11 @@ const drop = async (type, ids, { notify = false } = {}) => {
       await room.savePromise;
     }
 
+    if (clearState) {
+      // eslint-disable-next-line no-await-in-loop
+      await writeState(type, id, null);
+    }
+
     const roomName = getRoomName(type, id);
 
     if (notify) {
@@ -582,11 +633,26 @@ const drop = async (type, ids, { notify = false } = {}) => {
 
 // The content was replaced through the API: the document is rebuilt from it
 const reset = async (type, id) => {
-  await drop(type, [id], {
-    notify: true,
-  });
+  const key = getKey(type, id);
 
-  await writeState(type, id, null);
+  const promise = Promise.resolve(resets.get(key))
+    .catch(() => {})
+    .then(() =>
+      drop(type, [id], {
+        notify: true,
+        clearState: true,
+      }),
+    );
+
+  resets.set(key, promise);
+
+  try {
+    await promise;
+  } finally {
+    if (resets.get(key) === promise) {
+      resets.delete(key);
+    }
+  }
 };
 
 // Current state of an object's document (the in-memory one if open), or null
@@ -638,8 +704,14 @@ const isSnapshotCurrent = async (type, id, base64Snapshot) => {
     }
   }
 
-  if (!doc) {
-    return true;
+  // Nothing to compare with (the content was replaced, the document not rebuilt yet): only a client
+  // that has no document either is current
+  if (!doc || isDocEmpty(doc)) {
+    if (isTemporary) {
+      doc.destroy();
+    }
+
+    return clientSnapshot.sv.size === 0;
   }
 
   try {
@@ -663,8 +735,6 @@ const isSnapshotCurrent = async (type, id, base64Snapshot) => {
     }
   }
 };
-
-const mutationLocks = new Map(); // key -> Promise, serializes the server-side mutations of a doc
 
 // Applies a server-side change (the REST API) to an object's document, atomically and in order.
 // `fn(scratchDoc)` works on a copy of the document and may throw: nothing is applied then. Its

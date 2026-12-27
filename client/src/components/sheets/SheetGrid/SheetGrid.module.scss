@@ -110,6 +110,20 @@ $row-height-wide: 45px;
     gap: 8px;
   }
 
+  .scrollArea {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+
+    // Clear of the grid's margin and scrollbar
+    > button {
+      bottom: 36px;
+      right: 36px;
+    }
+  }
+
   .scroller {
     border: 1px solid var(--pg-border);
     border-radius: 10px;

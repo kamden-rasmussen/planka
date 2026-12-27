@@ -27,6 +27,7 @@ import TopBar from './TopBar';
 import '@diplodoc/cut-extension/runtime/styles.css'; // eslint-disable-line import/no-unresolved
 import LinkedCards from '../../card-links/LinkedCards';
 import TabBar from '../../tabs/TabBar';
+import JumpToBottomButton from '../../common/JumpToBottomButton';
 
 import styles from './PageContent.module.scss';
 
@@ -91,6 +92,7 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
   const [presenceNode, setPresenceNode] = useState(null);
 
   const editorRef = useRef(null);
+  const scrollerRef = useRef(null);
 
   const { comments, threads, usersById, createComment, updateComment, deleteComment } =
     usePageComments(id);
@@ -372,64 +374,67 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
           onCollapseAll={handleCollapseAllClick}
         />
         <div className={styles.main}>
-          <div className={styles.scroll}>
-            <article className={styles.article}>
-              <TitleField
-                defaultValue={ownerPage.name}
-                canEdit={canEdit}
-                onUpdate={handleNameUpdate}
-              />
-              <div className={styles.meta}>
-                <span>
-                  {t('common.board')}: {(chrome && chrome.boardName) || t('common.general')}
-                </span>
-                {chrome && chrome.ownerName && (
-                  <span>
-                    {t('common.owner')}: {chrome.ownerName}
-                  </span>
-                )}
-                {editedText && <span>{editedText}</span>}
-                <LinkedCards type="page" id={ownerId} />
-              </div>
-              {tabsInfo && (
-                <TabBar
-                  tabs={tabsInfo.tabs}
-                  activeId={id}
-                  variant="page"
+          <div className={styles.scrollArea}>
+            <div ref={scrollerRef} className={styles.scroll}>
+              <article className={styles.article}>
+                <TitleField
+                  defaultValue={ownerPage.name}
                   canEdit={canEdit}
-                  getPath={getTabPath}
-                  ownerDefaultName={t('common.mainTab')}
-                  makeNewTabName={makeNewTabName}
-                  deleteContent="common.areYouSureYouWantToDeletePageTab"
-                  onSelect={handleTabSelect}
-                  onAdd={handleTabAdd}
-                  onRename={handleTabRename}
-                  onMove={handleTabMove}
-                  onDelete={handleTabDelete}
+                  onUpdate={handleNameUpdate}
                 />
-              )}
-              <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
-              <div className={styles.body}>
-                {/* The title and the tab bar stay while a tab loads */}
-                {isLoading ? (
-                  <div className={styles.loaderWrapper}>
-                    <Loader active inverted size="large" />
-                  </div>
-                ) : (
-                  <PageEditor
-                    ref={editorRef}
-                    pageId={id}
-                    content={page.content}
-                    canWrite={canEdit}
-                    comments={comments}
-                    activeCommentId={activeCommentId}
-                    onCutsChange={setCutsTotal}
-                    onCommentClick={handleCommentClick}
-                    onSelectionChange={setSelection}
+                <div className={styles.meta}>
+                  <span>
+                    {t('common.board')}: {(chrome && chrome.boardName) || t('common.general')}
+                  </span>
+                  {chrome && chrome.ownerName && (
+                    <span>
+                      {t('common.owner')}: {chrome.ownerName}
+                    </span>
+                  )}
+                  {editedText && <span>{editedText}</span>}
+                  <LinkedCards type="page" id={ownerId} />
+                </div>
+                {tabsInfo && (
+                  <TabBar
+                    tabs={tabsInfo.tabs}
+                    activeId={id}
+                    variant="page"
+                    canEdit={canEdit}
+                    getPath={getTabPath}
+                    ownerDefaultName={t('common.mainTab')}
+                    makeNewTabName={makeNewTabName}
+                    deleteContent="common.areYouSureYouWantToDeletePageTab"
+                    onSelect={handleTabSelect}
+                    onAdd={handleTabAdd}
+                    onRename={handleTabRename}
+                    onMove={handleTabMove}
+                    onDelete={handleTabDelete}
                   />
                 )}
-              </div>
-            </article>
+                <div className={classNames(styles.divider, isTabbed && styles.dividerTabbed)} />
+                <div className={styles.body}>
+                  {/* The title and the tab bar stay while a tab loads */}
+                  {isLoading ? (
+                    <div className={styles.loaderWrapper}>
+                      <Loader active inverted size="large" />
+                    </div>
+                  ) : (
+                    <PageEditor
+                      ref={editorRef}
+                      pageId={id}
+                      content={page.content}
+                      canWrite={canEdit}
+                      comments={comments}
+                      activeCommentId={activeCommentId}
+                      onCutsChange={setCutsTotal}
+                      onCommentClick={handleCommentClick}
+                      onSelectionChange={setSelection}
+                    />
+                  )}
+                </div>
+              </article>
+            </div>
+            <JumpToBottomButton scrollerRef={scrollerRef} />
           </div>
           {isCommentsOpened && isCommentsAvailable && (
             <PageComments

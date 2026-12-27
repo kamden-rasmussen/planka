@@ -54,6 +54,8 @@ import { CellEditor, CellValue } from './Cell';
 import ColumnMenu from './ColumnMenu';
 import ViewTools from './ViewTools';
 
+import JumpToBottomButton from '../../common/JumpToBottomButton';
+
 import styles from './SheetGrid.module.scss';
 
 const MAX_COLUMNS = 200;
@@ -1187,187 +1189,73 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
           </button>
         )}
       </ViewTools>
-      <div
-        ref={scrollerRef}
-        role="grid"
-        tabIndex={0}
-        aria-label={t('common.sheetGrid')}
-        aria-rowcount={visibleRows.length + 1}
-        aria-colcount={columns.length}
-        className={styles.scroller}
-        onKeyDown={handleKeyDown}
-        onCopy={handleCopy}
-        onCut={handleCut}
-        onPaste={handlePaste}
-      >
-        <div className={styles.grid} style={{ gridTemplateColumns: template }}>
-          <div role="row" className={styles.contents}>
-            <div role="columnheader" className={classNames(styles.headerCell, styles.corner)}>
-              <button
-                type="button"
-                aria-label={t('common.selectAll')}
-                className={styles.addButton}
-                onClick={selectAll}
-              />
-            </div>
-            {columns.map((column, index) => (
-              <div
-                key={column.id}
-                role="columnheader"
-                data-column-header={column.id}
-                tabIndex={-1}
-                draggable={canWrite}
-                className={classNames(
-                  styles.headerCell,
-                  index === 0 && styles.frozen,
-                  !!selBounds &&
-                    index >= selBounds.left &&
-                    index <= selBounds.right &&
-                    styles.headerSelected,
-                  drop &&
-                    drop.kind === 'column' &&
-                    drop.id === column.id &&
-                    (drop.after ? styles.dropAfterX : styles.dropBeforeX),
-                )}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData('text/x-sheet-column', column.id);
-                  // eslint-disable-next-line no-param-reassign
-                  event.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes('text/x-sheet-column')) {
-                    event.preventDefault();
-                    setDrop({
-                      kind: 'column',
-                      id: column.id,
-                      after: isAfterMidpoint(event, true),
-                    });
-                  }
-                }}
-                onDrop={(event) => {
-                  const draggedId = event.dataTransfer.getData('text/x-sheet-column');
-
-                  if (draggedId && draggedId !== column.id) {
-                    event.preventDefault();
-                    moveColumn(
-                      doc,
-                      draggedId,
-                      getDropIndex(columnIds, draggedId, column.id, isAfterMidpoint(event, true)),
-                    );
-                  }
-
-                  setDrop(null);
-                }}
-                onDragEnd={handleDragEnd}
-              >
+      <div className={styles.scrollArea}>
+        <div
+          ref={scrollerRef}
+          role="grid"
+          tabIndex={0}
+          aria-label={t('common.sheetGrid')}
+          aria-rowcount={visibleRows.length + 1}
+          aria-colcount={columns.length}
+          className={styles.scroller}
+          onKeyDown={handleKeyDown}
+          onCopy={handleCopy}
+          onCut={handleCut}
+          onPaste={handlePaste}
+        >
+          <div className={styles.grid} style={{ gridTemplateColumns: template }}>
+            <div role="row" className={styles.contents}>
+              <div role="columnheader" className={classNames(styles.headerCell, styles.corner)}>
                 <button
                   type="button"
-                  aria-label={t('common.selectColumn', { name: column.name })}
-                  className={styles.headerLabel}
-                  onClick={(event) => selectColumn(column.id, event.shiftKey)}
-                >
-                  <span className={styles.typeIcon} aria-hidden="true">
-                    {TYPE_ICONS[column.type]}
-                  </span>
-                  <span className={styles.headerName}>
-                    {column.name || t('common.untitledColumn')}
-                  </span>
-                  {view.sort && view.sort.columnId === column.id && (
-                    <span aria-hidden="true">{view.sort.direction === 'asc' ? '↑' : '↓'}</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label={t('common.columnActions')}
-                  className={styles.headerMenuButton}
-                  onClick={(event) => openColumnMenu(column.id, event)}
-                >
-                  ▾
-                </button>
-                {canWrite && (
-                  <div
-                    className={styles.resizeHandle}
-                    draggable
-                    onDragStart={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }}
-                    onPointerDown={(event) => handleResizeStart(column, event)}
-                  />
-                )}
-              </div>
-            ))}
-            <div className={styles.headerCell}>
-              {canWrite && (
-                <button
-                  type="button"
-                  aria-label={t('action.addColumn')}
-                  disabled={columns.length >= MAX_COLUMNS}
+                  aria-label={t('common.selectAll')}
                   className={styles.addButton}
-                  onClick={handleAddColumn}
-                >
-                  +
-                </button>
-              )}
-            </div>
-          </div>
-          {visibleRows.map((row, displayIndex) => {
-            const rowNumber = isViewActive ? displayIndex + 1 : rowNumberById[row.id];
-            const hiddenRuns = isViewActive ? null : hiddenRunsByRowId[row.id];
-
-            return (
-              <div
-                key={row.id}
-                role="row"
-                aria-rowindex={displayIndex + 2}
-                className={styles.contents}
-              >
+                  onClick={selectAll}
+                />
+              </div>
+              {columns.map((column, index) => (
                 <div
-                  role="rowheader"
-                  data-row-header={row.id}
+                  key={column.id}
+                  role="columnheader"
+                  data-column-header={column.id}
                   tabIndex={-1}
-                  draggable={canWrite && !isViewActive}
+                  draggable={canWrite}
                   className={classNames(
-                    styles.rowHeader,
+                    styles.headerCell,
+                    index === 0 && styles.frozen,
                     !!selBounds &&
-                      displayIndex >= selBounds.top &&
-                      displayIndex <= selBounds.bottom &&
+                      index >= selBounds.left &&
+                      index <= selBounds.right &&
                       styles.headerSelected,
                     drop &&
-                      drop.kind === 'row' &&
-                      drop.id === row.id &&
-                      (drop.after ? styles.dropAfterY : styles.dropBeforeY),
+                      drop.kind === 'column' &&
+                      drop.id === column.id &&
+                      (drop.after ? styles.dropAfterX : styles.dropBeforeX),
                   )}
                   onDragStart={(event) => {
-                    event.dataTransfer.setData('text/x-sheet-row', row.id);
+                    event.dataTransfer.setData('text/x-sheet-column', column.id);
                     // eslint-disable-next-line no-param-reassign
                     event.dataTransfer.effectAllowed = 'move';
                   }}
                   onDragOver={(event) => {
-                    if (event.dataTransfer.types.includes('text/x-sheet-row')) {
+                    if (event.dataTransfer.types.includes('text/x-sheet-column')) {
                       event.preventDefault();
                       setDrop({
-                        kind: 'row',
-                        id: row.id,
-                        after: isAfterMidpoint(event, false),
+                        kind: 'column',
+                        id: column.id,
+                        after: isAfterMidpoint(event, true),
                       });
                     }
                   }}
                   onDrop={(event) => {
-                    const draggedId = event.dataTransfer.getData('text/x-sheet-row');
+                    const draggedId = event.dataTransfer.getData('text/x-sheet-column');
 
-                    if (draggedId && draggedId !== row.id) {
+                    if (draggedId && draggedId !== column.id) {
                       event.preventDefault();
-                      moveRow(
+                      moveColumn(
                         doc,
                         draggedId,
-                        getDropIndex(
-                          rows.map((item) => item.id),
-                          draggedId,
-                          row.id,
-                          isAfterMidpoint(event, false),
-                        ),
+                        getDropIndex(columnIds, draggedId, column.id, isAfterMidpoint(event, true)),
                       );
                     }
 
@@ -1375,170 +1263,291 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                   }}
                   onDragEnd={handleDragEnd}
                 >
-                  {hiddenRuns &&
-                    ['above', 'below']
-                      .filter((side) => hiddenRuns[side])
-                      .map((side) => (
-                        <button
-                          key={side}
-                          type="button"
-                          disabled={!canWrite}
-                          title={t('common.showHiddenRows', { count: hiddenRuns[side].length })}
-                          aria-label={t('common.showHiddenRows', {
-                            count: hiddenRuns[side].length,
-                          })}
-                          className={classNames(
-                            styles.hiddenMarker,
-                            side === 'above' ? styles.hiddenMarkerAbove : styles.hiddenMarkerBelow,
-                          )}
-                          onClick={() => handleShowRows(hiddenRuns[side])}
-                        >
-                          {side === 'above' ? '▴' : '▾'}
-                        </button>
-                      ))}
-                  <div className={styles.rowHeaderInner}>
-                    <button
-                      type="button"
-                      aria-label={t('common.selectRow', {
-                        number: rowNumber,
-                      })}
-                      className={styles.rowNumber}
-                      onClick={(event) => selectRow(row.id, event.shiftKey)}
-                    >
-                      {rowNumber}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('common.rowActions', {
-                        number: rowNumber,
-                      })}
-                      className={classNames(styles.headerMenuButton, styles.rowMenuButton)}
-                      onClick={(event) =>
-                        setRowMenu({
-                          rowId: row.id,
-                          rect: event.currentTarget.getBoundingClientRect(),
-                        })
-                      }
-                    >
-                      ⋯
-                    </button>
-                  </div>
-                </div>
-                {columns.map((column, index) => {
-                  const block = mergeLayout.blockAt(displayIndex, index);
-
-                  // A cell covered by a merge is drawn by the merge's top-left cell
-                  if (block && (block.top !== displayIndex || block.left !== index)) {
-                    return null;
-                  }
-
-                  const key = `${row.id}:${column.id}`;
-                  const isActive =
-                    !!activeCell && activeCell.rowId === row.id && activeCell.colId === column.id;
-                  const isEditing = isActive && !!editing;
-                  const isSelected = isMulti && isInBounds(rangeBounds, displayIndex, index);
-                  const remoteUser = remoteByCell[key];
-                  const value = row.cells[column.id];
-                  const bottom = block ? block.bottom : displayIndex;
-                  const right = block ? block.right : index;
-
-                  // Placed explicitly: the cells after it flow around the block
-                  const mergeStyle = block && {
-                    gridRow: `${displayIndex + 2} / span ${block.bottom - block.top + 1}`,
-                    gridColumn: `${index + 2} / span ${block.right - block.left + 1}`,
-                    height: 'auto',
-                  };
-
-                  return (
-                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+                  <button
+                    type="button"
+                    aria-label={t('common.selectColumn', { name: column.name })}
+                    className={styles.headerLabel}
+                    onClick={(event) => selectColumn(column.id, event.shiftKey)}
+                  >
+                    <span className={styles.typeIcon} aria-hidden="true">
+                      {TYPE_ICONS[column.type]}
+                    </span>
+                    <span className={styles.headerName}>
+                      {column.name || t('common.untitledColumn')}
+                    </span>
+                    {view.sort && view.sort.columnId === column.id && (
+                      <span aria-hidden="true">{view.sort.direction === 'asc' ? '↑' : '↓'}</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-label={t('common.columnActions')}
+                    className={styles.headerMenuButton}
+                    onClick={(event) => openColumnMenu(column.id, event)}
+                  >
+                    ▾
+                  </button>
+                  {canWrite && (
                     <div
-                      key={column.id}
-                      role="gridcell"
-                      tabIndex={-1}
-                      aria-selected={isActive}
-                      data-cell={key}
-                      data-row-id={row.id}
-                      data-col-id={column.id}
-                      className={classNames(
-                        styles.cell,
-                        index === 0 && right === 0 && styles.frozen,
-                        !!block && styles.cellMerged,
-                        isSelected && !isActive && styles.cellSelected,
-                        isSelected && displayIndex === rangeBounds.top && styles.rangeTop,
-                        isSelected && bottom === rangeBounds.bottom && styles.rangeBottom,
-                        isSelected && index === rangeBounds.left && styles.rangeLeft,
-                        isSelected && right === rangeBounds.right && styles.rangeRight,
-                        isActive && styles.cellActive,
-                        !!remoteUser && styles.cellRemote,
-                      )}
-                      style={
-                        mergeStyle || remoteUser
-                          ? {
-                              ...mergeStyle,
-                              ...(remoteUser && { '--remote-color': remoteUser.color }),
-                            }
-                          : undefined
+                      className={styles.resizeHandle}
+                      draggable
+                      onDragStart={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onPointerDown={(event) => handleResizeStart(column, event)}
+                    />
+                  )}
+                </div>
+              ))}
+              <div className={styles.headerCell}>
+                {canWrite && (
+                  <button
+                    type="button"
+                    aria-label={t('action.addColumn')}
+                    disabled={columns.length >= MAX_COLUMNS}
+                    className={styles.addButton}
+                    onClick={handleAddColumn}
+                  >
+                    +
+                  </button>
+                )}
+              </div>
+            </div>
+            {visibleRows.map((row, displayIndex) => {
+              const rowNumber = isViewActive ? displayIndex + 1 : rowNumberById[row.id];
+              const hiddenRuns = isViewActive ? null : hiddenRunsByRowId[row.id];
+
+              return (
+                <div
+                  key={row.id}
+                  role="row"
+                  aria-rowindex={displayIndex + 2}
+                  className={styles.contents}
+                >
+                  <div
+                    role="rowheader"
+                    data-row-header={row.id}
+                    tabIndex={-1}
+                    draggable={canWrite && !isViewActive}
+                    className={classNames(
+                      styles.rowHeader,
+                      !!selBounds &&
+                        displayIndex >= selBounds.top &&
+                        displayIndex <= selBounds.bottom &&
+                        styles.headerSelected,
+                      drop &&
+                        drop.kind === 'row' &&
+                        drop.id === row.id &&
+                        (drop.after ? styles.dropAfterY : styles.dropBeforeY),
+                    )}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData('text/x-sheet-row', row.id);
+                      // eslint-disable-next-line no-param-reassign
+                      event.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(event) => {
+                      if (event.dataTransfer.types.includes('text/x-sheet-row')) {
+                        event.preventDefault();
+                        setDrop({
+                          kind: 'row',
+                          id: row.id,
+                          after: isAfterMidpoint(event, false),
+                        });
                       }
-                      onPointerDown={(event) => handleCellPointerDown(event, row.id, column.id)}
-                      onClick={(event) => handleCellClick(event, row.id, column.id)}
-                      onDoubleClick={() => startEditing()}
-                    >
-                      {column.type === 'checkbox' ? (
-                        <label className={styles.checkboxLabel} htmlFor={`cell-checkbox-${key}`}>
-                          <input
-                            id={`cell-checkbox-${key}`}
-                            type="checkbox"
-                            checked={value === true}
+                    }}
+                    onDrop={(event) => {
+                      const draggedId = event.dataTransfer.getData('text/x-sheet-row');
+
+                      if (draggedId && draggedId !== row.id) {
+                        event.preventDefault();
+                        moveRow(
+                          doc,
+                          draggedId,
+                          getDropIndex(
+                            rows.map((item) => item.id),
+                            draggedId,
+                            row.id,
+                            isAfterMidpoint(event, false),
+                          ),
+                        );
+                      }
+
+                      setDrop(null);
+                    }}
+                    onDragEnd={handleDragEnd}
+                  >
+                    {hiddenRuns &&
+                      ['above', 'below']
+                        .filter((side) => hiddenRuns[side])
+                        .map((side) => (
+                          <button
+                            key={side}
+                            type="button"
                             disabled={!canWrite}
-                            aria-label={column.name}
-                            className={styles.checkbox}
-                            onClick={(event) => event.stopPropagation()}
-                            onChange={(event) => {
-                              select(row.id, column.id);
-                              setCell(doc, row.id, column.id, event.target.checked);
-                            }}
-                          />
-                        </label>
-                      ) : (
-                        !isEditing && (
-                          <CellValue
+                            title={t('common.showHiddenRows', { count: hiddenRuns[side].length })}
+                            aria-label={t('common.showHiddenRows', {
+                              count: hiddenRuns[side].length,
+                            })}
+                            className={classNames(
+                              styles.hiddenMarker,
+                              side === 'above'
+                                ? styles.hiddenMarkerAbove
+                                : styles.hiddenMarkerBelow,
+                            )}
+                            onClick={() => handleShowRows(hiddenRuns[side])}
+                          >
+                            {side === 'above' ? '▴' : '▾'}
+                          </button>
+                        ))}
+                    <div className={styles.rowHeaderInner}>
+                      <button
+                        type="button"
+                        aria-label={t('common.selectRow', {
+                          number: rowNumber,
+                        })}
+                        className={styles.rowNumber}
+                        onClick={(event) => selectRow(row.id, event.shiftKey)}
+                      >
+                        {rowNumber}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t('common.rowActions', {
+                          number: rowNumber,
+                        })}
+                        className={classNames(styles.headerMenuButton, styles.rowMenuButton)}
+                        onClick={(event) =>
+                          setRowMenu({
+                            rowId: row.id,
+                            rect: event.currentTarget.getBoundingClientRect(),
+                          })
+                        }
+                      >
+                        ⋯
+                      </button>
+                    </div>
+                  </div>
+                  {columns.map((column, index) => {
+                    const block = mergeLayout.blockAt(displayIndex, index);
+
+                    // A cell covered by a merge is drawn by the merge's top-left cell
+                    if (block && (block.top !== displayIndex || block.left !== index)) {
+                      return null;
+                    }
+
+                    const key = `${row.id}:${column.id}`;
+                    const isActive =
+                      !!activeCell && activeCell.rowId === row.id && activeCell.colId === column.id;
+                    const isEditing = isActive && !!editing;
+                    const isSelected = isMulti && isInBounds(rangeBounds, displayIndex, index);
+                    const remoteUser = remoteByCell[key];
+                    const value = row.cells[column.id];
+                    const bottom = block ? block.bottom : displayIndex;
+                    const right = block ? block.right : index;
+
+                    // Placed explicitly: the cells after it flow around the block
+                    const mergeStyle = block && {
+                      gridRow: `${displayIndex + 2} / span ${block.bottom - block.top + 1}`,
+                      gridColumn: `${index + 2} / span ${block.right - block.left + 1}`,
+                      height: 'auto',
+                    };
+
+                    return (
+                      // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+                      <div
+                        key={column.id}
+                        role="gridcell"
+                        tabIndex={-1}
+                        aria-selected={isActive}
+                        data-cell={key}
+                        data-row-id={row.id}
+                        data-col-id={column.id}
+                        className={classNames(
+                          styles.cell,
+                          index === 0 && right === 0 && styles.frozen,
+                          !!block && styles.cellMerged,
+                          isSelected && !isActive && styles.cellSelected,
+                          isSelected && displayIndex === rangeBounds.top && styles.rangeTop,
+                          isSelected && bottom === rangeBounds.bottom && styles.rangeBottom,
+                          isSelected && index === rangeBounds.left && styles.rangeLeft,
+                          isSelected && right === rangeBounds.right && styles.rangeRight,
+                          isActive && styles.cellActive,
+                          !!remoteUser && styles.cellRemote,
+                        )}
+                        style={
+                          mergeStyle || remoteUser
+                            ? {
+                                ...mergeStyle,
+                                ...(remoteUser && { '--remote-color': remoteUser.color }),
+                              }
+                            : undefined
+                        }
+                        onPointerDown={(event) => handleCellPointerDown(event, row.id, column.id)}
+                        onClick={(event) => handleCellClick(event, row.id, column.id)}
+                        onDoubleClick={() => startEditing()}
+                      >
+                        {column.type === 'checkbox' ? (
+                          <label className={styles.checkboxLabel} htmlFor={`cell-checkbox-${key}`}>
+                            <input
+                              id={`cell-checkbox-${key}`}
+                              type="checkbox"
+                              checked={value === true}
+                              disabled={!canWrite}
+                              aria-label={column.name}
+                              className={styles.checkbox}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={(event) => {
+                                select(row.id, column.id);
+                                setCell(doc, row.id, column.id, event.target.checked);
+                              }}
+                            />
+                          </label>
+                        ) : (
+                          !isEditing && (
+                            <CellValue
+                              column={column}
+                              value={value}
+                              users={users}
+                              language={i18n.language}
+                            />
+                          )
+                        )}
+                        {isEditing && (
+                          <CellEditor
+                            sheetId={sheetId}
                             column={column}
                             value={value}
                             users={users}
-                            language={i18n.language}
+                            initialText={editing.initialText}
+                            onCommit={handleCommit}
+                            onCancel={handleCancelEdit}
                           />
-                        )
-                      )}
-                      {isEditing && (
-                        <CellEditor
-                          sheetId={sheetId}
-                          column={column}
-                          value={value}
-                          users={users}
-                          initialText={editing.initialText}
-                          onCommit={handleCommit}
-                          onCancel={handleCancelEdit}
-                        />
-                      )}
-                      {remoteUser && <span className={styles.remoteLabel}>{remoteUser.name}</span>}
-                    </div>
-                  );
-                })}
-                <div className={styles.cellFiller} />
-              </div>
-            );
-          })}
+                        )}
+                        {remoteUser && (
+                          <span className={styles.remoteLabel}>{remoteUser.name}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className={styles.cellFiller} />
+                </div>
+              );
+            })}
+          </div>
+          {canWrite && (
+            <button
+              type="button"
+              disabled={rows.length >= MAX_ROWS}
+              className={styles.newRow}
+              onClick={() => handleAddRow(null)}
+            >
+              + {t('action.newRow')}
+            </button>
+          )}
         </div>
-        {canWrite && (
-          <button
-            type="button"
-            disabled={rows.length >= MAX_ROWS}
-            className={styles.newRow}
-            onClick={() => handleAddRow(null)}
-          >
-            + {t('action.newRow')}
-          </button>
-        )}
+        <JumpToBottomButton scrollerRef={scrollerRef} />
       </div>
       {menuColumn && (
         <ColumnMenu

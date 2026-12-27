@@ -668,6 +668,7 @@ export default {
       emptyTrash_title: 'Empty Trash',
       import: 'Import',
       join: 'Join',
+      jumpToBottom: 'Jump to bottom',
       leave: 'Leave',
       leaveBoard: 'Leave board',
       leaveProject: 'Leave project',

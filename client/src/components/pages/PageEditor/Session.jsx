@@ -26,6 +26,9 @@ import { push } from '../../../lib/redux-router';
 import selectors from '../../../selectors';
 import Config from '../../../constants/Config';
 import entryActions from '../../../entry-actions';
+import actions from '../../../actions';
+import api from '../../../api';
+import { getAuthHeaders } from '../../../embed/credential';
 import PageCollabProvider from '../../../utils/page-collab-provider';
 import Markdown from '../../common/Markdown';
 import Presence from './Presence';
@@ -37,7 +40,7 @@ import {
 } from './comment-plugin';
 import { createCollabExtension, historyOptions, refreshEditable } from './collab-extension';
 import { applyEditorOpenCuts, isSameCuts, setAllEditorCutsOpen } from './cut-state-plugin';
-import { createToolbars } from './toolbar-preset';
+import { createToolbars, getToolbarState, runToolbarAction } from './toolbar-preset';
 import { insertReference } from './reference-plugin';
 import ReferencePicker from './ReferencePicker';
 import { getUserColor } from './user-color';
@@ -47,6 +50,12 @@ import styles from './PageEditor.module.scss';
 const FRAGMENT_NAME = 'prosemirror';
 const SNAPSHOT_DELAY = 3000;
 const MAX_CONTENT_LENGTH = 1048576;
+const SAVE_POLL_DELAY = 100;
+
+const sleep = (delay) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, delay);
+  });
 
 const encodeSnapshot = (doc) => {
   const bytes = Y.encodeSnapshot(Y.snapshot(doc));
@@ -85,6 +94,10 @@ const Session = React.forwardRef(
       onSelectionChange,
       onReset,
       onWriteDenied,
+      isBare,
+      onSynced,
+      onReferenceOpen,
+      onUnsentDropped,
     },
     ref,
   ) => {
@@ -135,6 +148,19 @@ const Session = React.forwardRef(
     const onSelectionChangeRef = useRef(onSelectionChange);
     onSelectionChangeRef.current = onSelectionChange;
 
+    const onSyncedRef = useRef(onSynced);
+    onSyncedRef.current = onSynced;
+
+    const onReferenceOpenRef = useRef(onReferenceOpen);
+    onReferenceOpenRef.current = onReferenceOpen;
+
+    const onUnsentDroppedRef = useRef(onUnsentDropped);
+    onUnsentDroppedRef.current = onUnsentDropped;
+
+    // Local edits not yet saved by `save` (the embedded page's close), and their count
+    const hasLocalEditsRef = useRef(false);
+    const editsCountRef = useRef(0);
+
     const shareOpenCuts = useCallback(
       (nextOpenCuts) => {
         if (canWriteRef.current && !isSameCuts(nextOpenCuts, openCutsRef.current || [])) {
@@ -176,11 +202,15 @@ const Session = React.forwardRef(
             getOpenCuts: () => openCutsRef.current,
             onOpenCutsChange: (nextOpenCuts) => shareOpenCutsRef.current(nextOpenCuts),
             onCutsChange: (total) => onCutsChangeRef.current(total),
+            isArrowTapHandled: isBare,
           },
           references: {
             basePath: Config.BASE_PATH,
+            isTapHandled: isBare,
             onOpen: (path, isNewTab) => {
-              if (isNewTab) {
+              if (onReferenceOpenRef.current) {
+                onReferenceOpenRef.current(path);
+              } else if (isNewTab) {
                 window.open(path, '_blank', 'noopener');
               } else {
                 dispatch(push(path));
@@ -194,7 +224,7 @@ const Session = React.forwardRef(
             onSelectionChange: (selection) => onSelectionChangeRef.current(selection),
           },
         }),
-      [fragment, awareness, dispatch],
+      [fragment, awareness, dispatch, isBare],
     );
 
     // Set once the editor exists: the menu entries are built before it
@@ -203,6 +233,7 @@ const Session = React.forwardRef(
     const { toolbarsPreset, commandMenuActions } = useMemo(
       () =>
         createToolbars({
+          isBare,
           titles: {
             card: () => t('common.card'),
             board: () => t('common.board'),
@@ -215,7 +246,7 @@ const Session = React.forwardRef(
             }
           },
         }),
-      [t],
+      [t, isBare],
     );
 
     const editor = useMarkdownEditor({
@@ -230,7 +261,7 @@ const Session = React.forwardRef(
       initial: {
         markup: '',
         mode: 'wysiwyg',
-        toolbarVisible: canWrite,
+        toolbarVisible: canWrite && !isBare,
       },
       wysiwygConfig: {
         extensions: extension,
@@ -278,9 +309,106 @@ const Session = React.forwardRef(
       [getView],
     );
 
+    // `content` of the document as it is now, or null when there is nothing to send. `isForced`: also
+    // when it looks like what the page has (the store holds what was sent, not what arrived).
+    const buildSnapshot = useCallback(
+      (isForced) => {
+        const markdown = editor.getValue().trim() || null;
+        const docSnapshot = encodeSnapshot(doc);
+
+        if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
+          return null;
+        }
+
+        if (!isForced && markdown === (contentRef.current || null)) {
+          return null;
+        }
+
+        return {
+          content: markdown,
+          fromCollab: true,
+          docSnapshot,
+        };
+      },
+      [doc, editor],
+    );
+
+    // Resolves to true once the server has all local changes and the markdown snapshot of them,
+    // false when that is not the case by `deadline`
+    const save = useCallback(
+      async (deadline) => {
+        if (!canWriteRef.current) {
+          return true;
+        }
+
+        // Polls until everything is saved: one step after the other
+        /* eslint-disable no-await-in-loop */
+        for (;;) {
+          const provider = providerRef.current;
+          const hasUnsentChanges = !!provider && provider.hasUnsentChanges();
+
+          if (!hasLocalEditsRef.current && !hasUnsentChanges) {
+            return true;
+          }
+
+          if (provider && provider.isSettled()) {
+            const editsCount = editsCountRef.current;
+            const snapshot = buildSnapshot(true);
+            let isSaved = !snapshot; // too long for `content`: the document itself is saved
+
+            if (snapshot) {
+              try {
+                const { item } = await Promise.race([
+                  api.updatePage(
+                    pageId,
+                    snapshot,
+                    getAuthHeaders(selectors.selectAccessToken(store.getState())),
+                  ),
+                  sleep(Math.max(0, deadline - Date.now())).then(() => Promise.reject()),
+                ]);
+
+                dispatch(actions.updatePage.success(item));
+                isSaved = true;
+              } catch {
+                /* empty: tried again below */
+              }
+            }
+
+            if (isSaved && editsCount === editsCountRef.current) {
+              hasLocalEditsRef.current = false;
+              return true;
+            }
+          }
+
+          if (Date.now() >= deadline) {
+            return false;
+          }
+
+          await sleep(SAVE_POLL_DELAY);
+        }
+        /* eslint-enable no-await-in-loop */
+      },
+      [pageId, store, dispatch, buildSnapshot],
+    );
+
     useImperativeHandle(
       ref,
       () => ({
+        save,
+        // Leaves the session (what is pending is sent first)
+        leave: () => (providerRef.current ? providerRef.current.destroy() : Promise.resolve()),
+        rejoin: () => providerRef.current && providerRef.current.rejoin(),
+        hasUnsentChanges: () => !!providerRef.current && providerRef.current.hasUnsentChanges(),
+        getView,
+        runAction: (name) => runToolbarAction(editor.wysiwygEditor, name),
+        getToolbarState: () => getToolbarState(editor.wysiwygEditor),
+        openReference: (type) => {
+          const view = getView();
+
+          if (view) {
+            setReference({ type, rect: view.coordsAtPos(view.state.selection.from) });
+          }
+        },
         setAllCutsOpen: (isOpen) => {
           const view = getView();
 
@@ -304,7 +432,7 @@ const Session = React.forwardRef(
           return view ? scrollToComment(view, comment) : false;
         },
       }),
-      [getView, shareOpenCuts],
+      [getView, shareOpenCuts, save, editor],
     );
 
     // Redraw the highlights of the comments
@@ -346,29 +474,23 @@ const Session = React.forwardRef(
       let hasChanges = false;
       let timeout = null;
 
-      const buildSnapshot = () => {
-        const markdown = editor.getValue().trim() || null;
-        const docSnapshot = encodeSnapshot(doc);
-
-        if (markdown && markdown.length > MAX_CONTENT_LENGTH) {
-          return null;
-        }
-
-        if (markdown === (contentRef.current || null)) {
-          return null;
-        }
-
-        return {
-          content: markdown,
-          fromCollab: true,
-          docSnapshot,
-        };
-      };
+      let scheduleSnapshot = null;
 
       const sendSnapshot = () => {
         timeout = null;
 
         if (!hasChanges || !isReady) {
+          return;
+        }
+
+        if (isBare && hasLocalEditsRef.current) {
+          // The embedded page waits for the answer, to know on close what is left to save
+          hasChanges = false;
+          save(Date.now() + SNAPSHOT_DELAY).then((isSaved) => {
+            if (!isSaved) {
+              scheduleSnapshot();
+            }
+          });
           return;
         }
 
@@ -389,7 +511,7 @@ const Session = React.forwardRef(
         }
       };
 
-      const scheduleSnapshot = () => {
+      scheduleSnapshot = () => {
         hasChanges = true;
 
         clearTimeout(timeout);
@@ -428,7 +550,29 @@ const Session = React.forwardRef(
 
         finalSnapshotRef.current = hasChanges && isReady ? buildSnapshot() : null;
       };
-    }, [pageId, canWrite, doc, editor, dispatch]);
+    }, [pageId, canWrite, doc, dispatch, buildSnapshot, save, isBare]);
+
+    useEffect(() => {
+      const handleUpdate = (_, origin) => {
+        if (canWriteRef.current && !(origin instanceof PageCollabProvider)) {
+          hasLocalEditsRef.current = true;
+          editsCountRef.current += 1;
+        }
+      };
+
+      // Building the document from the page's markdown changes nothing
+      const handleInit = () => {
+        hasLocalEditsRef.current = false;
+      };
+
+      doc.on('update', handleUpdate);
+      doc.on('pageInit', handleInit);
+
+      return () => {
+        doc.off('update', handleUpdate);
+        doc.off('pageInit', handleInit);
+      };
+    }, [doc]);
 
     useEffect(() => {
       const handleUpdate = () => {
@@ -447,9 +591,7 @@ const Session = React.forwardRef(
         pageId,
         doc,
         awareness,
-        getHeaders: () => ({
-          Authorization: `Bearer ${selectors.selectAccessToken(store.getState())}`,
-        }),
+        getHeaders: () => getAuthHeaders(selectors.selectAccessToken(store.getState())),
         onSynced: ({ needsInit }) => {
           const view = getView();
 
@@ -475,6 +617,7 @@ const Session = React.forwardRef(
 
           setIsEmpty(fragment.length === 0);
           setIsSynced(true);
+          onSyncedRef.current({ canWrite });
         },
         onWriteDenied,
         onReset,
@@ -489,8 +632,16 @@ const Session = React.forwardRef(
 
         providerRef.current = null;
 
+        // Ended with changes the server does not have, and not because it replaced the document:
+        // the next session may not be allowed to send them (write access removed)
+        const hasUnsentChanges = !provider.isDiscarded && provider.hasUnsentChanges();
+
         provider.destroy().then((isAcknowledged) => {
-          if (isAcknowledged && finalSnapshot) {
+          if (hasUnsentChanges && (!isAcknowledged || !provider.canWrite)) {
+            if (onUnsentDroppedRef.current) {
+              onUnsentDroppedRef.current();
+            }
+          } else if (isAcknowledged && finalSnapshot) {
             dispatch(entryActions.updatePage(pageId, finalSnapshot));
           }
         });
@@ -554,6 +705,7 @@ const Session = React.forwardRef(
             type={reference.type}
             projectId={projectId}
             rect={reference.rect}
+            isDocked={isBare}
             onSelect={handleReferenceSelect}
             onClose={handleReferenceClose}
           />
@@ -574,6 +726,10 @@ Session.propTypes = {
   onSelectionChange: PropTypes.func,
   onReset: PropTypes.func.isRequired,
   onWriteDenied: PropTypes.func.isRequired,
+  isBare: PropTypes.bool,
+  onSynced: PropTypes.func,
+  onReferenceOpen: PropTypes.func,
+  onUnsentDropped: PropTypes.func,
 };
 
 Session.defaultProps = {
@@ -582,6 +738,10 @@ Session.defaultProps = {
   activeCommentId: null,
   onCommentClick: () => {},
   onSelectionChange: () => {},
+  isBare: false,
+  onSynced: () => {},
+  onReferenceOpen: undefined,
+  onUnsentDropped: undefined,
 };
 
 export default Session;

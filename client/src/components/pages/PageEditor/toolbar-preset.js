@@ -128,16 +128,65 @@ const orders = {
   ],
 };
 
-// onReference(type: 'card' | 'board'), titles: { card, board }
-// eslint-disable-next-line import/prefer-default-export
-export const createToolbars = ({ onReference, titles }) => {
+// The formatting actions of the embedded page's toolbar (`editor` is the WYSIWYG editor)
+const TOOLBAR_ACTIONS = [
+  'undo',
+  'redo',
+  'bold',
+  'italic',
+  'bulletList',
+  'orderedList',
+  'sinkListItem',
+  'liftListItem',
+];
+
+const HEADINGS = ['heading1', 'heading2', 'heading3'];
+
+const getItem = (name) => items[ActionName[name]].wysiwyg;
+
+// { [name]: { isActive, isEnabled } }, plus `heading`
+export const getToolbarState = (editor) => ({
+  ...Object.fromEntries(
+    TOOLBAR_ACTIONS.map((name) => [
+      name,
+      {
+        isActive: !!getItem(name).isActive(editor),
+        isEnabled: !!getItem(name).isEnable(editor),
+      },
+    ]),
+  ),
+  heading: {
+    isActive: HEADINGS.some((name) => getItem(name).isActive(editor)),
+    isEnabled: true,
+  },
+});
+
+// `heading` cycles: text, the three heading levels, text
+export const runToolbarAction = (editor, name) => {
+  if (name === 'heading') {
+    const level = HEADINGS.findIndex((heading) => getItem(heading).isActive(editor));
+    getItem(HEADINGS[level + 1] || 'paragraph').exec(editor);
+    return;
+  }
+
+  // Pressing the button of the current list again takes the line out of it
+  if ((name === 'bulletList' || name === 'orderedList') && getItem(name).isActive(editor)) {
+    getItem('liftListItem').exec(editor);
+    return;
+  }
+
+  getItem(name).exec(editor);
+};
+
+// onReference(type: 'card' | 'board'), titles: { card, board }, isBare: no selection toolbar
+export const createToolbars = ({ onReference, titles, isBare }) => {
   const toolbarsPreset = {
     items: {
       ...items,
       [CARD_REFERENCE]: makeReferenceItem(CARD_REFERENCE, titles.card, CardIcon, onReference),
       [BOARD_REFERENCE]: makeReferenceItem(BOARD_REFERENCE, titles.board, BoardIcon, onReference),
     },
-    orders,
+    orders: isBare ? { ...orders, [ToolbarName.wysiwygSelection]: [] } : orders,
   };
 
   return {

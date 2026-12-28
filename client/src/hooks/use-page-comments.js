@@ -9,6 +9,7 @@ import { useSelector, useStore } from 'react-redux';
 import api from '../api';
 import socket from '../api/socket';
 import selectors from '../selectors';
+import { getAuthHeaders } from '../embed/credential';
 import { buildThreads, removeComments, upsertComment } from '../utils/page-comments';
 
 /*
@@ -35,9 +36,7 @@ export default (pageId) => {
   pageIdRef.current = pageId;
 
   const getHeaders = useCallback(
-    () => ({
-      Authorization: `Bearer ${selectors.selectAccessToken(store.getState())}`,
-    }),
+    () => getAuthHeaders(selectors.selectAccessToken(store.getState())),
     [store],
   );
 

@@ -15,7 +15,8 @@ import { push } from '../../../lib/redux-router';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import usePageComments from '../../../hooks/use-page-comments';
-import { PageCommentStatuses, isOpenThread } from '../../../utils/page-comments';
+import useCommentActions from '../../../hooks/use-comment-actions';
+import { isOpenThread } from '../../../utils/page-comments';
 import Paths from '../../../constants/Paths';
 import PageChromeContext from '../PageChromeContext';
 import PageEditor from '../PageEditor';
@@ -226,76 +227,25 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
     }
   }, []);
 
-  // The handlers below resolve to false when the request failed, so the writer keeps their text
-  const handleCommentCreate = useCallback(
-    async (data) => {
-      try {
-        const comment = await createComment({
-          ...data,
-          quotedText: draft.quotedText,
-          anchor: draft.anchor,
-        });
+  const handleCommentCreated = useCallback((comment) => {
+    setDraft(null);
+    setActiveCommentId(comment.id);
+  }, []);
 
-        setDraft(null);
-        setActiveCommentId(comment.id);
-      } catch {
-        return false;
-      }
+  const handleSuggestionStale = useCallback(() => {
+    // eslint-disable-next-line no-alert
+    window.alert(t('common.suggestionTextChanged'));
+  }, [t]);
 
-      return true;
-    },
-    [draft, createComment],
-  );
-
-  const handleCommentReply = useCallback(
-    async (parentId, body) => {
-      try {
-        await createComment({ parentId, body });
-      } catch {
-        return false;
-      }
-
-      return true;
-    },
-    [createComment],
-  );
-
-  const handleCommentStatusChange = useCallback(
-    async (commentId, status) => {
-      try {
-        await updateComment(commentId, { status });
-      } catch {
-        /* empty: the thread keeps its status */
-      }
-    },
-    [updateComment],
-  );
-
-  const handleSuggestionApply = useCallback(
-    async (thread) => {
-      const result = editorRef.current ? editorRef.current.applySuggestion(thread) : 'missing';
-
-      if (result !== 'ok') {
-        // eslint-disable-next-line no-alert
-        window.alert(t('common.suggestionTextChanged'));
-        return;
-      }
-
-      await handleCommentStatusChange(thread.id, PageCommentStatuses.APPLIED);
-    },
-    [t, handleCommentStatusChange],
-  );
-
-  const handleCommentDelete = useCallback(
-    async (commentId) => {
-      try {
-        await deleteComment(commentId);
-      } catch {
-        /* empty: the comment stays */
-      }
-    },
-    [deleteComment],
-  );
+  const commentActions = useCommentActions({
+    editorRef,
+    draft,
+    createComment,
+    updateComment,
+    deleteComment,
+    onCreated: handleCommentCreated,
+    onSuggestionStale: handleSuggestionStale,
+  });
 
   useEffect(() => {
     setCutsTotal(0);
@@ -441,12 +391,12 @@ const PageContent = React.memo(({ id, isDrawerOpened, onDrawerToggle }) => {
               canComment={!!canComment}
               canResolve={!!canEdit}
               onActivate={handleThreadActivate}
-              onCreate={handleCommentCreate}
+              onCreate={commentActions.handleCreate}
               onDraftCancel={() => setDraft(null)}
-              onReply={handleCommentReply}
-              onStatusChange={handleCommentStatusChange}
-              onApply={handleSuggestionApply}
-              onDelete={handleCommentDelete}
+              onReply={commentActions.handleReply}
+              onStatusChange={commentActions.handleStatusChange}
+              onApply={commentActions.handleApply}
+              onDelete={commentActions.handleDelete}
               onClose={handleCommentsClose}
             />
           )}

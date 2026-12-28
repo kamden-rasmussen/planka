@@ -214,3 +214,76 @@ describe.each(['page', 'sheet'])('CollabProvider (%s)', (type) => {
     await provider.destroy();
   });
 });
+
+describe('CollabProvider unsent changes', () => {
+  test('a provider that only received has none, also while disconnected', async () => {
+    mockServer();
+    const { provider } = createProvider('page', 'u1');
+
+    await provider.start();
+    await sleep(120);
+    getHandler('disconnect')();
+
+    expect(provider.hasUnsentChanges()).toBe(false);
+
+    await provider.destroy();
+  });
+
+  test('a local edit is unsent until the server acknowledged it', async () => {
+    mockServer();
+    const { doc, provider } = createProvider('page', 'u2');
+
+    await provider.start();
+    doc.getMap('m').set('k', 'v');
+
+    expect(provider.hasUnsentChanges()).toBe(true);
+
+    await sleep(120);
+    getHandler('disconnect')();
+
+    expect(provider.hasUnsentChanges()).toBe(false);
+
+    await provider.destroy();
+  });
+
+  test('an edit made while disconnected stays unsent', async () => {
+    mockServer();
+    const { doc, provider } = createProvider('page', 'u3');
+
+    await provider.start();
+    await sleep(120);
+    getHandler('disconnect')();
+    doc.getMap('m').set('k', 'v');
+
+    expect(provider.hasUnsentChanges()).toBe(true);
+
+    await provider.destroy();
+  });
+
+  test('stays unsent when write access is gone on the rejoin', async () => {
+    mockServer();
+    const { doc, provider } = createProvider('page', 'u4');
+
+    await provider.start();
+    await sleep(120);
+    getHandler('disconnect')();
+    doc.getMap('m').set('k', 'v');
+
+    socket.post.mockImplementation(() =>
+      Promise.resolve({
+        item: {
+          state: encode(Y.encodeStateAsUpdate(new Y.Doc())),
+          stateVector: encode(Y.encodeStateVector(new Y.Doc())),
+          awareness: null,
+          needsInit: false,
+          canWrite: false,
+        },
+      }),
+    );
+    await provider.join();
+
+    expect(provider.hasUnsentChanges()).toBe(true);
+
+    await provider.destroy();
+  });
+});

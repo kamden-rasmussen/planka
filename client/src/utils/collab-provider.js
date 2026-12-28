@@ -115,6 +115,8 @@ export default class CollabProvider {
     this.inflightUpdates = new Set();
     // The server may miss local changes: a request failed or the connection was lost
     this.isDirty = false;
+    // Local changes the server has not acknowledged
+    this.isModified = false;
     // The document was replaced or is gone: what was not sent is obsolete
     this.isDiscarded = false;
     this.isReady = false;
@@ -158,6 +160,7 @@ export default class CollabProvider {
 
       if (unsentState) {
         Y.applyUpdate(this.doc, unsentState, this);
+        this.isModified = true;
       }
 
       this.isReady = true;
@@ -175,6 +178,20 @@ export default class CollabProvider {
       this.batchTimeout === null &&
       this.inflightUpdates.size === 0
     );
+  }
+
+  // True while the server does not have (all of) the local changes. False for a provider that only
+  // received, also while disconnected.
+  hasUnsentChanges() {
+    this.checkUnsentChanges();
+    return this.isModified;
+  }
+
+  checkUnsentChanges() {
+    // Without write access nothing is sent: what was changed before stays unsent
+    if (this.canWrite && this.isSettled()) {
+      this.isModified = false;
+    }
   }
 
   // Sends what is pending, waits for it to be acknowledged and only then leaves (a leave sent
@@ -297,6 +314,7 @@ export default class CollabProvider {
             this.pendingUpdates.push(update);
           } else {
             this.isDirty = false;
+            this.isModified = false;
           }
         } else {
           this.isDirty = false;
@@ -363,6 +381,10 @@ export default class CollabProvider {
   }
 
   handleDocUpdate(update, origin) {
+    if (origin !== this) {
+      this.isModified = true;
+    }
+
     if (origin === this || !this.isJoined || !this.canWrite) {
       return;
     }
@@ -419,6 +441,7 @@ export default class CollabProvider {
       })
       .finally(() => {
         this.inflightUpdates.delete(promise);
+        this.checkUnsentChanges();
       });
 
     this.inflightUpdates.add(promise);

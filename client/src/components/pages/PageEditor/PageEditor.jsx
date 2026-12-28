@@ -28,6 +28,11 @@ const PageEditor = React.forwardRef(
       onCutsChange,
       onCommentClick,
       onSelectionChange,
+      isBare,
+      onSynced,
+      onReferenceOpen,
+      onWriteLost,
+      onUnavailable,
     },
     ref,
   ) => {
@@ -39,9 +44,19 @@ const PageEditor = React.forwardRef(
 
     const isWritable = canWrite && !isWriteDenied;
 
+    const onWriteLostRef = React.useRef(onWriteLost);
+    onWriteLostRef.current = onWriteLost;
+
+    const onUnavailableRef = React.useRef(onUnavailable);
+    onUnavailableRef.current = onUnavailable;
+
     const handleReset = useCallback((nextIsUnavailable) => {
       if (nextIsUnavailable) {
         setIsUnavailable(true);
+
+        if (onUnavailableRef.current) {
+          onUnavailableRef.current();
+        }
       } else {
         setSessionIndex((prevSessionIndex) => prevSessionIndex + 1);
       }
@@ -49,11 +64,17 @@ const PageEditor = React.forwardRef(
 
     const handleWriteDenied = useCallback(() => {
       setIsWriteDenied(true);
+
+      if (onWriteLostRef.current) {
+        onWriteLostRef.current();
+      }
     }, []);
 
     useImperativeHandle(
       ref,
       () => ({
+        // The co-editing session, for the embedded page (saving, its own toolbar)
+        getSession: () => sessionRef.current,
         setAllCutsOpen: (isOpen) => sessionRef.current && sessionRef.current.setAllCutsOpen(isOpen),
         getSelectionAnchor: () =>
           sessionRef.current ? sessionRef.current.getSelectionAnchor() : null,
@@ -90,6 +111,10 @@ const PageEditor = React.forwardRef(
           onSelectionChange={onSelectionChange}
           onReset={handleReset}
           onWriteDenied={handleWriteDenied}
+          isBare={isBare}
+          onSynced={onSynced}
+          onReferenceOpen={onReferenceOpen}
+          onUnsentDropped={onWriteLost}
         />
       </ThemeProvider>
     );
@@ -105,6 +130,11 @@ PageEditor.propTypes = {
   onCutsChange: PropTypes.func.isRequired,
   onCommentClick: PropTypes.func,
   onSelectionChange: PropTypes.func,
+  isBare: PropTypes.bool, // no toolbars of its own (the embedded page has its own)
+  onSynced: PropTypes.func,
+  onReferenceOpen: PropTypes.func,
+  onWriteLost: PropTypes.func,
+  onUnavailable: PropTypes.func,
 };
 
 PageEditor.defaultProps = {
@@ -113,6 +143,11 @@ PageEditor.defaultProps = {
   activeCommentId: null,
   onCommentClick: undefined,
   onSelectionChange: undefined,
+  isBare: false,
+  onSynced: undefined,
+  onReferenceOpen: undefined,
+  onWriteLost: undefined,
+  onUnavailable: undefined,
 };
 
 export default React.memo(PageEditor);

@@ -92,12 +92,13 @@ const TabBar = React.memo(
     onRename,
     onMove,
     onDelete,
+    isButtonTabs,
   }) => {
     const [t] = useTranslation();
     const [renamingId, setRenamingId] = useState(null);
 
-    // A new tab starts in rename mode once it is open
-    const isAddPendingRef = useRef(false);
+    // A new tab starts in rename mode once it is open: the tabs there were before adding it
+    const tabIdsBeforeAddRef = useRef(null);
     const listRef = useRef(null);
 
     const ActionsPopup = usePopup(ActionsStep);
@@ -110,8 +111,13 @@ const TabBar = React.memo(
     useEffect(() => {
       const activeTab = tabs.find((tab) => tab.id === activeId);
 
-      if (isAddPendingRef.current && activeTab && !activeTab.isOwner && activeTab.isPersisted) {
-        isAddPendingRef.current = false;
+      if (
+        tabIdsBeforeAddRef.current &&
+        activeTab &&
+        !tabIdsBeforeAddRef.current.has(activeTab.id) &&
+        activeTab.isPersisted
+      ) {
+        tabIdsBeforeAddRef.current = null;
         setRenamingId(activeId);
       }
 
@@ -128,7 +134,7 @@ const TabBar = React.memo(
     }, [tabs, activeId]);
 
     const handleAddClick = useCallback(() => {
-      isAddPendingRef.current = true;
+      tabIdsBeforeAddRef.current = new Set(tabs.map((tab) => tab.id));
 
       onAdd({
         name: getNewTabName(
@@ -258,7 +264,18 @@ const TabBar = React.memo(
                 data-tab-id={tab.id}
                 className={classNames(styles.tab, isActive && styles.tabActive)}
               >
-                {tab.isPersisted ? (
+                {tab.isPersisted && isButtonTabs && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={styles.tabButton}
+                    onClick={() => onSelect(tab.id)}
+                  >
+                    {label}
+                  </button>
+                )}
+                {tab.isPersisted && !isButtonTabs && (
                   <Link
                     to={getPath(tab.id)}
                     role="tab"
@@ -270,7 +287,8 @@ const TabBar = React.memo(
                   >
                     {label}
                   </Link>
-                ) : (
+                )}
+                {!tab.isPersisted && (
                   <span role="tab" aria-selected={isActive} className={styles.tabButton}>
                     {label}
                   </span>
@@ -318,6 +336,11 @@ TabBar.propTypes = {
   onRename: PropTypes.func.isRequired,
   onMove: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
+  isButtonTabs: PropTypes.bool, // the embedded page: switching tabs is not navigation
+};
+
+TabBar.defaultProps = {
+  isButtonTabs: false,
 };
 
 export default TabBar;

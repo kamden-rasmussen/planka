@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import selectors from '../../../selectors';
 import Paths from '../../../constants/Paths';
+import { getAuthHeaders } from '../../../embed/credential';
 
 import styles from './ReferencePicker.module.scss';
 
@@ -20,7 +21,7 @@ const WIDTH = 320;
 const HEIGHT = 320;
 
 // Search box at the cursor to choose the card or board a "/card" or "/board" refers to
-const ReferencePicker = React.memo(({ type, projectId, rect, onSelect, onClose }) => {
+const ReferencePicker = React.memo(({ type, projectId, rect, isDocked, onSelect, onClose }) => {
   const boards = useSelector(selectors.selectReferenceBoards);
   const store = useStore();
   const [t] = useTranslation();
@@ -52,9 +53,7 @@ const ReferencePicker = React.memo(({ type, projectId, rect, onSelect, onClose }
             projectId,
             ...(cleanSearch && { search: cleanSearch }),
           },
-          {
-            Authorization: `Bearer ${selectors.selectAccessToken(store.getState())}`,
-          },
+          getAuthHeaders(selectors.selectAccessToken(store.getState())),
         ));
       } catch {
         /* empty: nothing to choose */
@@ -147,12 +146,19 @@ const ReferencePicker = React.memo(({ type, projectId, rect, onSelect, onClose }
   return (
     <div
       ref={wrapperRef}
-      className={styles.wrapper}
+      className={classNames(styles.wrapper, isDocked && styles.docked)}
       data-testid="page-reference-picker"
-      style={{
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)),
-        ...(isAbove ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
-      }}
+      // Docked (the embedded page): the styles keep it in the area above the keyboard
+      style={
+        isDocked
+          ? undefined
+          : {
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)),
+              ...(isAbove
+                ? { bottom: window.innerHeight - rect.top + 4 }
+                : { top: rect.bottom + 4 }),
+            }
+      }
     >
       <input
         autoFocus // eslint-disable-line jsx-a11y/no-autofocus
@@ -178,9 +184,7 @@ const ReferencePicker = React.memo(({ type, projectId, rect, onSelect, onClose }
         ))}
       </div>
       {items.length === 0 && (!isCard || cards) && (
-        <div className={styles.empty}>
-          {t(isCard ? 'common.noCardsFound' : 'common.noBoards')}
-        </div>
+        <div className={styles.empty}>{t(isCard ? 'common.noCardsFound' : 'common.noBoards')}</div>
       )}
     </div>
   );
@@ -194,12 +198,14 @@ ReferencePicker.propTypes = {
     bottom: PropTypes.number.isRequired,
     left: PropTypes.number.isRequired,
   }).isRequired,
+  isDocked: PropTypes.bool,
   onSelect: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };
 
 ReferencePicker.defaultProps = {
   projectId: undefined,
+  isDocked: false,
 };
 
 export default ReferencePicker;

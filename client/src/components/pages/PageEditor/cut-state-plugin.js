@@ -5,6 +5,8 @@
 
 import { Plugin, PluginKey } from '@gravity-ui/markdown-editor/pm/state'; // eslint-disable-line import/no-unresolved
 
+import { isArrowTap } from '../../../embed/layout';
+
 /*
  * Shared open state of YFM cut blocks inside the editor (the page's `openCuts`, followed live by
  * everyone reading the page, e.g. the mobile presenter view). Open state is a class toggled by
@@ -75,9 +77,71 @@ export const isSameCuts = (a, b) => {
   return set.size === new Set(b).size && b.every((cutKey) => set.has(cutKey));
 };
 
+// Touch screens: a tap on the arrow of a section opens or closes it without focusing the editor
+// (which would bring up the keyboard). Returns the cleanup.
+const bindArrowTaps = (dom, onToggle) => {
+  let start = null;
+
+  const getTitle = (event) => {
+    const title = event.target.closest && event.target.closest(TITLE_SELECTOR);
+    return title && !event.target.closest(TITLE_INNER_SELECTOR) ? title : null;
+  };
+
+  const getPoint = ({ clientX, clientY }) => ({ x: clientX, y: clientY });
+
+  const handleTouchStart = (event) => {
+    start = event.touches.length === 1 && getTitle(event) ? getPoint(event.touches[0]) : null;
+  };
+
+  const handleTouchEnd = (event) => {
+    const title = getTitle(event);
+    const point = start;
+    start = null;
+
+    if (
+      !title ||
+      !point ||
+      !isArrowTap(point, getPoint(event.changedTouches[0]), title.getBoundingClientRect())
+    ) {
+      return;
+    }
+
+    // No emulated mouse events and click: they would focus the editor
+    event.preventDefault();
+    title.parentElement.classList.toggle(OPEN_CLASS);
+    onToggle();
+  };
+
+  // A pointer (trackpad) on the arrow: the click still toggles, the focus does not move
+  const handleMouseDown = (event) => {
+    const title = getTitle(event);
+    const point = getPoint(event);
+
+    if (title && isArrowTap(point, point, title.getBoundingClientRect())) {
+      event.preventDefault();
+    }
+  };
+
+  dom.addEventListener('touchstart', handleTouchStart, { passive: true });
+  dom.addEventListener('touchend', handleTouchEnd);
+  dom.addEventListener('mousedown', handleMouseDown, true);
+
+  return () => {
+    dom.removeEventListener('touchstart', handleTouchStart);
+    dom.removeEventListener('touchend', handleTouchEnd);
+    dom.removeEventListener('mousedown', handleMouseDown, true);
+  };
+};
+
 // getOpenCuts: () => string[] | undefined (undefined while not known yet),
-// onOpenCutsChange: (openCuts) => void, onCutsChange: (total) => void
-export const createCutStatePlugin = ({ getOpenCuts, onOpenCutsChange, onCutsChange }) =>
+// onOpenCutsChange: (openCuts) => void, onCutsChange: (total) => void,
+// isArrowTapHandled: toggle by tapping the arrow without focusing the editor
+export const createCutStatePlugin = ({
+  getOpenCuts,
+  onOpenCutsChange,
+  onCutsChange,
+  isArrowTapHandled,
+}) =>
   new Plugin({
     key,
     view: (view) => {
@@ -128,12 +192,19 @@ export const createCutStatePlugin = ({ getOpenCuts, onOpenCutsChange, onCutsChan
       };
 
       view.dom.addEventListener('click', handleClick);
+      const unbindArrowTaps =
+        isArrowTapHandled &&
+        bindArrowTaps(view.dom, () => onOpenCutsChange(collectEditorOpenCuts(view.dom)));
       sync();
 
       return {
         update: sync,
         destroy: () => {
           view.dom.removeEventListener('click', handleClick);
+
+          if (unbindArrowTaps) {
+            unbindArrowTaps();
+          }
         },
       };
     },

@@ -5,6 +5,8 @@
 
 import { Plugin, PluginKey } from '@gravity-ui/markdown-editor/pm/state'; // eslint-disable-line import/no-unresolved
 
+import { isTap } from '../../../embed/layout';
+
 /*
  * References to cards and boards are ordinary markdown links to their path, so they live in the
  * page markdown like any link. Clicking one opens it in the app, also while editing.
@@ -27,17 +29,46 @@ export const insertReference = (view, { name, path }) => {
   view.focus();
 };
 
-// onOpen(path, isNewTab)
-export const createReferencePlugin = ({ basePath, onOpen }) =>
-  new Plugin({
+// onOpen(path, isNewTab). isTapHandled (touch screens): a tap opens the reference without focusing
+// the editor, which would bring up the keyboard
+export const createReferencePlugin = ({ basePath, onOpen, isTapHandled }) => {
+  let start = null;
+
+  const getPath = (event) => {
+    const element = event.target.closest && event.target.closest('a[href]');
+    const path = element && element.getAttribute('href');
+
+    return isReferencePath(path, basePath) ? path : null;
+  };
+
+  const getPoint = ({ clientX, clientY }) => ({ x: clientX, y: clientY });
+
+  return new Plugin({
     key: referenceKey,
     props: {
       handleDOMEvents: {
-        click: (view, event) => {
-          const element = event.target.closest && event.target.closest('a[href]');
-          const path = element && element.getAttribute('href');
+        touchstart: (view, event) => {
+          start = isTapHandled && getPath(event) ? getPoint(event.touches[0]) : null;
+          return false;
+        },
+        touchend: (view, event) => {
+          const path = start && getPath(event);
+          const point = start;
+          start = null;
 
-          if (!isReferencePath(path, basePath)) {
+          if (!path || !isTap(point, getPoint(event.changedTouches[0]))) {
+            return false;
+          }
+
+          event.preventDefault(); // no click follows
+          onOpen(path, false);
+
+          return true;
+        },
+        click: (view, event) => {
+          const path = getPath(event);
+
+          if (!path) {
             return false;
           }
 
@@ -49,3 +80,4 @@ export const createReferencePlugin = ({ basePath, onOpen }) =>
       },
     },
   });
+};

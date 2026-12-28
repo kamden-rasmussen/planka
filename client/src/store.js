@@ -27,4 +27,7 @@ if (import.meta.env.DEV) {
 
 export default createStore(rootReducer, compose(applyMiddleware(...middlewares)));
 
-sagaMiddleware.run(rootSaga);
+// Run by the entry: the embedded page editor runs its own, smaller saga instead
+export const runRootSaga = () => sagaMiddleware.run(rootSaga);
+
+export const runSaga = (saga, ...args) => sagaMiddleware.run(saga, ...args);

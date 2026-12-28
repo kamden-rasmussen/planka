@@ -7,6 +7,7 @@ import Cookies from 'js-cookie';
 import { jwtDecode } from 'jwt-decode';
 
 import Config from '../constants/Config';
+import { isEmbedPath } from '../embed/paths';
 
 const PATH = Config.BASE_PATH || '/';
 
@@ -37,7 +38,11 @@ export const getAccessToken = () => {
   const accessTokenVersion = Cookies.get(Config.ACCESS_TOKEN_VERSION_KEY);
 
   if (accessToken && accessTokenVersion !== Config.ACCESS_TOKEN_VERSION) {
-    removeAccessToken();
+    // The embedded page never clears cookies
+    if (!isEmbedPath(window.location.pathname, Config.BASE_PATH)) {
+      removeAccessToken();
+    }
+
     accessToken = undefined;
   }
 

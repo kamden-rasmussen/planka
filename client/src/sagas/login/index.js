@@ -9,6 +9,8 @@ import watchers from './watchers';
 import services from './services';
 import runWatchers from '../run-watchers';
 import ActionTypes from '../../constants/ActionTypes';
+import Config from '../../constants/Config';
+import { takeReturnPath } from '../../embed/paths';
 
 export default function* loginSaga() {
   const watcherTasks = yield runWatchers(watchers);
@@ -22,5 +24,14 @@ export default function* loginSaga() {
   ]);
 
   yield cancel(watcherTasks);
+
+  // Signed in from the embedded page editor: back to it
+  const returnPath = takeReturnPath(window.sessionStorage, Config.BASE_PATH);
+
+  if (returnPath) {
+    window.location.replace(returnPath);
+    yield take(() => false);
+  }
+
   yield call(services.goToRoot);
 }

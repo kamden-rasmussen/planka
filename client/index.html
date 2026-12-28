@@ -9,6 +9,27 @@
     <link rel="icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- The embedded page editor (/embed/): dark from the first frame, before the styles load -->
+    <style>
+      html.embed,
+      html.embed body {
+        background: #fff;
+        color-scheme: light dark;
+        margin: 0;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html.embed,
+        html.embed body {
+          background: #191919;
+        }
+      }
+    </style>
+    <script>
+      if (window.location.pathname.indexOf('/embed/') !== -1) {
+        document.documentElement.className = 'embed';
+      }
+    </script>
   </head>
   <body id="app"></body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

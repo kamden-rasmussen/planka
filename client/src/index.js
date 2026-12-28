@@ -6,11 +6,22 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
-import store from './store';
+// Before the store: on the embed route it takes the app's credential and says hello
+import { bridge, embedPageId, isEmbed } from './embed/boot';
+import store, { runRootSaga, runSaga } from './store';
 import history from './history';
 import Root from './components/common/Root';
 
 import './i18n';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(React.createElement(Root, { store, history }));
+
+if (isEmbed) {
+  // The page editor alone, for the app's WebView: nothing else of the app is started
+  import('./embed').then(({ default: startEmbed }) => {
+    startEmbed({ root, store, runSaga, bridge, pageId: embedPageId });
+  });
+} else {
+  runRootSaga();
+  root.render(React.createElement(Root, { store, history }));
+}

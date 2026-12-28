@@ -1,0 +1,431 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use "../components/pages/theme" as *;
+
+// The embedded page editor. Everything is scoped to `html.embed`, the app is not touched.
+
+$wide: 768px;
+$tap: 44px;
+
+:global(html.embed) {
+  height: 100%;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  :global(#app) {
+    @include pages-tokens;
+
+    background: var(--pg-bg);
+    color: var(--pg-text);
+    height: 100%;
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+
+    // Popups of the tab menu (and their confirmation), which are light in the app
+    @media (prefers-color-scheme: dark) {
+      :global(.ui.popup),
+      :global(.ui.popup:before) {
+        background: var(--pg-popover);
+        border-color: var(--pg-border);
+        color: var(--pg-text);
+      }
+
+      :global(.ui.popup .header),
+      :global(.ui.popup .content),
+      :global(.ui.popup .menu .item),
+      :global(.ui.popup .icon) {
+        color: var(
+          --pg-text
+        ) !important; // stylelint-disable-line declaration-no-important
+      }
+    }
+
+    // The "/" block menu stays inside what the keyboard leaves
+    :global(.g-md-command-menu__list) {
+      max-height: calc(
+        var(--embed-height, 100vh) * 0.4
+      ) !important; // stylelint-disable-line declaration-no-important
+    }
+  }
+}
+
+:global(html.embed #app) .root {
+  display: flex;
+  flex-direction: column;
+  font-family: $pages-font;
+  left: 0;
+  overflow: hidden;
+  overflow: clip;
+  position: fixed;
+  width: 100%;
+}
+
+:global(html.embed #app) {
+  .page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+  }
+
+  .status {
+    align-items: center;
+    border-bottom: 1px solid var(--pg-border);
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+    min-height: $tap;
+    padding: 0 8px 0 16px;
+  }
+
+  .saveStatus {
+    color: var(--pg-muted);
+    flex: 1 1 auto;
+    font-size: 13px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .presence {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: hidden;
+    padding: 2px;
+  }
+
+  .commentsButton {
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--pg-accent);
+    cursor: pointer;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 14px;
+    height: $tap;
+    padding: 0 8px;
+  }
+
+  .banner {
+    background: var(--pg-sidebar);
+    border: 0;
+    border-bottom: 1px solid var(--pg-border);
+    color: var(--pg-muted);
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 13px;
+    margin: 0;
+    padding: 6px 16px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .bannerWarning {
+    background: var(--pg-mark);
+    color: var(--pg-mark-text);
+  }
+
+  .main {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+  }
+
+  .column {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .tabs {
+    flex: 0 0 auto;
+    padding: 0 8px;
+
+    // The page view puts its tab bar under the title
+    > div {
+      margin-top: 0;
+      position: static;
+    }
+
+    [role="tab"] {
+      min-height: 40px;
+    }
+  }
+
+  .scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-wrap: anywhere;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 16px 0;
+    -webkit-overflow-scrolling: touch;
+
+    @media only screen and (width >= $wide) {
+      padding-left: max(32px, calc((100% - 760px) / 2));
+      padding-right: max(32px, calc((100% - 760px) / 2));
+    }
+
+    // Room to tap below the text, inside the editor
+    :global(.ProseMirror) {
+      min-height: calc(var(--embed-height, 100vh) - 200px);
+      padding-bottom: 64px;
+      // Cursor labels of others on the first line
+      padding-top: 10px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    // Fingers need no scrollbar
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+      height: 0;
+      width: 0;
+    }
+
+    // The "N items" of a closed section keeps its own room
+    :global(.ProseMirror .yfm-cut:not(.yfm-cut-open) > .yfm-cut-title) {
+      padding-right: 68px;
+    }
+
+    :global(.yfm) {
+      // stylelint-disable declaration-no-important
+      --yfm-color-text: var(--pg-text) !important;
+      --yfm-color-link: var(--pg-accent) !important;
+      // stylelint-enable declaration-no-important
+      color: var(--pg-text);
+    }
+
+    :global(pre),
+    :global(table) {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    :global(table) {
+      overflow-wrap: normal;
+    }
+
+    :global(img),
+    :global(video) {
+      height: auto;
+      max-width: 100%;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :global(pre),
+      :global(code),
+      :global(.hljs) {
+        background: var(--pg-sidebar);
+        color: var(--pg-text);
+      }
+    }
+  }
+
+  // A sheet from the bottom on phones, a panel beside the page on wide screens
+  .comments {
+    bottom: 0;
+    display: flex;
+    height: max(75%, min(100%, 340px));
+    left: 0;
+    position: absolute;
+    right: 0;
+    z-index: $z-menu;
+
+    > aside {
+      border-left: 0;
+      border-radius: 12px 12px 0 0;
+      border-top: 1px solid var(--pg-border);
+      box-shadow: 0 -8px 24px var(--pg-shadow);
+      flex: 1 1 auto;
+      max-width: none;
+      position: static;
+      width: auto;
+    }
+
+    @media only screen and (width >= $wide) {
+      height: auto;
+      position: static;
+
+      > aside {
+        border-left: 1px solid var(--pg-border);
+        border-radius: 0;
+        border-top: 0;
+        box-shadow: none;
+        flex: 0 0 320px;
+        width: 320px;
+      }
+    }
+
+    // Fingers
+    button {
+      min-height: 40px;
+      min-width: 40px;
+    }
+
+    textarea {
+      font-size: 16px;
+    }
+
+    // The list scrolls, its items keep their size
+    aside > div > * {
+      flex: 0 0 auto;
+    }
+  }
+
+  .toolbarCovered {
+    @media only screen and (width < $wide) {
+      display: none;
+    }
+  }
+
+  .toolbar {
+    background: var(--pg-chrome);
+    border-top: 1px solid var(--pg-border);
+    display: flex;
+    flex: 0 0 auto;
+    padding: 2px 4px;
+  }
+
+  .tools {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .tool {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--pg-text);
+    cursor: pointer;
+    display: inline-flex;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 17px;
+    height: $tap;
+    justify-content: center;
+    min-width: $tap;
+    padding: 0;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:disabled {
+      color: var(--pg-faint);
+      cursor: default;
+      opacity: 0.5;
+    }
+  }
+
+  .toolActive {
+    background: var(--pg-accent-soft);
+    color: var(--pg-accent);
+  }
+
+  .state {
+    align-items: center;
+    background: var(--pg-bg);
+    bottom: 0;
+    color: var(--pg-text);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    left: 0;
+    overflow-y: auto;
+    padding: 24px;
+    position: absolute;
+    right: 0;
+    text-align: center;
+    top: 0;
+    z-index: 100;
+
+    h1 {
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+
+    p {
+      color: var(--pg-muted);
+      margin: 0 0 16px;
+      max-width: 360px;
+    }
+  }
+
+  .loader {
+    margin-bottom: 12px;
+  }
+
+  .action {
+    background: var(--pg-accent);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    line-height: $tap;
+    min-width: 140px;
+    padding: 0 20px;
+
+    &:hover,
+    &:focus {
+      color: #fff;
+    }
+  }
+
+  .closing {
+    align-items: center;
+    background: var(--pg-shadow);
+    bottom: 0;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 101;
+  }
+
+  // Little height (landscape with the keyboard up): typing comes first
+  .compact {
+    .status,
+    .tabs {
+      display: none;
+    }
+
+    .scroll {
+      padding-top: 4px;
+
+      :global(.ProseMirror) {
+        min-height: 60px;
+        padding-bottom: 16px;
+      }
+    }
+  }
+}

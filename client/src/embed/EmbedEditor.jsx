@@ -1,0 +1,109 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+import React, { useCallback, useMemo } from 'react';
+import PropTypes from 'prop-types';
+import { useSelector } from 'react-redux';
+
+import selectors from '../selectors';
+import PageChromeContext from '../components/pages/PageChromeContext';
+import PageEditor from '../components/pages/PageEditor';
+
+const noop = () => {};
+const NO_COMMENTS = [];
+
+// Where the presence avatars of a hidden editor go
+const hiddenNode = document.createElement('div');
+
+// The editor of one tab. A hidden one is a tab the user left whose changes are not saved yet.
+const EmbedEditor = React.memo(
+  ({
+    pageId,
+    isShown,
+    canWrite,
+    comments,
+    activeCommentId,
+    presenceNode,
+    onRef,
+    onSaveStateChange,
+    onSynced,
+    onCutsChange,
+    onCommentClick,
+    onReferenceOpen,
+    onWriteLost,
+    onUnavailable,
+  }) => {
+    const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
+    const content = useSelector((state) => {
+      const page = selectPageById(state, pageId);
+      return page ? page.content : null;
+    });
+
+    const context = useMemo(
+      () => ({
+        presenceNode: isShown ? presenceNode : hiddenNode,
+        onSaveStateChange: isShown ? onSaveStateChange : noop,
+      }),
+      [isShown, presenceNode, onSaveStateChange],
+    );
+
+    const handleRef = useCallback((element) => onRef(pageId, element), [pageId, onRef]);
+    const handleSynced = useCallback((data) => onSynced(pageId, data), [pageId, onSynced]);
+
+    const handleCutsChange = useCallback(
+      (total) => onCutsChange(pageId, total),
+      [pageId, onCutsChange],
+    );
+
+    const handleUnavailable = useCallback(() => onUnavailable(pageId), [pageId, onUnavailable]);
+
+    return (
+      <div hidden={!isShown}>
+        <PageChromeContext.Provider value={context}>
+          <PageEditor
+            isBare
+            ref={handleRef}
+            pageId={pageId}
+            content={content}
+            canWrite={canWrite}
+            comments={isShown ? comments : NO_COMMENTS}
+            activeCommentId={isShown ? activeCommentId : null}
+            onSynced={handleSynced}
+            onCutsChange={handleCutsChange}
+            onCommentClick={onCommentClick}
+            onSelectionChange={noop}
+            onReferenceOpen={onReferenceOpen}
+            onWriteLost={onWriteLost}
+            onUnavailable={handleUnavailable}
+          />
+        </PageChromeContext.Provider>
+      </div>
+    );
+  },
+);
+
+EmbedEditor.propTypes = {
+  pageId: PropTypes.string.isRequired,
+  isShown: PropTypes.bool.isRequired,
+  canWrite: PropTypes.bool.isRequired,
+  comments: PropTypes.arrayOf(PropTypes.object).isRequired, // eslint-disable-line react/forbid-prop-types
+  activeCommentId: PropTypes.string,
+  presenceNode: PropTypes.instanceOf(Element),
+  onRef: PropTypes.func.isRequired,
+  onSaveStateChange: PropTypes.func.isRequired,
+  onSynced: PropTypes.func.isRequired,
+  onCutsChange: PropTypes.func.isRequired,
+  onCommentClick: PropTypes.func.isRequired,
+  onReferenceOpen: PropTypes.func.isRequired,
+  onWriteLost: PropTypes.func.isRequired,
+  onUnavailable: PropTypes.func.isRequired,
+};
+
+EmbedEditor.defaultProps = {
+  activeCommentId: null,
+  presenceNode: null,
+};
+
+export default EmbedEditor;

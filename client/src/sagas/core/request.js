@@ -6,6 +6,7 @@
 import { call, join, put, select, spawn, take } from 'redux-saga/effects';
 
 import selectors from '../../selectors';
+import { getAuthHeaders } from '../../embed/credential';
 import entryActions from '../../entry-actions';
 import ErrorCodes from '../../constants/ErrorCodes';
 
@@ -23,9 +24,7 @@ function* queueRequest(method, ...args) {
   const accessToken = yield select(selectors.selectAccessToken);
 
   try {
-    return yield call(method, ...args, {
-      Authorization: `Bearer ${accessToken}`,
-    });
+    return yield call(method, ...args, getAuthHeaders(accessToken));
   } catch (error) {
     if (error.code === ErrorCodes.UNAUTHORIZED) {
       yield put(entryActions.logout(false));

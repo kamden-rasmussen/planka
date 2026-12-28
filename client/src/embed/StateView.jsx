@@ -10,7 +10,7 @@ import { Loader } from 'semantic-ui-react';
 
 import Config from '../constants/Config';
 import { saveReturnPath } from './paths';
-import { LoadStatuses } from './state';
+import { LoadStatuses, canRetry } from './state';
 
 import styles from './Embed.module.scss';
 
@@ -48,7 +48,7 @@ const StateView = React.memo(({ status, canSignIn, onRetry }) => {
               {t('action.embedSignIn')}
             </a>
           )}
-          {(status === LoadStatuses.OFFLINE || status === LoadStatuses.FAILED) && (
+          {canRetry(status) && (
             <button type="button" className={styles.action} onClick={onRetry}>
               {t('action.embedRetry')}
             </button>

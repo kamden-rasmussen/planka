@@ -29,15 +29,7 @@ import Toolbar from './Toolbar';
 
 import styles from './Embed.module.scss';
 
-// A tab left with unsaved changes is kept (hidden) until they are saved
-const RETAINED_SAVE_TIMEOUT = 30000;
-const RETAINED_RETRY_DELAY = 2000;
 const BACKGROUND_SAVE_TIMEOUT = 5000;
-
-const sleep = (delay) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, delay);
-  });
 
 const getTabPath = (tabId) => Paths.PAGE.replace(':id', tabId);
 
@@ -54,10 +46,13 @@ const blurActiveElement = () => {
 const EmbedPage = React.memo(
   ({ initialPageId, bridge, handlesRef, isOnline, viewportHeight, onStatus, onLost }) => {
     const [activeId, setActiveId] = useState(initialPageId);
-    const [retainedIds, setRetainedIds] = useState([]);
+    // The tabs shown before: their editors stay, hidden
+    const [visitedIds, setVisitedIds] = useState([]);
     const [cutsById, setCutsById] = useState({});
     const [saveState, setSaveState] = useState('saved');
     const [presenceNode, setPresenceNode] = useState(null);
+    const [popupNode, setPopupNode] = useState(null);
+    const [syncedIds, setSyncedIds] = useState({});
     const [hasLostChanges, setHasLostChanges] = useState(false);
     const [hasUnsentChanges, setHasUnsentChanges] = useState(false);
     const [isCommentsOpened, setIsCommentsOpened] = useState(false);
@@ -188,7 +183,7 @@ const EmbedPage = React.memo(
 
         blurActiveElement();
 
-        setRetainedIds((ids) => [
+        setVisitedIds((ids) => [
           ...ids.filter((id) => id !== tabId && id !== prevId),
           ...(isPreviousKept ? [prevId] : []),
         ]);
@@ -203,41 +198,6 @@ const EmbedPage = React.memo(
       },
       [bridge, refetch],
     );
-
-    // Drop the hidden editors once saved
-    const savingIdsRef = useRef(new Set());
-
-    useEffect(() => {
-      retainedIds.forEach(async (pageId) => {
-        if (savingIdsRef.current.has(pageId)) {
-          return;
-        }
-
-        savingIdsRef.current.add(pageId);
-
-        for (;;) {
-          const editor = editorRefs.current.get(pageId);
-          const session = editor && editor.getSession();
-
-          // eslint-disable-next-line no-await-in-loop
-          const isSaved = !session || (await session.save(Date.now() + RETAINED_SAVE_TIMEOUT));
-
-          if (activeIdRef.current === pageId || !editorRefs.current.has(pageId)) {
-            break;
-          }
-
-          if (isSaved) {
-            setRetainedIds((ids) => ids.filter((id) => id !== pageId));
-            break;
-          }
-
-          // eslint-disable-next-line no-await-in-loop
-          await sleep(RETAINED_RETRY_DELAY);
-        }
-
-        savingIdsRef.current.delete(pageId);
-      });
-    }, [retainedIds]);
 
     // The shown page (or tab) is gone, or cannot be read any more
     useEffect(() => {
@@ -352,6 +312,8 @@ const EmbedPage = React.memo(
 
     const handleSynced = useCallback(
       (pageId, { canWrite: isWritable }) => {
+        setSyncedIds((prevSyncedIds) => ({ ...prevSyncedIds, [pageId]: true }));
+
         if (!isReadyPostedRef.current && pageId === activeIdRef.current) {
           isReadyPostedRef.current = true;
           bridge.post({ type: 'ready', pageId, canWrite: isWritable });
@@ -452,7 +414,7 @@ const EmbedPage = React.memo(
           showTab(ownerId, { isPreviousKept: false });
         }
 
-        setRetainedIds((ids) => ids.filter((id) => id !== tab.id));
+        setVisitedIds((ids) => ids.filter((id) => id !== tab.id));
         dispatch(entryActions.deletePage(tab.id));
       },
       [ownerId, showTab, dispatch],
@@ -575,11 +537,12 @@ const EmbedPage = React.memo(
 
     const mountedIds = [
       activeId,
-      ...retainedIds.filter((id) => id !== activeId && tabIds.includes(id)),
+      ...visitedIds.filter((id) => id !== activeId && tabIds.includes(id)),
     ].sort();
 
     return (
       <div
+        ref={setPopupNode}
         className={styles.page}
         style={{
           '--pg-item-one': JSON.stringify(t('common.item')),
@@ -644,6 +607,8 @@ const EmbedPage = React.memo(
                   comments={comments}
                   activeCommentId={activeCommentId}
                   presenceNode={presenceNode}
+                  popupNode={popupNode}
+                  isDisconnected={isDisconnected}
                   onRef={handleEditorRef}
                   onSaveStateChange={setSaveState}
                   onSynced={handleSynced}
@@ -683,7 +648,7 @@ const EmbedPage = React.memo(
           <Toolbar
             key={activeId}
             getSession={getSession}
-            canWrite={canWrite}
+            canWrite={canWrite && !!syncedIds[activeId]}
             canComment={!!canComment}
             hasSections={(cutsById[activeId] || 0) > 0}
             onComment={handleCommentTool}

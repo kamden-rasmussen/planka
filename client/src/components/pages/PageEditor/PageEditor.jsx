@@ -33,6 +33,8 @@ const PageEditor = React.forwardRef(
       onReferenceOpen,
       onWriteLost,
       onUnavailable,
+      isAway,
+      placeholder,
     },
     ref,
   ) => {
@@ -115,6 +117,8 @@ const PageEditor = React.forwardRef(
           onSynced={onSynced}
           onReferenceOpen={onReferenceOpen}
           onUnsentDropped={onWriteLost}
+          isAway={isAway}
+          placeholder={placeholder}
         />
       </ThemeProvider>
     );
@@ -135,6 +139,8 @@ PageEditor.propTypes = {
   onReferenceOpen: PropTypes.func,
   onWriteLost: PropTypes.func,
   onUnavailable: PropTypes.func,
+  isAway: PropTypes.bool, // kept while something else is shown
+  placeholder: PropTypes.node, // shown until the document has arrived
 };
 
 PageEditor.defaultProps = {
@@ -148,6 +154,8 @@ PageEditor.defaultProps = {
   onReferenceOpen: undefined,
   onWriteLost: undefined,
   onUnavailable: undefined,
+  isAway: false,
+  placeholder: undefined,
 };
 
 export default React.memo(PageEditor);

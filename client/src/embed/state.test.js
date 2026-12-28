@@ -1,5 +1,6 @@
 import {
   LoadStatuses,
+  canRetry,
   getBanner,
   getErrorMessageCode,
   getLoadErrorStatus,
@@ -48,4 +49,8 @@ test('says when offline changes are not saved yet', () => {
   expect(getSaveStatus({ isDisconnected: true, hasUnsentChanges: true })).toBe('notSaved');
   expect(getSaveStatus({ isDisconnected: true, hasUnsentChanges: false })).toBe('offline');
   expect(getSaveStatus({ isDisconnected: false, saveState: 'saving' })).toBe('saving');
+});
+
+test('offers to try again only when that can help', () => {
+  expect(Object.values(LoadStatuses).filter(canRetry)).toEqual(['offline', 'failed']);
 });

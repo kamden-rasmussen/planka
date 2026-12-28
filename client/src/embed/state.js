@@ -55,6 +55,10 @@ export const getPageStatus = ({ hasPage, canRead }) => {
   return canRead ? LoadStatuses.LOADED : LoadStatuses.NOT_FOUND;
 };
 
+// Trying again only helps when something may be different: not for a page that is not there
+export const canRetry = (status) =>
+  status === LoadStatuses.OFFLINE || status === LoadStatuses.FAILED;
+
 export const getBanner = ({ isDisconnected, canWrite, hasLostChanges }) => {
   if (hasLostChanges) {
     return 'changesLost';

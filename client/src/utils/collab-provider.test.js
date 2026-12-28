@@ -286,4 +286,23 @@ describe('CollabProvider unsent changes', () => {
 
     await provider.destroy();
   });
+
+  test('a provider closed before it ever joined leaves nothing unsent behind', async () => {
+    socket.post.mockImplementation(() => new Promise(() => {})); // offline: no answer
+    const first = createProvider('page', 'u5');
+    first.provider.start();
+    await sleep(10);
+    first.doc.getMap('m').set('k', 'v'); // what an editor writes on its own
+    expect(first.provider.hasUnsentChanges()).toBe(false);
+    await first.provider.destroy();
+
+    const second = createProvider('page', 'u5');
+    second.provider.start();
+    await sleep(10);
+
+    expect(second.provider.hasUnsentChanges()).toBe(false);
+
+    mockServer();
+    await second.provider.destroy();
+  });
 });

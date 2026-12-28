@@ -117,6 +117,8 @@ export default class CollabProvider {
     this.isDirty = false;
     // Local changes the server has not acknowledged
     this.isModified = false;
+    // Joined at least once: before that there is nothing a user could have changed
+    this.hasJoined = false;
     // The document was replaced or is gone: what was not sent is obsolete
     this.isDiscarded = false;
     this.isReady = false;
@@ -159,8 +161,8 @@ export default class CollabProvider {
       unsentStates.delete(this.key);
 
       if (unsentState) {
-        Y.applyUpdate(this.doc, unsentState, this);
-        this.isModified = true;
+        Y.applyUpdate(this.doc, unsentState.update, this);
+        this.isModified = unsentState.isModified;
       }
 
       this.isReady = true;
@@ -229,7 +231,7 @@ export default class CollabProvider {
       !this.isDiscarded &&
       (hadPending || this.isDirty || !this.isJoined || this.inflightUpdates.size > 0)
     ) {
-      unsentState = Y.encodeStateAsUpdate(this.doc);
+      unsentState = { update: Y.encodeStateAsUpdate(this.doc), isModified: this.isModified };
       unsentStates.set(this.key, unsentState);
     }
 
@@ -304,6 +306,7 @@ export default class CollabProvider {
         }
 
         this.isJoined = true;
+        this.hasJoined = true;
         this.canWrite = item.canWrite;
 
         if (this.canWrite && !item.needsInit) {
@@ -381,7 +384,7 @@ export default class CollabProvider {
   }
 
   handleDocUpdate(update, origin) {
-    if (origin !== this) {
+    if (origin !== this && this.hasJoined) {
       this.isModified = true;
     }
 

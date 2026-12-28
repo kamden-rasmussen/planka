@@ -6,10 +6,13 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 
 import selectors from '../selectors';
 import PageChromeContext from '../components/pages/PageChromeContext';
 import PageEditor from '../components/pages/PageEditor';
+
+import styles from './Embed.module.scss';
 
 const noop = () => {};
 const NO_COMMENTS = [];
@@ -17,7 +20,8 @@ const NO_COMMENTS = [];
 // Where the presence avatars of a hidden editor go
 const hiddenNode = document.createElement('div');
 
-// The editor of one tab. A hidden one is a tab the user left whose changes are not saved yet.
+// The editor of one tab. A hidden one is a tab the user has been on: it is kept, so that it shows
+// its content at once, also without a connection, and whatever it has left to send is sent.
 const EmbedEditor = React.memo(
   ({
     pageId,
@@ -26,6 +30,8 @@ const EmbedEditor = React.memo(
     comments,
     activeCommentId,
     presenceNode,
+    popupNode,
+    isDisconnected,
     onRef,
     onSaveStateChange,
     onSynced,
@@ -36,6 +42,7 @@ const EmbedEditor = React.memo(
     onUnavailable,
     onLost,
   }) => {
+    const [t] = useTranslation();
     const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
     const content = useSelector((state) => {
       const page = selectPageById(state, pageId);
@@ -45,9 +52,10 @@ const EmbedEditor = React.memo(
     const context = useMemo(
       () => ({
         presenceNode: isShown ? presenceNode : hiddenNode,
+        popupNode,
         onSaveStateChange: isShown ? onSaveStateChange : noop,
       }),
-      [isShown, presenceNode, onSaveStateChange],
+      [isShown, presenceNode, popupNode, onSaveStateChange],
     );
 
     const editorRef = useRef(null);
@@ -94,6 +102,12 @@ const EmbedEditor = React.memo(
         <PageChromeContext.Provider value={context}>
           <PageEditor
             isBare
+            isAway={!isShown}
+            placeholder={
+              <p className={styles.placeholder} data-testid="embed-tab-placeholder">
+                {t(isDisconnected ? 'common.embedTabOffline' : 'common.embedStateText_loading')}
+              </p>
+            }
             ref={handleRef}
             pageId={pageId}
             content={content}
@@ -121,6 +135,8 @@ EmbedEditor.propTypes = {
   comments: PropTypes.arrayOf(PropTypes.object).isRequired, // eslint-disable-line react/forbid-prop-types
   activeCommentId: PropTypes.string,
   presenceNode: PropTypes.instanceOf(Element),
+  popupNode: PropTypes.instanceOf(Element),
+  isDisconnected: PropTypes.bool.isRequired,
   onRef: PropTypes.func.isRequired,
   onSaveStateChange: PropTypes.func.isRequired,
   onSynced: PropTypes.func.isRequired,
@@ -135,6 +151,7 @@ EmbedEditor.propTypes = {
 EmbedEditor.defaultProps = {
   activeCommentId: null,
   presenceNode: null,
+  popupNode: null,
 };
 
 export default EmbedEditor;

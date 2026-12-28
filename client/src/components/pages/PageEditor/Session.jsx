@@ -99,6 +99,8 @@ const Session = React.forwardRef(
       onSynced,
       onReferenceOpen,
       onUnsentDropped,
+      isAway,
+      placeholder,
     },
     ref,
   ) => {
@@ -482,12 +484,22 @@ const Session = React.forwardRef(
     }, [openCuts, getView]);
 
     useEffect(() => {
+      // A kept but hidden tab: not shown to others as being on it
+      if (isAway) {
+        awareness.setLocalState(null);
+        return;
+      }
+
+      if (awareness.getLocalState() === null) {
+        awareness.setLocalState({});
+      }
+
       awareness.setLocalStateField('user', {
         id: currentUser.id,
         name: currentUser.name,
         color: getUserColor(currentUser.id),
       });
-    }, [awareness, currentUser.id, currentUser.name]);
+    }, [awareness, isAway, currentUser.id, currentUser.name]);
 
     // Markdown snapshot of the document (`content`, used by search, webhooks, API readers), sent
     // by writers once idle after any change of the document: their own, or one received from
@@ -589,7 +601,8 @@ const Session = React.forwardRef(
 
     useEffect(() => {
       const handleUpdate = (_, origin) => {
-        if (canWriteRef.current && !(origin instanceof PageCollabProvider)) {
+        // Not before the editor can be typed in: what it writes on its own is nothing to save
+        if (isEditableRef.current && !(origin instanceof PageCollabProvider)) {
           hasLocalEditsRef.current = true;
           editsCountRef.current += 1;
         }
@@ -710,11 +723,12 @@ const Session = React.forwardRef(
     return (
       <div className={styles.session}>
         <Presence awareness={awareness} />
-        {!isSynced && (
-          <div className={styles.loaderWrapper}>
-            <Loader active inverted size="small" />
-          </div>
-        )}
+        {!isSynced &&
+          (placeholder || (
+            <div className={styles.loaderWrapper}>
+              <Loader active inverted size="small" />
+            </div>
+          ))}
         {isFallbackShown && (
           <div className={styles.fallback}>
             <Markdown>{content}</Markdown>
@@ -766,6 +780,8 @@ Session.propTypes = {
   onSynced: PropTypes.func,
   onReferenceOpen: PropTypes.func,
   onUnsentDropped: PropTypes.func,
+  isAway: PropTypes.bool,
+  placeholder: PropTypes.node,
 };
 
 Session.defaultProps = {
@@ -778,6 +794,8 @@ Session.defaultProps = {
   onSynced: () => {},
   onReferenceOpen: undefined,
   onUnsentDropped: undefined,
+  isAway: false,
+  placeholder: null,
 };
 
 export default Session;

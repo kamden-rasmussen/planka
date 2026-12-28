@@ -152,6 +152,7 @@ export default {
       embedStatus_saved: 'Saved',
       embedStatus_saving: 'Saving…',
       embedTabFailed: 'The tab could not be added.',
+      embedTabOffline: 'No connection. This tab loads when the connection is back.',
       embedTool_board: 'Insert board',
       embedTool_bold: 'Bold',
       embedTool_bulletList: 'Bullet list',

@@ -8,7 +8,9 @@
  * in time the page stays joined and usable; `force` leaves at once.
  */
 
+// For saving and leaving together: the app gives up at 8 s
 export const CLOSE_TIMEOUT = 6000;
+const MIN_LEAVE_TIMEOUT = 1000;
 
 const withTimeout = (promise, timeout) =>
   new Promise((resolve) => {
@@ -19,12 +21,14 @@ const withTimeout = (promise, timeout) =>
       .finally(() => clearTimeout(timer));
   });
 
+// settle() -> Promise, once what the blur committed (autocorrect) has reached the editor,
 // save(deadline) -> Promise<boolean>, leave() -> Promise, onStateChange('open'|'closing'|'closed')
 export const createCloseController = ({
   save,
   leave,
   post,
   blur = () => {},
+  settle = () => Promise.resolve(),
   onStateChange = () => {},
   timeout = CLOSE_TIMEOUT,
 }) => {
@@ -55,7 +59,16 @@ export const createCloseController = ({
     onStateChange('closing');
     blur();
 
-    const isSaved = await withTimeout(save(Date.now() + timeout), timeout);
+    const deadline = Date.now() + timeout;
+    const remaining = () => deadline - Date.now();
+
+    await withTimeout(settle(), timeout);
+
+    if (current !== attempt) {
+      return; // forced meanwhile
+    }
+
+    const isSaved = await withTimeout(save(deadline), remaining());
 
     if (current !== attempt) {
       return; // forced meanwhile
@@ -68,7 +81,7 @@ export const createCloseController = ({
       return;
     }
 
-    await withTimeout(leave(), timeout);
+    await withTimeout(leave(), Math.max(MIN_LEAVE_TIMEOUT, remaining()));
 
     if (current === attempt) {
       finish(true);

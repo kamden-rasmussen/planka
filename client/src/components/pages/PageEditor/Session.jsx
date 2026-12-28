@@ -162,6 +162,17 @@ const Session = React.forwardRef(
     const hasLocalEditsRef = useRef(false);
     const editsCountRef = useRef(0);
 
+    // Unmounted: nothing is polled or retried any more
+    const isDisposedRef = useRef(false);
+
+    useEffect(() => {
+      isDisposedRef.current = false;
+
+      return () => {
+        isDisposedRef.current = true;
+      };
+    }, []);
+
     const shareOpenCuts = useCallback(
       (nextOpenCuts) => {
         if (canWriteRef.current && !isSameCuts(nextOpenCuts, openCutsRef.current || [])) {
@@ -348,6 +359,10 @@ const Session = React.forwardRef(
         // Polls until everything is saved: one step after the other
         /* eslint-disable no-await-in-loop */
         for (;;) {
+          if (isDisposedRef.current) {
+            return false;
+          }
+
           const provider = providerRef.current;
           const hasUnsentChanges = !!provider && provider.hasUnsentChanges();
 
@@ -371,8 +386,12 @@ const Session = React.forwardRef(
                   sleep(Math.max(0, deadline - Date.now())).then(() => Promise.reject()),
                 ]);
 
-                dispatch(actions.updatePage.success(item));
-                isSaved = true;
+                // A snapshot older than the server's document is dropped (the answer is the page
+                // as it was): try again once the newer changes have arrived
+                if (item.content === snapshot.content) {
+                  dispatch(actions.updatePage.success(item));
+                  isSaved = true;
+                }
               } catch {
                 /* empty: tried again below */
               }
@@ -403,6 +422,11 @@ const Session = React.forwardRef(
         leave: () => (providerRef.current ? providerRef.current.destroy() : Promise.resolve()),
         rejoin: () => providerRef.current && providerRef.current.rejoin(),
         hasUnsentChanges: () => !!providerRef.current && providerRef.current.hasUnsentChanges(),
+        // Edits of the user (not the first build of the document) the server does not have
+        hasUnsentEdits: () =>
+          hasLocalEditsRef.current &&
+          !!providerRef.current &&
+          providerRef.current.hasUnsentChanges(),
         getView,
         runAction: (name) => runToolbarAction(editor.wysiwygEditor, name),
         getToolbarState: () => getToolbarState(editor.wysiwygEditor),
@@ -479,6 +503,7 @@ const Session = React.forwardRef(
       let timeout = null;
 
       let scheduleSnapshot = null;
+      let isDisposed = false;
 
       const sendSnapshot = () => {
         timeout = null;
@@ -516,6 +541,10 @@ const Session = React.forwardRef(
       };
 
       scheduleSnapshot = () => {
+        if (isDisposed) {
+          return;
+        }
+
         hasChanges = true;
 
         clearTimeout(timeout);
@@ -546,6 +575,8 @@ const Session = React.forwardRef(
       doc.on('pageSynced', handleSynced);
 
       return () => {
+        isDisposed = true;
+
         doc.off('update', handleUpdate);
         doc.off('pageInit', handleInit);
         doc.off('pageSynced', handleSynced);
@@ -638,7 +669,8 @@ const Session = React.forwardRef(
 
         // Ended with changes the server does not have, and not because it replaced the document:
         // the next session may not be allowed to send them (write access removed)
-        const hasUnsentChanges = !provider.isDiscarded && provider.hasUnsentChanges();
+        const hasUnsentChanges =
+          hasLocalEditsRef.current && !provider.isDiscarded && provider.hasUnsentChanges();
 
         provider.destroy().then((isAcknowledged) => {
           if (hasUnsentChanges && (!isAcknowledged || !provider.canWrite)) {

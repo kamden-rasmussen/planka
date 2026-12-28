@@ -3,7 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-@use "../components/pages/theme" as *;
+@use '../components/pages/theme' as *;
 
 // The embedded page editor. Everything is scoped to `html.embed`, the app is not touched.
 
@@ -40,9 +40,7 @@ $tap: 44px;
       :global(.ui.popup .content),
       :global(.ui.popup .menu .item),
       :global(.ui.popup .icon) {
-        color: var(
-          --pg-text
-        ) !important; // stylelint-disable-line declaration-no-important
+        color: var(--pg-text) !important; // stylelint-disable-line declaration-no-important
       }
     }
 
@@ -160,7 +158,7 @@ $tap: 44px;
       position: static;
     }
 
-    [role="tab"] {
+    [role='tab'] {
       min-height: 40px;
     }
   }

@@ -3,7 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 
@@ -34,6 +34,7 @@ const EmbedEditor = React.memo(
     onReferenceOpen,
     onWriteLost,
     onUnavailable,
+    onLost,
   }) => {
     const selectPageById = useMemo(() => selectors.makeSelectPageById(), []);
     const content = useSelector((state) => {
@@ -49,7 +50,33 @@ const EmbedEditor = React.memo(
       [isShown, presenceNode, onSaveStateChange],
     );
 
-    const handleRef = useCallback((element) => onRef(pageId, element), [pageId, onRef]);
+    const editorRef = useRef(null);
+
+    const handleRef = useCallback(
+      (element) => {
+        if (element) {
+          editorRef.current = element;
+        }
+
+        onRef(pageId, element);
+      },
+      [pageId, onRef],
+    );
+
+    const onLostRef = useRef(onLost);
+    onLostRef.current = onLost;
+
+    const checkUnsent = useCallback(() => {
+      const session = editorRef.current && editorRef.current.getSession();
+
+      if (session && session.hasUnsentEdits()) {
+        onLostRef.current();
+      }
+    }, []);
+
+    // Removed with changes the server does not have (page gone, access or sign-in lost). A layout
+    // effect: it runs while the editor and its session still exist
+    useLayoutEffect(() => checkUnsent, [checkUnsent]);
     const handleSynced = useCallback((data) => onSynced(pageId, data), [pageId, onSynced]);
 
     const handleCutsChange = useCallback(
@@ -57,7 +84,10 @@ const EmbedEditor = React.memo(
       [pageId, onCutsChange],
     );
 
-    const handleUnavailable = useCallback(() => onUnavailable(pageId), [pageId, onUnavailable]);
+    const handleUnavailable = useCallback(() => {
+      checkUnsent(); // the editor is about to go
+      onUnavailable(pageId);
+    }, [pageId, onUnavailable, checkUnsent]);
 
     return (
       <div hidden={!isShown}>
@@ -99,6 +129,7 @@ EmbedEditor.propTypes = {
   onReferenceOpen: PropTypes.func.isRequired,
   onWriteLost: PropTypes.func.isRequired,
   onUnavailable: PropTypes.func.isRequired,
+  onLost: PropTypes.func.isRequired,
 };
 
 EmbedEditor.defaultProps = {

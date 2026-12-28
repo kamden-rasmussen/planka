@@ -78,6 +78,9 @@ test('force leaves at once, also while a close is waiting', async () => {
   const { controller, calls } = setup({ save });
 
   const promise = controller.receive({ type: 'close' });
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
   controller.receive({ type: 'close', force: true });
 
   expect(calls).toEqual(['leave', closed(false)]);
@@ -105,4 +108,36 @@ test('ignores other messages', async () => {
   await controller.receive({ type: 'open' });
 
   expect(calls).toEqual([]);
+});
+
+test('saves only once the blur has settled', async () => {
+  const order = [];
+  const { controller } = setup({
+    blur: () => order.push('blur'),
+    settle: () => Promise.resolve().then(() => order.push('settled')),
+    save: () => {
+      order.push('save');
+      return Promise.resolve(true);
+    },
+  });
+
+  await controller.receive({ type: 'close' });
+
+  expect(order).toEqual(['blur', 'settled', 'save']);
+});
+
+test('saving and leaving share the time, leaving keeps at least a second', async () => {
+  jest.useFakeTimers();
+  const save = () =>
+    new Promise((resolve) => {
+      setTimeout(() => resolve(true), 5900);
+    });
+  const { controller, calls } = setup({ save, leave: () => new Promise(() => {}) });
+
+  controller.receive({ type: 'close' });
+  await jest.advanceTimersByTimeAsync(5900 + 999);
+  expect(calls).toEqual([]);
+
+  await jest.advanceTimersByTimeAsync(1);
+  expect(calls).toEqual([closed(true)]);
 });

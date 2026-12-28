@@ -10,8 +10,9 @@ import { useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 
 import selectors from '../selectors';
+import { socket } from '../api';
 import { createCloseController } from './close-controller';
-import { getCredential } from './credential';
+import { clearCredential, getCredential } from './credential';
 import { isCompactHeight } from './layout';
 import { LoadStatuses, getErrorMessageCode, getLoadErrorStatus } from './state';
 import load from './load';
@@ -23,6 +24,33 @@ import StateView from './StateView';
 import styles from './Embed.module.scss';
 
 const RETRY_DELAY = 5000;
+const SIGN_OUT_LEAVE_TIMEOUT = 2000;
+const COMMIT_DELAY = 50;
+
+const sleep = (delay) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, delay);
+  });
+
+// Also without frames (a hidden page)
+const nextFrame = () =>
+  new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+    setTimeout(resolve, 100);
+  });
+
+// The sign-in is not accepted: leave, close the connection and forget the credential
+const signOut = async (leaving) => {
+  await Promise.race([leaving, sleep(SIGN_OUT_LEAVE_TIMEOUT)]).catch(() => {});
+
+  try {
+    socket.disconnect();
+  } catch {
+    /* empty: not connected */
+  }
+
+  clearCredential();
+};
 
 /*
  * The page editor inside the app's WebView (or a browser): loading, the terminal states and the
@@ -43,13 +71,35 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
 
   const handlesRef = useRef(null);
   const isSagaStartedRef = useRef(false);
+  const isSignedOutRef = useRef(false);
+  // Changes that are lost: the next close must not say everything is saved
+  const hasLostChangesRef = useRef(false);
 
   // Without the app's credential and without a session there is nothing to load with
   const isSignedOut = !getCredential() && !selectors.selectAccessToken(store.getState());
 
-  const handleStatus = useCallback((status) => {
-    setLoadStatus(status);
+  const handleLost = useCallback(() => {
+    hasLostChangesRef.current = true;
   }, []);
+
+  const handleStatus = useCallback(
+    (status) => {
+      if (status === LoadStatuses.UNAUTHORIZED && !isSignedOutRef.current) {
+        isSignedOutRef.current = true;
+
+        const handles = handlesRef.current;
+
+        if (handles && handles.hasUnsentEdits()) {
+          handleLost();
+        }
+
+        signOut(handles ? handles.leave() : Promise.resolve());
+      }
+
+      setLoadStatus(status);
+    },
+    [handleLost],
+  );
 
   useEffect(() => {
     if (!pageId) {
@@ -80,7 +130,7 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
       },
       (error) => {
         if (!isStale) {
-          setLoadStatus(getLoadErrorStatus(error));
+          handleStatus(getLoadErrorStatus(error));
         }
       },
     );
@@ -125,7 +175,29 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
   const closeController = useMemo(
     () =>
       createCloseController({
-        save: (deadline) => (handlesRef.current ? handlesRef.current.save(deadline) : true),
+        settle: async () => {
+          await nextFrame();
+          await nextFrame();
+          await sleep(COMMIT_DELAY); // the end of a composition is applied a moment later
+
+          if (handlesRef.current) {
+            handlesRef.current.flush();
+          }
+        },
+        save: async (deadline) => {
+          const isSaved = handlesRef.current ? await handlesRef.current.save(deadline) : true;
+
+          if (!hasLostChangesRef.current) {
+            return isSaved;
+          }
+
+          // Said once while the editor stays (view only now), every time once it is gone
+          if (handlesRef.current) {
+            hasLostChangesRef.current = false;
+          }
+
+          return false;
+        },
         leave: () => (handlesRef.current ? handlesRef.current.leave() : Promise.resolve()),
         post: bridge.post,
         blur: () => document.activeElement && document.activeElement.blur(),
@@ -147,7 +219,7 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
   const isPageMounted =
     hasLoaded &&
     closePhase !== 'closed' &&
-    ![LoadStatuses.NOT_FOUND, LoadStatuses.DELETED].includes(loadStatus);
+    ![LoadStatuses.NOT_FOUND, LoadStatuses.DELETED, LoadStatuses.UNAUTHORIZED].includes(loadStatus);
 
   return (
     <div
@@ -163,6 +235,7 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
           isOnline={isOnline}
           viewportHeight={viewport.height}
           onStatus={handleStatus}
+          onLost={handleLost}
         />
       )}
       {closePhase === 'closed' && <div className={styles.state} data-testid="embed-closed" />}

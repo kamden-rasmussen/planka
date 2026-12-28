@@ -52,7 +52,7 @@ const blurActiveElement = () => {
  * over all open sessions, for the close message of the app.
  */
 const EmbedPage = React.memo(
-  ({ initialPageId, bridge, handlesRef, isOnline, viewportHeight, onStatus }) => {
+  ({ initialPageId, bridge, handlesRef, isOnline, viewportHeight, onStatus, onLost }) => {
     const [activeId, setActiveId] = useState(initialPageId);
     const [retainedIds, setRetainedIds] = useState([]);
     const [cutsById, setCutsById] = useState({});
@@ -103,7 +103,6 @@ const EmbedPage = React.memo(
     const editorRef = useRef(null); // the shown editor
     const scrollRef = useRef(null);
     const isReadyPostedRef = useRef(false);
-    const hasLostChangesRef = useRef(false);
 
     const getHeaders = useCallback(
       () => getAuthHeaders(selectors.selectAccessToken(store.getState())),
@@ -138,16 +137,20 @@ const EmbedPage = React.memo(
       handles.current = {
         async save(deadline) {
           const results = await Promise.all(getSessions().map((session) => session.save(deadline)));
-
-          // Changes the server refused are gone: say so once
-          if (hasLostChangesRef.current) {
-            hasLostChangesRef.current = false;
-            return false;
-          }
-
           return results.every(Boolean);
         },
         leave: () => Promise.all(getSessions().map((session) => session.leave())),
+        hasUnsentEdits: () => getSessions().some((session) => session.hasUnsentEdits()),
+        // Takes in what the DOM has that the editor has not seen yet
+        flush: () => {
+          getSessions().forEach((session) => {
+            const view = session.getView();
+
+            if (view && view.domObserver) {
+              view.domObserver.flush();
+            }
+          });
+        },
       };
 
       return () => {
@@ -362,9 +365,9 @@ const EmbedPage = React.memo(
     }, []);
 
     const handleWriteLost = useCallback(() => {
-      hasLostChangesRef.current = true;
+      onLost();
       setHasLostChanges(true);
-    }, []);
+    }, [onLost]);
 
     // The collab server does not know the page (any more)
     const handleUnavailable = useCallback(
@@ -548,7 +551,6 @@ const EmbedPage = React.memo(
     });
     const isCommentsAvailable = canComment || threads.length > 0;
     const openThreadsCount = threads.filter(isOpenThread).length;
-    const isTabbed = !!tabsInfo && tabsInfo.tabs.length > 1;
 
     const tabBar = tabsInfo && (
       <TabBar
@@ -630,9 +632,9 @@ const EmbedPage = React.memo(
         <div className={styles.main}>
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
           <div className={styles.column} onClick={handleClick}>
-            {isTabbed && <div className={styles.tabs}>{tabBar}</div>}
+            {/* One place for both of its looks: it must not remount when a first tab is added */}
+            <div className={styles.tabs}>{tabBar}</div>
             <div ref={scrollRef} className={styles.scroll} data-testid="embed-scroll">
-              {!isTabbed && tabBar}
               {mountedIds.map((pageId) => (
                 <EmbedEditor
                   key={pageId}
@@ -650,6 +652,7 @@ const EmbedPage = React.memo(
                   onReferenceOpen={handleReferenceOpen}
                   onWriteLost={handleWriteLost}
                   onUnavailable={handleUnavailable}
+                  onLost={onLost}
                 />
               ))}
             </div>
@@ -703,6 +706,7 @@ EmbedPage.propTypes = {
   isOnline: PropTypes.bool.isRequired,
   viewportHeight: PropTypes.number.isRequired,
   onStatus: PropTypes.func.isRequired,
+  onLost: PropTypes.func.isRequired,
 };
 
 export default EmbedPage;

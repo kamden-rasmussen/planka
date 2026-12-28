@@ -10,17 +10,19 @@
     z-index: 1000;
   }
 
-  // The embedded page: across the top of the visible area (above the keyboard)
+  // The embedded page: across the top of the visible area (above the keyboard), rendered into the
+  // page's root
   .docked {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     left: 8px;
-    max-height: calc(var(--embed-height, 100vh) - 16px);
+    max-height: calc(100% - 16px);
+    position: absolute;
     right: 8px;
-    top: calc(var(--embed-top, 0px) + 8px);
+    top: 8px;
     width: auto;
-    z-index: 1100;
+    z-index: 90;
 
     .input {
       flex: 0 0 auto;
@@ -29,12 +31,55 @@
     }
 
     .items {
+      flex: 1 1 auto;
       max-height: none;
       min-height: 0;
+      overscroll-behavior: contain;
     }
 
     .item {
       min-height: 44px;
+    }
+  }
+
+  // Very little height (a phone in landscape with the keyboard up): everything else is covered,
+  // with one line per result, beside the search field
+  :global([data-compact]) .docked {
+    bottom: 0;
+    left: 0;
+    max-height: none;
+    padding: 4px;
+    right: 0;
+    top: 0;
+
+    .input {
+      min-height: 32px;
+      padding-bottom: 2px;
+      padding-top: 2px;
+    }
+
+    .item {
+      min-height: 32px;
+      padding-bottom: 2px;
+      padding-top: 2px;
+    }
+
+    .context {
+      display: none;
+    }
+
+    @media only screen and (width >= 500px) {
+      align-items: flex-start;
+      flex-direction: row;
+      gap: 8px;
+
+      .input {
+        width: 40%;
+      }
+
+      .items {
+        align-self: stretch;
+      }
     }
   }
 

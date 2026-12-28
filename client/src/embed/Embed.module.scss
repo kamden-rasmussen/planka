@@ -53,6 +53,22 @@ $tap: 44px;
   }
 }
 
+// Very little height: the "/" menu is docked over the whole visible area instead of the caret
+:global(html.embed.embed-compact #app div:has(> [data-qa='g-md-toolbar-command-menu'])) {
+  // stylelint-disable declaration-no-important
+  bottom: auto !important;
+  left: 4px !important;
+  position: fixed !important;
+  right: auto !important;
+  top: calc(var(--embed-top, 0px) + 4px) !important;
+  transform: none !important;
+
+  :global(.g-md-command-menu__list) {
+    max-height: calc(var(--embed-height, 100vh) - 16px) !important;
+  }
+  // stylelint-enable declaration-no-important
+}
+
 :global(html.embed #app) .root {
   display: flex;
   flex-direction: column;
@@ -234,6 +250,12 @@ $tap: 44px;
         color: var(--pg-text);
       }
     }
+  }
+
+  .placeholder {
+    color: var(--pg-muted);
+    margin: 24px 0;
+    text-align: center;
   }
 
   // A sheet from the bottom on phones, a panel beside the page on wide screens

@@ -208,6 +208,13 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
 
   useEffect(() => bridge.listen(closeController.receive), [bridge, closeController]);
 
+  const isCompact = isCompactHeight(viewport.height);
+
+  // Also for what is rendered outside of the root (the "/" menu)
+  useEffect(() => {
+    document.documentElement.classList.toggle('embed-compact', isCompact);
+  }, [isCompact]);
+
   const errorCode = getErrorMessageCode(loadStatus);
 
   useEffect(() => {
@@ -223,9 +230,10 @@ const Embed = React.memo(({ pageId, bridge, runSaga }) => {
 
   return (
     <div
-      className={classNames(styles.root, isCompactHeight(viewport.height) && styles.compact)}
+      className={classNames(styles.root, isCompact && styles.compact)}
       style={{ top: viewport.top, height: viewport.height }}
       data-testid="embed-root"
+      data-compact={isCompact || undefined}
     >
       {isPageMounted && (
         <EmbedPage

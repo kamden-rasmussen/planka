@@ -3,7 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useSelector, useStore } from 'react-redux';
@@ -12,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import selectors from '../../../selectors';
 import Paths from '../../../constants/Paths';
+import PageChromeContext from '../PageChromeContext';
 import { getAuthHeaders } from '../../../embed/credential';
 
 import styles from './ReferencePicker.module.scss';
@@ -25,6 +27,7 @@ const ReferencePicker = React.memo(({ type, projectId, rect, isDocked, onSelect,
   const boards = useSelector(selectors.selectReferenceBoards);
   const store = useStore();
   const [t] = useTranslation();
+  const { popupNode } = useContext(PageChromeContext);
 
   const [search, setSearch] = useState('');
   const [cards, setCards] = useState(null); // null while searching
@@ -143,7 +146,7 @@ const ReferencePicker = React.memo(({ type, projectId, rect, isDocked, onSelect,
   // Under the cursor, or above it when there is no room below
   const isAbove = rect.bottom + HEIGHT > window.innerHeight && rect.top > HEIGHT;
 
-  return (
+  const node = (
     <div
       ref={wrapperRef}
       className={classNames(styles.wrapper, isDocked && styles.docked)}
@@ -188,6 +191,9 @@ const ReferencePicker = React.memo(({ type, projectId, rect, isDocked, onSelect,
       )}
     </div>
   );
+
+  // Not inside the scrolling editor area: iOS clips what is in there, fixed or not
+  return isDocked && popupNode ? createPortal(node, popupNode) : node;
 });
 
 ReferencePicker.propTypes = {

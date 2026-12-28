@@ -13,6 +13,10 @@ import history from './history';
 import Root from './components/common/Root';
 
 import './i18n';
+import { installLinkGuard } from './utils/safe-links';
+
+// Only web, mail and relative links, in the app and in the embedded page
+installLinkGuard(document);
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 

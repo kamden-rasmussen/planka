@@ -19,6 +19,7 @@ import { ActionName } from '@gravity-ui/markdown-editor/_/bundle/config/action-n
 import { EditorModes } from '../../../constants/Enums';
 
 import styles from './MarkdownEditor.module.scss';
+import { safeLinksExtension } from '../../../utils/safe-links';
 
 const removedActionNamesSet = new Set([
   ActionName.checkbox,
@@ -86,6 +87,7 @@ const MarkdownEditor = React.forwardRef(
         uploadFile: fileUploadHandler,
       },
       wysiwygConfig: {
+        extensions: safeLinksExtension,
         extensionOptions: {
           commandMenu: {
             actions: commandMenuActions,

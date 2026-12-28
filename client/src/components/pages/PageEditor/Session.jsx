@@ -44,6 +44,7 @@ import { createToolbars, getToolbarState, runToolbarAction } from './toolbar-pre
 import { insertReference } from './reference-plugin';
 import ReferencePicker from './ReferencePicker';
 import { getUserColor } from './user-color';
+import { safeLinksExtension } from '../../../utils/safe-links';
 
 import styles from './PageEditor.module.scss';
 
@@ -264,7 +265,10 @@ const Session = React.forwardRef(
         toolbarVisible: canWrite && !isBare,
       },
       wysiwygConfig: {
-        extensions: extension,
+        extensions: (builder) => {
+          extension(builder);
+          safeLinksExtension(builder);
+        },
         extensionOptions: {
           commandMenu: {
             actions: commandMenuActions,

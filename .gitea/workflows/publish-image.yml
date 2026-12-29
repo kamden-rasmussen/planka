@@ -1,11 +1,12 @@
 name: Publish image
 
 # Push to the fork branch -> :latest and :sha-<short>   (the sandbox follows :latest)
-# Push a version tag v2.1.1.22 -> :2.1.1.22              (production pins this)
+# Push a release tag boardora-v2.2.0 -> :2.2.0          (production pins this)
+# Plain v2.2.x tags are upstream PLANKA's, so this fork's releases carry the prefix
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'boardora-v*']
   workflow_dispatch:
 
 jobs:
@@ -30,7 +31,8 @@ jobs:
         id: tags
         run: |
           if [ "${{ gitea.ref_type }}" = "tag" ]; then
-            echo "list=-t $IMAGE:${GITEA_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            name="${GITEA_REF_NAME#boardora-}"
+            echo "list=-t $IMAGE:${name#v}" >> "$GITHUB_OUTPUT"
           else
             echo "list=-t $IMAGE:latest -t $IMAGE:sha-$(echo ${{ gitea.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
           fi

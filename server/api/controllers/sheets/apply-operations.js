@@ -252,6 +252,7 @@ module.exports = {
       item: updatedSheet,
       included: {
         data: await Sheet.qm.getDataById(sheet.id),
+        formulas: await sheetRecalc.getFormulas(sheet.id),
         results,
       },
     };

@@ -10,7 +10,7 @@ const Y = require('yjs');
 
 const sheetCollab = require('./sheet-collab');
 const { buildState, docToSnapshot } = require('./sheet-data');
-const { getToday, recalculate } = require('./sheet-formulas');
+const { getActiveFormulas, getToday, recalculate } = require('./sheet-formulas');
 
 const DEBOUNCE_DELAY = 500;
 const PERIOD = 5 * 60 * 1000;
@@ -135,6 +135,8 @@ const recalculateSheet = async (sheetId) => {
   }
 };
 
+const getFormulas = async (id) => getActiveFormulas(await loadDoc(id));
+
 // The sheet that holds the tabs
 const getRootId = (sheet) => (sheet.isTab ? sheet.parentId : sheet.id);
 
@@ -197,6 +199,7 @@ const start = () => {
 };
 
 module.exports = {
+  getFormulas,
   getRootId,
   run,
   schedule,

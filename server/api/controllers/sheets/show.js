@@ -63,6 +63,7 @@
  */
 
 const { idInput } = require('../../../utils/inputs');
+const sheetRecalc = require('../../../utils/sheet-recalc');
 
 const Errors = {
   SHEET_NOT_FOUND: {
@@ -116,6 +117,7 @@ module.exports = {
         sheetPermissions,
         users: sails.helpers.users.presentMany(users, currentUser),
         data,
+        formulas: await sheetRecalc.getFormulas(sheet.id),
       },
     };
   },

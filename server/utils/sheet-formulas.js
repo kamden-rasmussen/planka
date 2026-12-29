@@ -289,7 +289,24 @@ const recalculate = (tabs, { today, userNameById = {} }) => {
   return [...changedIds];
 };
 
+// The formulas behind the current values (`<rowId>:<columnId>` to formula)
+const getActiveFormulas = (doc) => {
+  const result = {};
+
+  doc.getMap('formulas').forEach(({ formula, result: value }, key) => {
+    const [rowId, columnId] = key.split(':');
+    const rowCells = doc.getMap('cells').get(rowId);
+
+    if (rowCells && rowCells.get(columnId) === value) {
+      result[key] = formula;
+    }
+  });
+
+  return result;
+};
+
 module.exports = {
+  getActiveFormulas,
   isFormula,
   evaluate,
   getToday,

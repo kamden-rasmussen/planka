@@ -67,6 +67,9 @@ describe('Sheet formulas (controllers)', () => {
     ]);
 
     const shown = await api.get(`/sheets/${summary.id}`);
+    expect(Object.values(shown.body.included.formulas)).to.deep.equal([
+      '=LOOKUP("2027-01-03", "Sheet 1", "Speaker")',
+    ]);
     expect(valueOf(shown.body.included.data)).to.equal('Bob');
   });
 });

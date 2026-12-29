@@ -30,6 +30,7 @@ import {
   deleteRow,
   docToSnapshot,
   fillRange,
+  getFormula,
   mergeCells,
   moveColumn,
   moveRow,
@@ -1513,7 +1514,7 @@ const SheetGrid = React.memo(({ sheetId, doc, awareness, undoManager, canWrite, 
                         <CellEditor
                           sheetId={sheetId}
                           column={column}
-                          value={value}
+                          value={getFormula(doc, row.id, column.id, value) || value}
                           users={users}
                           initialText={editing.initialText}
                           onCommit={handleCommit}

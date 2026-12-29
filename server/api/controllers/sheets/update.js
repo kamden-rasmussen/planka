@@ -113,6 +113,7 @@
 
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
+const sheetRecalc = require('../../../utils/sheet-recalc');
 const { validateSnapshot } = require('../../../utils/sheet-data');
 
 const Errors = {
@@ -331,6 +332,11 @@ module.exports = {
     if (!_.isUndefined(values.data) && !inputs.fromCollab) {
       // Data replaced outside of co-editing: the live document is rebuilt from it
       await sails.helpers.sheetCollab.resetDoc(sheet.id);
+    }
+
+    // Formulas name tabs
+    if (!_.isUndefined(values.name) || !_.isUndefined(values.tabName)) {
+      sheetRecalc.schedule(sheet.id).catch((error) => sails.log.error(error));
     }
 
     return {

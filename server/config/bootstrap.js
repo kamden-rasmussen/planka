@@ -9,7 +9,13 @@
  * https://sailsjs.com/config/bootstrap
  */
 
+const sheetRecalc = require('../utils/sheet-recalc');
+
 module.exports.bootstrap = async () => {
+  if (process.env.NODE_ENV !== 'test') {
+    sheetRecalc.start();
+  }
+
   // By convention, this is a good place to set up fake data during development.
   //
   // For example:

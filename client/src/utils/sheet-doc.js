@@ -409,6 +409,13 @@ const getRowCells = (doc, rowId) => {
   return rowCells;
 };
 
+// The formula behind a cell, unless its result was typed over (the server keeps these)
+export const getFormula = (doc, rowId, columnId, value) => {
+  const entry = doc.getMap('formulas').get(`${rowId}:${columnId}`);
+
+  return entry && entry.result === value ? entry.formula : null;
+};
+
 export const setCell = (doc, rowId, columnId, value) => {
   transact(doc, () => {
     const rowCells = getRowCells(doc, rowId);

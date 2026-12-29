@@ -112,6 +112,7 @@ const Y = require('yjs');
 
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
+const sheetRecalc = require('../../../utils/sheet-recalc');
 const { buildState, docToSnapshot, validateSnapshot } = require('../../../utils/sheet-data');
 const {
   MAX_OPERATIONS,
@@ -245,10 +246,12 @@ module.exports = {
       throw Errors.SHEET_NOT_FOUND;
     }
 
+    await sheetRecalc.run(sheetRecalc.getRootId(sheet));
+
     return {
       item: updatedSheet,
       included: {
-        data: snapshot,
+        data: await Sheet.qm.getDataById(sheet.id),
         results,
       },
     };

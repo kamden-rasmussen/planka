@@ -49,6 +49,7 @@
 
 const { idInput } = require('../../../utils/inputs');
 const sheetCollab = require('../../../utils/sheet-collab');
+const sheetRecalc = require('../../../utils/sheet-recalc');
 
 const Errors = {
   SOCKET_REQUIRED: {
@@ -124,6 +125,8 @@ module.exports = {
             throw error;
         }
       });
+
+    sheetRecalc.schedule(inputs.id).catch((error) => sails.log.error(error));
 
     return {
       item: null,

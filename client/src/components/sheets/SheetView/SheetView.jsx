@@ -9,7 +9,7 @@ import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Loader } from 'semantic-ui-react';
 
-import { push } from '../../../lib/redux-router';
+import { push, replace } from '../../../lib/redux-router';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
@@ -105,6 +105,22 @@ const SheetView = React.memo(({ id }) => {
     ).catch(() => {});
   }, [id, ownerSheet, activeTab, store]);
 
+  // Arriving at a sheet (not switching its tabs) opens its first tab
+  const shownOwnerIdRef = useRef(null);
+  const firstTabId = tabsInfo && tabsInfo.tabs[0].id;
+
+  useEffect(() => {
+    if (!tabsInfo || shownOwnerIdRef.current === ownerId) {
+      return;
+    }
+
+    shownOwnerIdRef.current = ownerId;
+
+    if (id === ownerId && firstTabId !== ownerId) {
+      dispatch(replace(Paths.SHEET.replace(':id', firstTabId)));
+    }
+  }, [tabsInfo, id, ownerId, firstTabId, dispatch]);
+
   const handleTabSelect = useCallback(
     (tabId) => {
       if (tabId !== id) {
@@ -135,11 +151,11 @@ const SheetView = React.memo(({ id }) => {
     [dispatch],
   );
 
-  const handleTabMove = useCallback(
-    (tab, position) => {
-      dispatch(entryActions.updateSheet(tab.id, { position }));
+  const handleTabReorder = useCallback(
+    (tabIds) => {
+      dispatch(entryActions.reorderSheetTabs(ownerId, tabIds));
     },
-    [dispatch],
+    [ownerId, dispatch],
   );
 
   const handleTabDelete = useCallback(
@@ -182,7 +198,9 @@ const SheetView = React.memo(({ id }) => {
       projectName: chrome ? chrome.projectName : undefined,
       projectTo: chrome ? getHomeFilterPath(Paths.SHEETS, chrome.projectId) : undefined,
       boardName: chrome ? chrome.boardName : undefined,
-      boardTo: chrome ? getHomeFilterPath(Paths.SHEETS, chrome.projectId, chrome.boardId) : undefined,
+      boardTo: chrome
+        ? getHomeFilterPath(Paths.SHEETS, chrome.projectId, chrome.boardId)
+        : undefined,
       ancestors: [],
       currentName: ownerSheet ? ownerSheet.name : '',
     }),
@@ -266,7 +284,7 @@ const SheetView = React.memo(({ id }) => {
             onSelect={handleTabSelect}
             onAdd={handleTabAdd}
             onRename={handleTabRename}
-            onMove={handleTabMove}
+            onReorder={handleTabReorder}
             onDelete={handleTabDelete}
           />
         )}

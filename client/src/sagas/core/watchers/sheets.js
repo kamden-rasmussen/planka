@@ -20,6 +20,9 @@ export default function* sheetsWatchers() {
     takeEvery(EntryActionTypes.SHEET_UPDATE, ({ payload: { id, data } }) =>
       services.updateSheet(id, data),
     ),
+    takeEvery(EntryActionTypes.SHEET_TABS_REORDER, ({ payload: { id, tabIds } }) =>
+      services.reorderSheetTabs(id, tabIds),
+    ),
     takeEvery(EntryActionTypes.SHEET_UPDATE_HANDLE, ({ payload: { sheet } }) =>
       services.handleSheetUpdate(sheet),
     ),

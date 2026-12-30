@@ -20,7 +20,17 @@ const StepTypes = {
 
 // The first tab (the item itself) can only be renamed
 const ActionsStep = React.memo(
-  ({ isOwner, canMoveLeft, canMoveRight, deleteContent, onRename, onMove, onDelete, onClose }) => {
+  ({
+    isOwner,
+    withMove,
+    canMoveLeft,
+    canMoveRight,
+    deleteContent,
+    onRename,
+    onMove,
+    onDelete,
+    onClose,
+  }) => {
     const [t] = useTranslation();
     const [step, openStep, handleBack] = useSteps();
 
@@ -69,7 +79,7 @@ const ActionsStep = React.memo(
               <Icon name="pencil" className={styles.menuItemIcon} />
               {t('action.rename')}
             </Menu.Item>
-            {!isOwner && (
+            {withMove && (
               <Menu.Item
                 disabled={!canMoveLeft}
                 className={styles.menuItem}
@@ -79,7 +89,7 @@ const ActionsStep = React.memo(
                 {t('action.moveLeft')}
               </Menu.Item>
             )}
-            {!isOwner && (
+            {withMove && (
               <Menu.Item
                 disabled={!canMoveRight}
                 className={styles.menuItem}
@@ -104,6 +114,7 @@ const ActionsStep = React.memo(
 
 ActionsStep.propTypes = {
   isOwner: PropTypes.bool.isRequired,
+  withMove: PropTypes.bool.isRequired,
   canMoveLeft: PropTypes.bool.isRequired,
   canMoveRight: PropTypes.bool.isRequired,
   deleteContent: PropTypes.string.isRequired,

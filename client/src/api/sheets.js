@@ -16,6 +16,9 @@ const getSheet = (id, headers) => socket.get(`/sheets/${id}`, undefined, headers
 
 const updateSheet = (id, data, headers) => socket.patch(`/sheets/${id}`, data, headers);
 
+const updateSheetTabOrder = (id, ids, headers) =>
+  socket.post(`/sheets/${id}/tab-order`, { ids }, headers);
+
 const duplicateSheet = (id, data, headers) => socket.post(`/sheets/${id}/duplicate`, data, headers);
 
 const getSheetShareableUsers = (id, search, headers) =>
@@ -32,6 +35,7 @@ export default {
   getSheet,
   getSheetShareableUsers,
   updateSheet,
+  updateSheetTabOrder,
   duplicateSheet,
   deleteSheet,
   applySheetOperations,

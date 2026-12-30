@@ -217,6 +217,43 @@ export function* updateSheet(id, data) {
   yield put(actions.updateSheet.success(sheet));
 }
 
+// `tabIds`: the sheet and its tabs, in their new order
+export function* reorderSheetTabs(id, tabIds) {
+  const changes = [];
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const [index, tabId] of tabIds.entries()) {
+    const key = tabId === id ? 'tabPosition' : 'position';
+    const prevSheet = yield select(selectors.selectSheetById, tabId);
+
+    // The numbering the server gives them
+    const data = { [key]: (index + 1) * 65536 };
+    changes.push({ tabId, data, prevData: prevSheet ? pick(prevSheet, key) : undefined });
+  }
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const { tabId, data } of changes) {
+    yield put(actions.updateSheet(tabId, data));
+  }
+
+  let sheets;
+  try {
+    ({ items: sheets } = yield call(request, api.updateSheetTabOrder, id, tabIds));
+  } catch (error) {
+    // eslint-disable-next-line no-restricted-syntax
+    for (const { tabId, prevData } of changes) {
+      yield put(actions.updateSheet.failure(tabId, error, prevData));
+    }
+
+    return;
+  }
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const sheet of sheets) {
+    yield put(actions.updateSheet.success(sheet));
+  }
+}
+
 export function* handleSheetUpdate(sheet) {
   yield put(actions.handleSheetUpdate(sheet));
 }
@@ -292,6 +329,7 @@ export default {
   createSheet,
   handleSheetCreate,
   updateSheet,
+  reorderSheetTabs,
   handleSheetUpdate,
   duplicateSheet,
   deleteSheet,

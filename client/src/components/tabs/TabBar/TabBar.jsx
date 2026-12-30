@@ -11,7 +11,12 @@ import { Link } from 'react-router';
 import { Icon } from 'semantic-ui-react';
 
 import { usePopup } from '../../../lib/popup';
-import { getNewTabName, getNextTabPosition, getTabMovePosition } from '../../../utils/tabs';
+import {
+  getNewTabName,
+  getNextTabPosition,
+  getMovedTabIds,
+  getTabMovePosition,
+} from '../../../utils/tabs';
 import ActionsStep from './ActionsStep';
 
 import styles from './TabBar.module.scss';
@@ -91,6 +96,7 @@ const TabBar = React.memo(
     onAdd,
     onRename,
     onMove,
+    onReorder,
     onDelete,
     isButtonTabs,
   }) => {
@@ -167,13 +173,23 @@ const TabBar = React.memo(
 
     const handleMove = useCallback(
       (index, direction) => {
+        if (onReorder) {
+          const ids = getMovedTabIds(tabs, index, direction);
+
+          if (ids) {
+            onReorder(ids);
+          }
+
+          return;
+        }
+
         const position = getTabMovePosition(tabs, index, direction);
 
         if (position !== null) {
           onMove(tabs[index], position);
         }
       },
-      [tabs, onMove],
+      [tabs, onMove, onReorder],
     );
 
     const handleKeyDown = useCallback(
@@ -296,8 +312,9 @@ const TabBar = React.memo(
                 {canEdit && isActive && tab.isPersisted && (
                   <ActionsPopup
                     isOwner={tab.isOwner}
-                    canMoveLeft={index > 1}
-                    canMoveRight={!tab.isOwner && index < tabs.length - 1}
+                    withMove={!!onReorder || !tab.isOwner}
+                    canMoveLeft={index > (onReorder ? 0 : 1)}
+                    canMoveRight={index < tabs.length - 1}
                     deleteContent={deleteContent}
                     onRename={() => setRenamingId(tab.id)}
                     onMove={(direction) => handleMove(index, direction)}
@@ -334,13 +351,17 @@ TabBar.propTypes = {
   onSelect: PropTypes.func.isRequired,
   onAdd: PropTypes.func.isRequired,
   onRename: PropTypes.func.isRequired,
-  onMove: PropTypes.func.isRequired,
+  onMove: PropTypes.func,
+  // Given, every tab can move, the item's own included: called with all the ids in the new order
+  onReorder: PropTypes.func,
   onDelete: PropTypes.func.isRequired,
   isButtonTabs: PropTypes.bool, // the embedded page: switching tabs is not navigation
 };
 
 TabBar.defaultProps = {
   isButtonTabs: false,
+  onMove: undefined,
+  onReorder: undefined,
 };
 
 export default TabBar;

@@ -3,7 +3,13 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import { getNewTabName, getNextTabPosition, getTabMovePosition } from './tabs';
+import {
+  getMovedTabIds,
+  getNewTabName,
+  getNextTabPosition,
+  getTabMovePosition,
+  sortTabs,
+} from './tabs';
 
 const tabs = [
   { id: 'owner', name: null, position: 0, isOwner: true },
@@ -16,6 +22,19 @@ describe('tabs', () => {
   test('next position goes after the last tab', () => {
     expect(getNextTabPosition(tabs)).toBe(262144);
     expect(getNextTabPosition([tabs[0]])).toBe(65536);
+  });
+
+  test('moves any tab, the owner included', () => {
+    expect(getMovedTabIds(tabs, 0, 1)).toEqual(['a', 'owner', 'b', 'c']);
+    expect(getMovedTabIds(tabs, 1, -1)).toEqual(['a', 'owner', 'b', 'c']);
+    expect(getMovedTabIds(tabs, 0, -1)).toBeNull();
+    expect(getMovedTabIds(tabs, 3, 1)).toBeNull();
+  });
+
+  test('sorts by position, the owner first among equals', () => {
+    const moved = [{ ...tabs[0], position: 100000 }, tabs[1], tabs[2]];
+    expect(sortTabs(moved).map((tab) => tab.id)).toEqual(['a', 'owner', 'b']);
+    expect(sortTabs([{ ...tabs[1], position: 0 }, tabs[0]])[0].id).toBe('owner');
   });
 
   test('moves right between the next two tabs, or after the last', () => {

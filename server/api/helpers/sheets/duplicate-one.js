@@ -78,6 +78,7 @@ module.exports = {
       parentId: record.isTab ? record.parentId : null,
       isTab: record.isTab,
       tabName: record.tabName,
+      tabPosition: record.tabPosition,
       projectId: record.projectId,
       name: _.isUndefined(values.name) ? `${record.name} (copy)` : values.name,
       ownerUserId: inputs.actorUser.id,

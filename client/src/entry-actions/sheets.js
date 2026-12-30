@@ -33,6 +33,14 @@ const updateSheet = (id, data) => ({
   },
 });
 
+const reorderSheetTabs = (id, tabIds) => ({
+  type: EntryActionTypes.SHEET_TABS_REORDER,
+  payload: {
+    id,
+    tabIds,
+  },
+});
+
 const handleSheetUpdate = (sheet) => ({
   type: EntryActionTypes.SHEET_UPDATE_HANDLE,
   payload: {
@@ -67,6 +75,7 @@ export default {
   createSheet,
   handleSheetCreate,
   updateSheet,
+  reorderSheetTabs,
   handleSheetUpdate,
   duplicateSheet,
   deleteSheet,

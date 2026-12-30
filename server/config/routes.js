@@ -199,6 +199,7 @@ module.exports.routes = {
   'PATCH /api/sheets/:id': 'sheets/update',
   'DELETE /api/sheets/:id': 'sheets/delete',
   'POST /api/sheets/:id/duplicate': 'sheets/duplicate',
+  'POST /api/sheets/:id/tab-order': 'sheets/tab-order',
   'GET /api/sheets/:id/shareable-users': 'sheets/shareable-users',
   'GET /api/sheets/:id/linked-cards': 'sheets/linked-cards',
   'GET /api/sheets/:id/export.csv': 'sheets/export-csv',

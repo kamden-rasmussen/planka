@@ -9,6 +9,7 @@ import orm from '../orm';
 import { selectPath } from './router';
 import { selectCurrentUserId } from './users';
 import { isLocalId } from '../utils/local-id';
+import { sortTabs } from '../utils/tabs';
 import { comparePages } from '../utils/page-tree';
 import { groupRootPagesByBoard } from '../utils/pages-home';
 import { EMPTY_PERMISSIONS } from '../utils/object-permissions';
@@ -324,11 +325,11 @@ export const makeSelectTabsBySheetId = () =>
 
       return {
         ownerId: ownerModel.id,
-        tabs: [
+        tabs: sortTabs([
           {
             id: ownerModel.id,
             name: ownerModel.tabName || null,
-            position: 0,
+            position: ownerModel.tabPosition || 0,
             isOwner: true,
             isPersisted: !isLocalId(ownerModel.id),
           },
@@ -343,7 +344,7 @@ export const makeSelectTabsBySheetId = () =>
               isOwner: false,
               isPersisted: !isLocalId(sheet.id),
             })),
-        ],
+        ]),
       };
     },
   );

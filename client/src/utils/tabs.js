@@ -3,15 +3,35 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-// Tabs of a page or a sheet: the item itself first (pinned), then its tabs ordered by position.
+// Tabs of a page or a sheet: the item itself and its tabs, by position. A page's own tab is pinned
+// first; a sheet's can be anywhere.
 
 const POSITION_GAP = 65536;
 
 // Position of a new tab, after the last one
-export const getNextTabPosition = (tabs) => {
-  const positions = tabs.filter((tab) => !tab.isOwner).map((tab) => tab.position);
+export const getNextTabPosition = (tabs) =>
+  Math.max(0, ...tabs.map((tab) => tab.position)) + POSITION_GAP;
 
-  return (positions.length > 0 ? Math.max(...positions) : 0) + POSITION_GAP;
+// The owner goes first among equals, so one that was never moved (position 0) leads
+export const sortTabs = (tabs) =>
+  [...tabs].sort(
+    (a, b) =>
+      a.position - b.position || Number(b.isOwner) - Number(a.isOwner) || a.id.localeCompare(b.id),
+  );
+
+// The ids of the tabs with the one at `index` moved one step left (-1) or right (1), null when it
+// can't move
+export const getMovedTabIds = (tabs, index, direction) => {
+  const targetIndex = index + direction;
+
+  if (targetIndex < 0 || targetIndex >= tabs.length) {
+    return null;
+  }
+
+  const ids = tabs.map((tab) => tab.id);
+  [ids[index], ids[targetIndex]] = [ids[targetIndex], ids[index]];
+
+  return ids;
 };
 
 // Position that moves the tab at `index` one step left (-1) or right (1), null when it can't move.

@@ -75,6 +75,11 @@
  *           nullable: true
  *           description: Label of the sheet's own (first) tab, null for the default. Tabs are labelled by their name
  *           example: Budget
+ *         tabPosition:
+ *           type: number
+ *           nullable: true
+ *           description: Position of the sheet's own tab among its tabs, null when it is first. Set with `POST /sheets/{id}/tab-order`
+ *           example: 131072
  *         createdById:
  *           type: string
  *           nullable: true
@@ -129,6 +134,11 @@ module.exports = {
       isNotEmptyString: true,
       allowNull: true,
       columnName: 'tab_name',
+    },
+    tabPosition: {
+      type: 'number',
+      allowNull: true,
+      columnName: 'tab_position',
     },
 
     //  ╔═╗╔╦╗╔╗ ╔═╗╔╦╗╔═╗

@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .wrapper {
     height: 100%;
@@ -13,6 +15,16 @@
 
     @supports (-moz-appearance: none) {
       scrollbar-color: rgba(0, 0, 0, 0.32) rgba(0, 0, 0, 0.08);
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      padding: 0 12px;
+      width: 100%;
     }
   }
 }

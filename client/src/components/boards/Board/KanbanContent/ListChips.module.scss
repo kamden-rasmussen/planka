@@ -1,0 +1,53 @@
+/*!
+ * Copyright (c) 2026 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../../../../styles-mobile' as m;
+
+:global(#app) {
+  .wrapper {
+    display: none;
+  }
+
+  @include m.phone {
+    .wrapper {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 12px 10px;
+      position: relative;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    .chip {
+      background: m.$chip;
+      border: 0;
+      border-radius: 20px;
+      color: m.$ink;
+      cursor: pointer;
+      flex: 0 0 auto;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      height: 40px;
+      padding: 0 14px;
+    }
+
+    .chipActive {
+      background: m.$accent;
+      color: #fff;
+    }
+
+    .total {
+      font-size: 12px;
+      margin-left: 6px;
+      opacity: 0.75;
+    }
+  }
+}

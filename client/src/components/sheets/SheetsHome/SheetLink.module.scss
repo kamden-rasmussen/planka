@@ -16,7 +16,7 @@
     transition: border-color 0.15s ease;
 
     &:hover {
-      border-color: #3b5bdb;
+      border-color: var(--app-accent);
       color: #1f2328;
     }
   }

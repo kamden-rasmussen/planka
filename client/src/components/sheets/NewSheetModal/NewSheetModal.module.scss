@@ -68,7 +68,7 @@
     padding: 0 12px;
 
     &:focus {
-      border-color: #3b5bdb;
+      border-color: var(--app-accent);
       outline: 2px solid rgba(59, 91, 219, 0.2);
     }
   }
@@ -134,7 +134,7 @@
   }
 
   .submitButton {
-    background: #3b5bdb;
+    background: var(--app-accent);
     border: 0;
     color: #ffffff;
     font-weight: 600;
@@ -158,7 +158,7 @@
 
   .templateActive {
     background: #f3f5ff;
-    border-color: #3b5bdb;
+    border-color: var(--app-accent);
   }
 
   .templateBoard {

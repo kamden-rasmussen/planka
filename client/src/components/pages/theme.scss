@@ -66,6 +66,21 @@ $drawer-breakpoint: 1024px;
   @media (prefers-color-scheme: dark) {
     @include pages-tokens-dark;
   }
+
+  // Phones use the Boardora accent (the app only, not the embedded editor)
+  @at-root :global(html:not(.embed)) #{&} {
+  @media only screen and (width < 768px) {
+    --pg-accent: #0f6b5c;
+    --pg-accent-hover: #0b5245;
+    --pg-accent-soft: rgba(15, 107, 92, 0.1);
+    --pg-select: rgba(15, 107, 92, 0.18);
+  }
+
+  @media only screen and (width < 768px) and (prefers-color-scheme: dark) {
+    --pg-accent: #2f9c86;
+    --pg-accent-hover: #27866f;
+  }
+  }
 }
 
 $pages-font: Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;

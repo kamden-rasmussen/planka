@@ -16,6 +16,7 @@ import parseDndId from '../../../../utils/parse-dnd-id';
 import DroppableTypes from '../../../../constants/DroppableTypes';
 import { BoardMembershipRoles } from '../../../../constants/Enums';
 import AddList from './AddList';
+import ListChips from './ListChips';
 import List from '../../../lists/List';
 import PlusMathIcon from '../../../../assets/images/plus-math-icon.svg?react';
 
@@ -40,7 +41,10 @@ const KanbanContent = React.memo(() => {
   const [t] = useTranslation();
   const [isAddListOpened, setIsAddListOpened] = useState(false);
 
+  const [activeIndex, setActiveIndex] = useState(0);
+
   const wrapperRef = useRef(null);
+  const listsRef = useRef(null);
   const prevPositionRef = useRef(null);
 
   const handleDragStart = useCallback(() => {
@@ -86,6 +90,32 @@ const KanbanContent = React.memo(() => {
   const handleAddListClose = useCallback(() => {
     setIsAddListOpened(false);
   }, []);
+
+  // Phones show one list at a time: the chips follow the swipe, and jump to a list
+  const getListLeft = useCallback((element) => {
+    const { current } = wrapperRef;
+    return element.offsetLeft - (current.clientWidth - element.offsetWidth) / 2;
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const { scrollLeft } = wrapperRef.current;
+    const distances = Array.from(listsRef.current.children, (element) =>
+      Math.abs(getListLeft(element) - scrollLeft),
+    );
+
+    const index = distances.indexOf(Math.min(...distances));
+    setActiveIndex(Math.min(index, listIds.length - 1));
+  }, [listIds, getListLeft]);
+
+  const handleChipSelect = useCallback(
+    (index) => {
+      wrapperRef.current.scrollTo({
+        left: getListLeft(listsRef.current.children[index]),
+        behavior: 'smooth',
+      });
+    },
+    [getListLeft],
+  );
 
   const handleMouseDown = useCallback((event) => {
     // If button is defined and not equal to 0 (left click)
@@ -149,44 +179,55 @@ const KanbanContent = React.memo(() => {
   }, [listIds, isAddListOpened]);
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div ref={wrapperRef} className={styles.wrapper} onMouseDown={handleMouseDown}>
-      <div>
-        <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          <Droppable droppableId="board" type={DroppableTypes.LIST} direction="horizontal">
-            {({ innerRef, droppableProps, placeholder }) => (
-              <div
-                {...droppableProps} // eslint-disable-line react/jsx-props-no-spreading
-                data-drag-scroller
-                ref={innerRef}
-                className={styles.lists}
-              >
-                {listIds.map((listId, index) => (
-                  <List key={listId} id={listId} index={index} />
-                ))}
-                {placeholder}
-                {canAddList && (
-                  <div data-drag-scroller className={styles.list}>
-                    {isAddListOpened ? (
-                      <AddList onClose={handleAddListClose} />
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.addListButton}
-                        onClick={handleAddListClick}
-                      >
-                        <PlusMathIcon className={styles.addListButtonIcon} />
-                        <span className={styles.addListButtonText}>
-                          {listIds.length > 0 ? t('action.addAnotherList') : t('action.addList')}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </Droppable>
-        </DragDropContext>
+    <div className={styles.root}>
+      <ListChips listIds={listIds} activeIndex={activeIndex} onSelect={handleChipSelect} />
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div
+        ref={wrapperRef}
+        className={styles.wrapper}
+        onMouseDown={handleMouseDown}
+        onScroll={handleScroll}
+      >
+        <div>
+          <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+            <Droppable droppableId="board" type={DroppableTypes.LIST} direction="horizontal">
+              {({ innerRef, droppableProps, placeholder }) => (
+                <div
+                  {...droppableProps} // eslint-disable-line react/jsx-props-no-spreading
+                  data-drag-scroller
+                  ref={(element) => {
+                    innerRef(element);
+                    listsRef.current = element;
+                  }}
+                  className={styles.lists}
+                >
+                  {listIds.map((listId, index) => (
+                    <List key={listId} id={listId} index={index} />
+                  ))}
+                  {placeholder}
+                  {canAddList && (
+                    <div data-drag-scroller className={styles.list}>
+                      {isAddListOpened ? (
+                        <AddList onClose={handleAddListClose} />
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.addListButton}
+                          onClick={handleAddListClick}
+                        >
+                          <PlusMathIcon className={styles.addListButtonIcon} />
+                          <span className={styles.addListButtonText}>
+                            {listIds.length > 0 ? t('action.addAnotherList') : t('action.addList')}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </Droppable>
+          </DragDropContext>
+        </div>
       </div>
     </div>
   );

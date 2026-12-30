@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   @mixin smallScreen {
     margin: 1rem auto;
@@ -59,6 +61,23 @@
 
     .prevButtonIcon {
       top: 7px;
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper,
+    .wrapperStory {
+      border-radius: 0 !important;
+      margin: 0 !important;
+      min-height: 100dvh;
+      width: 100% !important;
+    }
+
+    .prevButton {
+      display: none;
     }
   }
 }

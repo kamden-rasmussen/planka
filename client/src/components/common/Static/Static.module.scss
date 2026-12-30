@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .button {
     margin-top: 24px;
@@ -80,5 +82,44 @@
 
   .wrapperWithFavorites {
     margin-top: 206px;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      height: calc(100dvh - 108px - var(--mobile-tabbar));
+      margin-top: 108px;
+      transition: none;
+      width: 100%;
+    }
+
+    .wrapperProject,
+    .wrapperProjectWithFavorites {
+      height: calc(100dvh - 100px - var(--mobile-tabbar));
+      margin-top: 100px;
+    }
+
+    .wrapperBoard,
+    .wrapperBoardWithFavorites {
+      height: calc(100dvh - 148px - var(--mobile-tabbar));
+      margin-top: 148px;
+    }
+
+    .wrapperPages {
+      height: calc(100dvh - 52px - var(--mobile-tabbar));
+      margin-top: m.$header-height;
+    }
+
+    .message {
+      color: m.$ink;
+      padding: 0 24px;
+      text-align: center;
+    }
+
+    .message i {
+      color: m.$faint !important;
+    }
   }
 }

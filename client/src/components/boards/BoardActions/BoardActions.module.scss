@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .action {
     align-items: center;
@@ -19,6 +21,12 @@
 
     &:not(:last-child) {
       margin-right: 20px;
+    }
+  }
+
+  .actionMemberships {
+    @include m.phone {
+      display: none !important;
     }
   }
 
@@ -52,6 +60,40 @@
 
     &::-webkit-scrollbar {
       display: none;
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      background: m.$bg;
+      height: 48px;
+      padding: 7px 0;
+    }
+
+    .actions {
+      height: 34px;
+    }
+
+    .action {
+      &:first-child {
+        padding-left: 12px;
+      }
+
+      &:last-child {
+        padding-right: 12px;
+      }
+
+      &:not(:last-child) {
+        margin-right: 8px;
+      }
+    }
+
+    .contextTitle {
+      background: m.$chip;
+      color: m.$ink;
     }
   }
 }

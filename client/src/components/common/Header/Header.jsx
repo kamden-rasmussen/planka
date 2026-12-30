@@ -6,7 +6,7 @@
 import React, { useCallback } from 'react';
 import classNames from 'classnames';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Button, Icon, Menu } from 'semantic-ui-react';
 import { useTranslation } from 'react-i18next';
 import { usePopup } from '../../../lib/popup';
@@ -15,6 +15,7 @@ import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import Paths from '../../../constants/Paths';
 import { BoardMembershipRoles, BoardViews, UserRoles } from '../../../constants/Enums';
+import isAppDetailPath from '../../../utils/is-app-detail-path';
 import UserAvatar from '../../users/UserAvatar';
 import UserActionsStep from '../../users/UserActionsStep';
 import NotificationsStep from '../../notifications/NotificationsStep';
@@ -94,11 +95,44 @@ const Header = React.memo(() => {
     dispatch(entryActions.openProjectSettingsModal());
   }, [canEditProject, dispatch]);
 
+  const { pathname } = useLocation();
+
+  let mobileTitle = t('common.projects');
+  let mobileBackTo;
+  if (isPagesAppActive) {
+    mobileTitle = isSheetsAppActive ? t('common.sheets') : t('common.pages');
+
+    if (isAppDetailPath(pathname)) {
+      mobileBackTo = isSheetsAppActive ? Paths.SHEETS : Paths.PAGES;
+    }
+  } else if (project) {
+    mobileTitle = project.name;
+    mobileBackTo = Paths.ROOT;
+  }
+
   const NotificationsPopup = usePopup(NotificationsStep, POPUP_PROPS);
   const UserActionsPopup = usePopup(UserActionsStep, POPUP_PROPS);
 
   return (
     <div className={classNames(styles.wrapper, isPagesAppActive && styles.wrapperPages)}>
+      <div className={styles.mobileTitle}>
+        {mobileBackTo && (
+          <Link to={mobileBackTo} aria-label={t('action.back')} className={styles.mobileBack}>
+            <Icon fitted name="chevron left" />
+          </Link>
+        )}
+        <span className={styles.mobileName}>{mobileTitle}</span>
+        {canEditProject && !isPagesAppActive && (
+          <button
+            type="button"
+            aria-label={t('common.settings')}
+            className={styles.mobileEdit}
+            onClick={handleProjectSettingsClick}
+          >
+            <Icon fitted name="pencil" size="small" />
+          </button>
+        )}
+      </div>
       {(!project || isPagesAppActive) && (
         <Link to={Paths.ROOT} className={classNames(styles.logo, styles.title)}>
           PLANKA
@@ -153,7 +187,7 @@ const Header = React.memo(() => {
           </Menu.Item>
         </Menu.Menu>
         {project && !isPagesAppActive && (
-          <Menu.Menu position="left">
+          <Menu.Menu position="left" className={styles.projectMenu}>
             <Menu.Item
               as={Link}
               to={Paths.ROOT}
@@ -174,7 +208,7 @@ const Header = React.memo(() => {
         <Menu.Menu position="right">
           {withFavoritesToggler && (
             <Menu.Item
-              className={classNames(styles.item, styles.itemHoverable)}
+              className={classNames(styles.item, styles.itemHoverable, styles.favoritesItem)}
               onClick={handleToggleFavoritesClick}
             >
               <Icon
@@ -197,7 +231,9 @@ const Header = React.memo(() => {
             </Menu.Item>
           )}
           <NotificationsPopup>
-            <Menu.Item className={classNames(styles.item, styles.itemHoverable)}>
+            <Menu.Item
+              className={classNames(styles.item, styles.itemHoverable, styles.notificationsItem)}
+            >
               <Icon fitted name="bell" />
               {notificationIds.length > 0 && (
                 <span className={styles.notification}>{notificationIds.length}</span>

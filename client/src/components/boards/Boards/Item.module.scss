@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .editButton {
     background: transparent;
@@ -86,5 +88,42 @@
   .wrapper {
     display: flex;
     flex: 0 0 auto;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .tab,
+    .tab:hover {
+      background: m.$chip;
+      border-radius: 18px;
+      min-width: 0;
+    }
+
+    .tabActive,
+    .tabActive:hover {
+      background: m.$accent;
+    }
+
+    .link {
+      line-height: 36px;
+      padding: 0 16px;
+    }
+
+    .name,
+    .tab:hover .name {
+      color: m.$ink;
+      font-weight: 600;
+    }
+
+    .tabActive .name,
+    .tabActive:hover .name {
+      color: #fff;
+    }
+
+    .editButton {
+      display: none;
+    }
   }
 }

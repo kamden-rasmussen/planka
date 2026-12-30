@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .inColumnRow {
     display: block;
@@ -331,5 +333,16 @@
     background: #f5f6f7;
     border-radius: 4px;
     margin: 0;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      background: m.$surface;
+      border-radius: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
   }
 }

@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .attachment {
     display: inline-block;
@@ -122,6 +124,19 @@
     .cover {
       filter: brightness(1.1);
       transform: scale(1.05);
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .name {
+      color: m.$ink;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 21px;
+      max-width: none;
     }
   }
 }

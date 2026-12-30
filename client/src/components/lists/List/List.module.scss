@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .addCard {
     margin-bottom: 8px;
@@ -175,5 +177,59 @@
 
   .outerWrapperWithFavorites {
     max-height: calc(100vh - 288px);
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .innerWrapper {
+      flex: 0 0 calc(100vw - 32px);
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+      width: calc(100vw - 32px);
+    }
+
+    .outerWrapper,
+    .outerWrapperWithFavorites {
+      background: m.$column;
+      border-radius: 16px;
+      max-height: calc(100dvh - 214px - var(--mobile-tabbar));
+    }
+
+    .cardsInnerWrapper,
+    .cardsInnerWrapper:hover {
+      width: 100%;
+    }
+
+    .cardsOuterWrapper {
+      width: 100%;
+    }
+
+    .headerName {
+      color: m.$ink;
+      font-size: 15px;
+    }
+
+    .headerButton {
+      opacity: 1;
+    }
+
+    .headerIconHidable {
+      opacity: 0;
+    }
+
+    .card {
+      margin-bottom: 8px;
+    }
+
+    .addCardButton {
+      background: m.$column;
+      color: m.$accent;
+      fill: m.$accent;
+      font-weight: 600;
+      height: 44px;
+      padding: 12px;
+    }
   }
 }

@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .card {
     height: 70px;
@@ -51,5 +53,14 @@
 
   .wrapperActive {
     height: 90px;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      display: none;
+    }
   }
 }

@@ -4,6 +4,7 @@
  */
 
 @use '../../pages/theme' as *;
+@use '../../../styles-mobile' as m;
 
 :global(#app) {
   .breadcrumb {
@@ -188,6 +189,28 @@
       gap: 10px;
       height: 60px;
       padding: 0 16px;
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .breadcrumb {
+      display: none;
+    }
+
+    .wrapper {
+      gap: 8px;
+      height: 52px;
+      overflow-x: auto;
+      padding: 0 12px;
+      scrollbar-width: none;
+    }
+
+    // Share and More stay in reach; the other actions scroll into view after them
+    .button {
+      order: 1;
     }
   }
 }

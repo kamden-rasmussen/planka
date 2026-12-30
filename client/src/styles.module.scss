@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use './styles-mobile' as m;
+
 :global {
   #app {
     background: #22252a;
@@ -738,5 +740,25 @@
 
   .colorTurquoiseSea {
     color: #00858a !important;
+  }
+}
+
+// Phone layout
+:global(html:not(.embed) #app) {
+  --app-accent: #3b5bdb;
+
+  @include m.phone {
+    --app-accent: #{m.$accent};
+    --mobile-tabbar: 0px;
+    background: m.$bg;
+
+    &:has([data-mobile-tabbar]) {
+      --mobile-tabbar: calc(56px + env(safe-area-inset-bottom, 0px));
+    }
+
+
+    :global(.ui.dimmer.modals) {
+      padding: 0;
+    }
   }
 }

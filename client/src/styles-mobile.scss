@@ -1,0 +1,25 @@
+/*!
+ * Copyright (c) 2026 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+// The phone layout follows the Boardora app; desktop and tablet are unchanged.
+$bg: #f5f4f0;
+$surface: #fff;
+$column: #e9e7df;
+$chip: #eceae3;
+$ink: #1c2321;
+$muted: #5b6663;
+$faint: #8a938f;
+$line: #e2e0d9;
+$accent: #0f6b5c;
+$accent-soft: #d8ebe6;
+$danger: #b3261e;
+
+$header-height: 52px;
+
+@mixin phone {
+  @media only screen and (width < 768px) {
+    @content;
+  }
+}

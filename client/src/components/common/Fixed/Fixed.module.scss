@@ -3,10 +3,22 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .wrapper {
     position: fixed;
     width: 100%;
     z-index: 1;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper {
+      background: m.$bg;
+      left: 0;
+    }
   }
 }

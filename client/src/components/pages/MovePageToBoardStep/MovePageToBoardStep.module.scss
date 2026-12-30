@@ -5,7 +5,7 @@
 
 :global(#app) {
   .check {
-    color: #3b5bdb;
+    color: var(--app-accent);
     flex: 0 0 auto;
     margin: 0 0 0 8px;
   }

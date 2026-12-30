@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .filter {
     margin-right: 10px;
@@ -85,6 +87,45 @@
 
       &::placeholder {
         color: #fff;
+      }
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .filter {
+      margin-right: 6px;
+    }
+
+    .filterTitle {
+      background: m.$chip;
+      color: m.$ink;
+    }
+
+    .search {
+      margin: 0;
+      width: 180px;
+
+      input {
+        font-size: 16px;
+      }
+    }
+
+    .searchInactive {
+      color: m.$muted;
+      height: 32px;
+      width: 140px;
+
+      input {
+        background: m.$surface;
+        border: 1px solid m.$line;
+        color: m.$ink !important;
+
+        &::placeholder {
+          color: m.$muted;
+        }
       }
     }
   }

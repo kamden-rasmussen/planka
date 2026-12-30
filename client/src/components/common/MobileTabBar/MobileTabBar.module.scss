@@ -1,0 +1,82 @@
+/*!
+ * Copyright (c) 2026 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+
+@use '../../../styles-mobile' as m;
+@use '../../pages/theme' as *;
+
+:global(#app) {
+  .wrapper {
+    display: none;
+  }
+
+  @include m.phone {
+    .wrapper {
+      background: m.$surface;
+      border-top: 1px solid m.$line;
+      bottom: 0;
+      display: flex;
+      height: var(--mobile-tabbar);
+      left: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      position: fixed;
+      width: 100%;
+      z-index: 10;
+    }
+
+    .wrapperApp {
+      @include pages-tokens;
+
+      background: var(--pg-chrome);
+      border-top-color: var(--pg-border);
+
+      .item {
+        color: var(--pg-muted);
+      }
+
+      .itemActive {
+        color: var(--pg-accent);
+      }
+    }
+
+    .item {
+      align-items: center;
+      background: none;
+      border: 0;
+      color: m.$muted;
+      cursor: pointer;
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      gap: 4px;
+      justify-content: center;
+      padding: 0;
+      position: relative;
+    }
+
+    .itemActive {
+      color: m.$accent;
+    }
+
+    .icon {
+      font-size: 20px !important;
+    }
+
+    .badge {
+      background: m.$danger;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 11px;
+      left: calc(50% + 4px);
+      line-height: 16px;
+      min-width: 16px;
+      position: absolute;
+      text-align: center;
+      top: 4px;
+    }
+  }
+}

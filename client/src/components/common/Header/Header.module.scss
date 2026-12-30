@@ -4,6 +4,7 @@
  */
 
 @use '../../pages/theme' as *;
+@use '../../../styles-mobile' as m;
 
 :global(#app) {
   /* The Pages app has a light (or, following the system, dark) top bar, see pages/theme.scss */
@@ -53,6 +54,10 @@
     .appDisabled {
       color: var(--pg-faint) !important;
     }
+  }
+
+  .mobileTitle {
+    display: none;
   }
 
   .app {
@@ -191,5 +196,89 @@
     background: rgba(0, 0, 0, 0.24);
     display: flex;
     flex: 0 0 auto;
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .wrapper.wrapperPages {
+      align-items: center;
+      height: m.$header-height;
+
+      .menu {
+        flex: 0 0 auto;
+        height: m.$header-height - 2px;
+        width: auto;
+      }
+    }
+
+    .wrapper:not(.wrapperPages) {
+      align-items: center;
+      background: m.$surface;
+      border-bottom: 1px solid m.$line;
+      color: m.$ink;
+      height: m.$header-height;
+
+      .menu {
+        color: m.$ink;
+        flex: 0 0 auto;
+        height: m.$header-height - 2px;
+        width: auto;
+      }
+
+      .item {
+        color: m.$muted;
+      }
+
+      .itemHoverable:hover {
+        background: transparent;
+      }
+    }
+
+    .logo,
+    .apps,
+    .projectMenu,
+    .favoritesItem,
+    .notificationsItem {
+      display: none !important;
+    }
+
+    .itemIconEnabled {
+      color: m.$accent;
+    }
+
+    .mobileTitle {
+      align-items: center;
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-left: 16px;
+    }
+
+    .mobileBack {
+      color: m.$accent !important;
+      font-size: 18px;
+      line-height: 44px;
+      margin-left: -12px;
+      text-align: center;
+      width: 40px;
+    }
+
+    .mobileName {
+      font-size: 19px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mobileEdit {
+      background: none;
+      border: 0;
+      color: m.$muted;
+      height: 44px;
+      width: 36px;
+    }
   }
 }

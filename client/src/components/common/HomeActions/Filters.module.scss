@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+@use '../../../styles-mobile' as m;
+
 :global(#app) {
   .search {
     height: 36px;
@@ -26,6 +28,25 @@
 
       &::placeholder {
         color: rgba(255, 255, 255, 0.72);
+      }
+    }
+  }
+}
+
+// Phone layout
+:global(#app) {
+  @include m.phone {
+    .search input {
+      font-size: 16px;
+    }
+
+    .searchInactive input {
+      background: m.$surface;
+      border: 1px solid m.$line;
+      color: m.$ink !important;
+
+      &::placeholder {
+        color: m.$muted;
       }
     }
   }

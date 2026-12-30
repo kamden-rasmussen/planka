@@ -81,15 +81,27 @@
   }
 }
 
-// Phone layout
+// Phone layout: the name takes the row and truncates
 :global(#app) {
   @include m.phone {
+    .wrapper {
+      flex-wrap: wrap;
+      padding-right: 30px;
+      row-gap: 4px;
+    }
+
     .name {
       color: m.$ink;
-      font-size: 16px;
+      flex: 0 0 100%;
+      font-size: 15px;
       font-weight: 600;
-      line-height: 21px;
       max-width: none;
+      min-width: 0;
+      order: -1;
+    }
+
+    .descriptionText {
+      display: none;
     }
   }
 }
